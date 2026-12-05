@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PeerLearn | Login (Prototype)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header>
+  <div class="logo"><img src="assets/images/logo.png" alt="PeerLearn" onerror="this.replaceWith('Peer'); this.onerror=null;"><span>Learn</span></div>
+  <div>UMPSA Peer Tutoring Portal · Student project prototype</div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="card-head">
+      <div class="logo"><img src="assets/images/logo.png" alt="PeerLearn" onerror="this.replaceWith('Peer'); this.onerror=null;"><span>Learn</span></div>
+      <div>
+        <h2>UMPSA Peer Tutoring Portal</h2>
+        <p>Universiti Malaysia Pahang Al-Sultan Abdullah</p>
+      </div>
+      <div class="badge">Prototype</div>
+    </div>
+
+    <div class="tabs">
+      <a class="tab active" href="login.html">LOGIN</a>
+      <a class="tab" href="register.html">REGISTER</a>
+    </div>
+
+    <form id="login" method="post">
+      <div class="eyebrow">STUDENT PORTAL</div>
+      <h1>Welcome back</h1>
+      <p class="sub">Log in to continue your learning journey.</p>
+
+      <div class="group">
+        <label class="field" for="user">Student email or matrix number</label>
+        <div class="input">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+          <input id="user" name="user" type="text" placeholder="e.g. CB21045 or student@example.com" required>
+        </div>
+        <p class="hint">Use your registered student email or matrix number.</p>
+      </div>
+
+      <div class="group">
+        <label class="field" for="pass">Password</label>
+        <div class="input">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <input id="pass" name="password" type="password" placeholder="Enter your password" required>
+          <button type="button" class="eye" aria-label="Show or hide password">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="row">
+        <label><input type="checkbox" name="remember" checked> Remember me</label>
+        <a href="#">Forgot password?</a>
+      </div>
+
+      <button type="submit" class="btn">LOG IN TO PEERLEARN &nbsp;→</button>
+      <p class="msg" role="status"></p>
+      <p class="switch">Don't have an account? <a href="register.html">Register here</a></p>
+    </form>
+  </section>
+</main>
+
+<footer>© 2026 PeerLearn &nbsp;•&nbsp; Student project prototype, not an official university system</footer>
+<button class="help" type="button" aria-label="Help" onclick="alert('This is a prototype. Do not enter a real password.')">?</button>
+
+<script src="assets/js/script.js"></script>
+</body>
+</html>
