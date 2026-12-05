@@ -328,7 +328,7 @@
                         <span>Booking confirmed</span>
                         <span>Session completed</span>
                     </div>
-
+ 
                     <div class="notice">
                         <b>Cancellation Policy Notice</b><br>
                         Cancellation requests must be submitted at least 2 days before the session and are subject to tutor approval.
