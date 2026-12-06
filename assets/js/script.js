@@ -7,9 +7,3 @@ if (eye) {
   });
 }
 
-document.querySelectorAll('form').forEach(f => {
-  f.addEventListener('submit', e => {
-    e.preventDefault();
-    f.reset();
-  });
-});
