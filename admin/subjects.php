@@ -1,12 +1,90 @@
 <?php
-$subjects = [
-    ['no' => '01', 'code' => 'BUM1113', 'name' => 'Elementary Mathematics', 'desc' => 'Foundational numeracy, algebraic expressions, equations, and essential problem-solving skills.', 'status' => 'Active'],
-    ['no' => '02', 'code' => 'BUM1223', 'name' => 'Basic Mathematics', 'desc' => 'Core algebra, functions, calculus fundamentals, vectors, and guided mathematical applications.', 'status' => 'Active'],
-    ['no' => '03', 'code' => 'BSP1123', 'name' => 'Physics', 'desc' => 'Foundational mechanics, forces, motion, waves, and practical physics problem-solving.', 'status' => 'Active'],
-];
+session_start();
+require_once __DIR__ . '/../config/db.php';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? 'add';
+
+    if ($action == 'delete') {
+        $id = (int)($_POST['subject_id'] ?? 0);
+        if ($id > 0) {
+            $stmt = $conn->prepare("DELETE FROM subject WHERE subject_id = ?");
+            $stmt->bind_param("i", $id);
+            $stmt->execute();
+            $stmt->close();
+        }
+        header("Location: subjects.php");
+        exit;
+    }
+
+    if ($action === 'edit') {
+        $id     = (int)($_POST['subject_id'] ?? 0);
+        $code   = trim($_POST['code'] ?? '');
+        $name   = trim($_POST['name'] ?? '');
+        $desc   = trim($_POST['desc'] ?? '');
+        $status = ($_POST['status'] ?? 'Active') === 'Inactive' ? 'Inactive' : 'Active';
+
+        if ($id > 0 && $code !== '' && $name !== '') {
+            $stmt = $conn->prepare("UPDATE subject SET subject_code = ?, subject_name = ?, description = ?, status = ? WHERE subject_id = ?");
+            $stmt->bind_param("ssssi", $code, $name, $desc, $status, $id);
+            $stmt->execute();
+            $stmt->close();
+        }
+        header("Location: subjects.php");
+        exit;
+    }
+
+    if ($action === 'add') {
+        $code   = trim($_POST['code'] ?? '');
+        $name   = trim($_POST['name'] ?? '');
+        $desc   = trim($_POST['desc'] ?? '');
+        $status = ($_POST['status'] ?? 'Active') === 'Inactive' ? 'Inactive' : 'Active';
+
+        if ($code !== '' && $name !== '') {
+            $stmt = $conn->prepare("INSERT INTO subject (subject_code, subject_name, description, status) VALUES (?, ?, ?, ?)");
+            $stmt->bind_param("ssss", $code, $name, $desc, $status);
+            $stmt->execute();
+            $stmt->close();
+        }
+        header("Location: subjects.php");
+        exit;
+    }
+}
+
+$subjects = [];
+$activeCount = 0;
+$inactiveCount = 0;
+
+$result = $conn->query("SELECT subject_id, subject_code, subject_name, description, status FROM subject ORDER BY subject_id ASC");
+if ($result) {
+    $idx = 1;
+    while ($row = $result->fetch_assoc()) {
+        $st = ($row['status'] ?? 'Active') === 'Inactive' ? 'Inactive' : 'Active';
+        if ($st === 'Inactive') {
+            $inactiveCount++;
+        } else {
+            $activeCount++;
+        }
+
+        $subjects[] = [
+            'id'     => $row['subject_id'],
+            'no'     => str_pad((string)$idx++, 2, '0', STR_PAD_LEFT),
+            'code'   => $row['subject_code'],
+            'name'   => $row['subject_name'],
+            'desc'   => $row['description'] ?? '',
+            'status' => $st,
+        ];
+    }
+    $result->free();
+}
+
+$totalSubjects = count($subjects);
+
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,6 +92,7 @@ $subjects = [
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin.css">
 </head>
+
 <body>
     <?php include '../includes/admin_sidebar.php'; ?>
 
@@ -28,7 +107,7 @@ $subjects = [
                     <p>Manage foundational and core tutoring subjects available in the PeerLearn portal.</p>
                 </div>
                 <div style="display:flex; gap:8px; align-items:center;">
-                    <span class="tag green">● 3 modules available</span>
+                    <span class="tag green">&bull; <?= $totalSubjects ?> modules available</span>
                     <button type="button" class="btn" onclick="document.getElementById('subModal').classList.add('open')">+ Add New Subject</button>
                 </div>
             </div>
@@ -36,15 +115,15 @@ $subjects = [
             <div class="grid c3">
                 <div class="card stat">
                     <i class="blue">▤</i>
-                    <div><small>Total Subjects</small><strong>03</strong><small>Approved Foundation Modules</small></div>
+                    <div><small>Total Subjects</small><strong><?= str_pad((string)$totalSubjects, 2, '0', STR_PAD_LEFT) ?></strong><small>Approved Foundation Modules</small></div>
                 </div>
                 <div class="card stat">
                     <i class="green">✓</i>
-                    <div><small>Active Subjects</small><strong>03</strong><small>100% open for bookings</small></div>
+                    <div><small>Active Subjects</small><strong><?= str_pad((string)$activeCount, 2, '0', STR_PAD_LEFT) ?></strong><small>100% open for bookings</small></div>
                 </div>
                 <div class="card stat">
                     <i class="amber">◷</i>
-                    <div><small>Inactive Subjects</small><strong>00</strong><small>No archived modules</small></div>
+                    <div><small>Inactive Subjects</small><strong><?= str_pad((string)$inactiveCount, 2, '0', STR_PAD_LEFT) ?></strong><small>No archived modules</small></div>
                 </div>
             </div>
 
@@ -55,9 +134,9 @@ $subjects = [
                         <h2>Subject List</h2>
                     </div>
                     <div class="pills">
-                        <button type="button" class="btn pill on" onclick="setTab(this, '')">ALL (03)</button>
-                        <button type="button" class="btn pill" onclick="setTab(this, 'Active')">ACTIVE (03)</button>
-                        <button type="button" class="btn pill" onclick="setTab(this, 'Inactive')">INACTIVE (00)</button>
+                        <button type="button" class="btn pill on" onclick="setTab(this, '')">ALL (<?= str_pad((string)$totalSubjects, 2, '0', STR_PAD_LEFT) ?>)</button>
+                        <button type="button" class="btn pill" onclick="setTab(this, 'Active')">ACTIVE (<?= str_pad((string)$activeCount, 2, '0', STR_PAD_LEFT) ?>)</button>
+                        <button type="button" class="btn pill" onclick="setTab(this, 'Inactive')">INACTIVE (<?= str_pad((string)$inactiveCount, 2, '0', STR_PAD_LEFT) ?>)</button>
                     </div>
                 </div>
 
@@ -83,18 +162,27 @@ $subjects = [
                         </thead>
                         <tbody>
                             <?php foreach ($subjects as $s): ?>
-                            <tr data-status="<?= $s['status'] ?>">
-                                <td><?= $s['no'] ?></td>
-                                <td><span class="tag blue"><?= $s['code'] ?></span></td>
-                                <td><b><?= $s['name'] ?></b><br><small>Foundation module</small></td>
-                                <td style="max-width:340px;"><?= $s['desc'] ?></td>
-                                <td><span class="tag green"><?= $s['status'] ?></span></td>
-                                <td>
-                                    <button type="button" class="btn ghost">View</button>
-                                    <button type="button" class="btn">Edit</button>
-                                    <button type="button" class="btn danger" onclick="confirm('Delete <?= $s['code'] ?>?')">Delete</button>
-                                </td>
-                            </tr>
+                                <tr data-status="<?= $s['status'] ?>">
+                                    <td><?= $s['no'] ?></td>
+                                    <td><span class="tag blue"><?= $s['code'] ?></span></td>
+                                    <td><b><?= $s['name'] ?></b><br><small>Foundation module</small></td>
+                                    <td style="max-width:340px;"><?= $s['desc'] ?></td>
+                                    <td><span class="tag green"><?= $s['status'] ?></span></td>
+                                    <td>
+                                        <button type="button" class="btn ghost">View</button>
+                                        <button type="button" class="btn"
+                                            data-id="<?= (int)$s['id'] ?>"
+                                            data-code="<?= htmlspecialchars($s['code'], ENT_QUOTES, 'UTF-8') ?>"
+                                            data-name="<?= htmlspecialchars($s['name'], ENT_QUOTES, 'UTF-8') ?>"
+                                            data-desc="<?= htmlspecialchars($s['desc'], ENT_QUOTES, 'UTF-8') ?>"
+                                            data-status="<?= htmlspecialchars($s['status'], ENT_QUOTES, 'UTF-8') ?>">Edit</button>
+                                        <form method="post" style="display:inline;" onsubmit="return confirm('Delete <?= htmlspecialchars($s['code'], ENT_QUOTES) ?>?');">
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="subject_id" value="<?= (int)($s['id'] ?? $s['subject_id'] ?? 0) ?>">
+                                            <button type="submit" class="btn danger">Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
@@ -108,15 +196,18 @@ $subjects = [
     <div class="modal" id="subModal">
         <div class="modal-card">
             <div class="card-h">
-                <h2>Add New Subject</h2>
-                <button type="button" class="btn ghost" onclick="document.getElementById('subModal').classList.remove('open')">✕</button>
+                <h2 id="subModalTitle">Add New Subject</h2>
+                <button type="button" class="btn ghost" onclick="closeSubModal()">✕</button>
             </div>
-            <form method="post">
-                <label>Subject Code<input type="text" name="code" placeholder="e.g. BCS1023" required></label>
-                <label>Subject Name<input type="text" name="name" placeholder="e.g. Programming Techniques" required></label>
-                <label>Description<textarea name="desc" placeholder="Syllabus overview..."></textarea></label>
+            <form method="post" id="subForm">
+                <input type="hidden" name="action" id="subAction" value="add">
+                <input type="hidden" name="subject_id" id="subId" value="">
+
+                <label>Subject Code<input type="text" name="code" id="subCode" placeholder="e.g. BCS1023" required></label>
+                <label>Subject Name<input type="text" name="name" id="subName" placeholder="e.g. Programming Techniques" required></label>
+                <label>Description<textarea name="desc" id="subDesc" placeholder="Syllabus overview..."></textarea></label>
                 <div class="actions">
-                    <button type="button" class="btn ghost" onclick="document.getElementById('subModal').classList.remove('open')">Cancel</button>
+                    <button type="button" class="btn ghost" onclick="closeSubModal">Cancel</button>
                     <button type="submit" class="btn">Save Subject</button>
                 </div>
             </form>
@@ -125,12 +216,14 @@ $subjects = [
 
     <script>
         let curTab = '';
+
         function setTab(btn, st) {
             document.querySelectorAll('.pill').forEach(b => b.classList.remove('on'));
             btn.classList.add('on');
             curTab = st;
             filterSubs();
         }
+
         function filterSubs() {
             const q = document.getElementById('subSearch').value.toLowerCase();
             document.querySelectorAll('#subsTable tbody tr').forEach(r => {
@@ -139,7 +232,22 @@ $subjects = [
                 r.style.display = (okText && okTab) ? '' : 'none';
             });
         }
+
+        function openAddSubModal() {
+            document.getElementById('subModalTitle').textContent = 'Add New Subject';
+            document.getElementById('subAction').value = 'add';
+            document.getElementById('subId').value = '';
+            document.getElementById('subCode').value = '';
+            document.getElementById('subName').value = '';
+            document.getElementById('subDesc').value = '';
+            document.getElementById('subModal').classList.add('open');
+        }
+
+        function closeSubModal() {
+            document.getElementById('subModal').classList.remove('open');
+        }
     </script>
-        <script src="../assets/js/admin.js"></script>
+    <script src="../assets/js/admin.js"></script>
 </body>
+
 </html>
