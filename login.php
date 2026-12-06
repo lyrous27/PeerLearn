@@ -5,14 +5,14 @@ require_once __DIR__ . '/config/db.php';
 $error = "";
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
+    $email = trim($_POST['user'] ?? '');
     $password = ($_POST['password'] ?? '');
 
     if ($email === '' || $password === '') {
         $error = "Please enter your email and password.";
     } else {
-        $stmt = $conn->prepare("SELECT user_id, role, contact_info, password_hash FROM user_profiles WHERE contact_info = ?");
-        $stmt->bind_param("s", $email);
+        $stmt = $conn->prepare("SELECT user_id, role, contact_info, password_hash FROM user_profiles WHERE contact_info = ? OR matric_no = ?");
+        $stmt->bind_param("ss", $email, $email);
         $stmt->execute();
         $result = $stmt->get_result();
         $user = $result->fetch_assoc();
