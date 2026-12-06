@@ -23,7 +23,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['role'] = $user['role'];
             $_SESSION['contact_info'] = $user['contact_info'];
 
-            header("Location: student/dashboard.php");
+            $role = strtoupper(trim($user['role'] ?? 'STUDENT'));
+            if ($role === 'ADMIN') {
+                header("Location: admin/dashboard.php");
+            } else if ($role === 'TUTOR') {
+                header("Location: tutor/dashboard.php");
+            } else {
+                header("Location: student/dashboard.php");
+            }
             exit();
         } else {
             $error = "Please  try again. The email/matric number or password is incorrect.";
