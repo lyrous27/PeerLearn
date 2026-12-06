@@ -346,27 +346,18 @@ if ($("#subsTable")) {
       editBtn.onclick = () => {
         editingSubRow = tr;
         const modal = $("#subModal");
-        modal.querySelector("h2").textContent =
-          `Edit Subject (${tr.cells[1].innerText.trim()})`;
-        modal.querySelector('input[name="code"]').value =
-          tr.cells[1].innerText.trim();
-        modal.querySelector('input[name="name"]').value = tr.cells[2]
-          .querySelector("b")
-          .innerText.trim();
-        modal.querySelector('textarea[name="desc"]').value =
-          tr.cells[3].innerText.trim();
+        const actionInput = $("#subAction");
+        const idInput = $("#subId");
+        const rowId = editBtn.dataset.id || tr.querySelector('input[name="subject_id"]')?.value || "";
+
+        if (actionInput) actionInput.value = "edit";
+        if (idInput) idInput.value = rowId;
+
+        modal.querySelector("h2").textContent = `Edit Subject (${tr.cells[1].innerText.trim()})`;
+        modal.querySelector('input[name="code"]').value = tr.cells[1].innerText.trim();
+        modal.querySelector('input[name="name"]').value = tr.cells[2].querySelector("b").innerText.trim();
+        modal.querySelector('textarea[name="desc"]').value = tr.cells[3].innerText.trim();
         modal.classList.add("open");
-      };
-    }
-    if (delBtn) {
-      delBtn.onclick = () => {
-        const code = tr.cells[1].innerText.trim();
-        const name = tr.cells[2].querySelector("b").innerText.trim();
-        if (confirm(`Are you sure you want to remove ${code} (${name})?`)) {
-          tr.remove();
-          updateCounts();
-          showToast(`Subject ${code} removed.`);
-        }
       };
     }
   };
@@ -378,53 +369,16 @@ if ($("#subsTable")) {
     addSubBtn.onclick = () => {
       editingSubRow = null;
       const modal = $("#subModal");
+      const actionInput = $("#subAction");
+      const idInput = $("#subId");
+
       modal.querySelector("h2").textContent = "Add New Subject";
       modal.querySelector("form").reset();
+      if (actionInput) actionInput.value = "add";
+      if (idInput) idInput.value = "";
       modal.classList.add("open");
     };
   }
-
-  // Handle Save Subject (Add or Update row via DOM/innerHTML)
-  $("#subModal form").onsubmit = (e) => {
-    e.preventDefault();
-    const form = e.target;
-    const code = form
-      .querySelector('input[name="code"]')
-      .value.trim()
-      .toUpperCase();
-    const name = form.querySelector('input[name="name"]').value.trim();
-    const desc =
-      form.querySelector('textarea[name="desc"]').value.trim() ||
-      "Foundation module syllabus.";
-
-    if (editingSubRow) {
-      editingSubRow.cells[1].innerHTML = `<span class="tag blue">${code}</span>`;
-      editingSubRow.cells[2].querySelector("b").textContent = name;
-      editingSubRow.cells[3].textContent = desc;
-      showToast(`Subject ${code} updated.`);
-    } else {
-      const tbody = $("#subsTable tbody");
-      const nextNo = String(tbody.rows.length + 1).padStart(2, "0");
-      const tr = document.createElement("tr");
-      tr.dataset.status = "Active";
-      tr.innerHTML = `
-        <td>${nextNo}</td>
-        <td><span class="tag blue">${code}</span></td>
-        <td><b>${name}</b><br><small>Foundation module</small></td>
-        <td style="max-width:340px;">${desc}</td>
-        <td><span class="tag green">Active</span></td>
-        <td>
-          <button type="button" class="btn ghost">View</button>
-          <button type="button" class="btn">Edit</button>
-          <button type="button" class="btn danger">Delete</button>
-        </td>`;
-      tbody.appendChild(tr);
-      bindSubRow(tr);
-      updateCounts();
-      showToast(`Subject ${code} added.`);
-    }
-    $("#subModal").classList.remove("open");
-  };
 }
 
 // Reports & Analytics CSV export
