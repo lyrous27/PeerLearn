@@ -1,14 +1,79 @@
 <?php
-$users = [
-    ['id' => 'PT-2024-001', 'name' => 'Muhammad Faris Bin Hasbullah', 'dept' => 'UMPSA PeerLearn Instructor', 'email' => 'faris.hasbullah@umpsa.edu.my', 'role' => 'PEER TUTOR', 'rtag' => 'amber', 'status' => 'Active', 'stag' => 'green'],
-    ['id' => 'ST-2026-0049', 'name' => 'Nurul Aina Binti Ahmad', 'dept' => 'UMPSA Foundation Intake', 'email' => 'nurul.aina26@student.umpsa.edu.my', 'role' => 'STUDENT', 'rtag' => 'blue', 'status' => 'Active', 'stag' => 'green'],
-    ['id' => 'ST-2026-0045', 'name' => 'Ahmad Danial Bin Razak', 'dept' => 'UMPSA Foundation Intake', 'email' => 'ahmad.danial45@student.umpsa.edu.my', 'role' => 'STUDENT', 'rtag' => 'blue', 'status' => 'Active', 'stag' => 'green'],
-    ['id' => 'ST-2026-0082', 'name' => 'Siti Sarah Binti Hamid', 'dept' => 'UMPSA Foundation Intake', 'email' => 'siti.sarah82@student.umpsa.edu.my', 'role' => 'STUDENT', 'rtag' => 'blue', 'status' => 'Active', 'stag' => 'green'],
-    ['id' => 'ST-2026-0071', 'name' => 'Nur Izzati Binti Ismail', 'dept' => 'UMPSA Foundation Intake', 'email' => 'nur.izzati71@student.umpsa.edu.my', 'role' => 'STUDENT', 'rtag' => 'blue', 'status' => 'Inactive', 'stag' => 'red'],
-];
+require_once __DIR__ . '/../config/db.php';
+$conn->set_charset("utf8mb4");
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? 'add';
+    $fullName = trim($_POST['name'] ?? '');
+    $contactInfo = trim($_POST['email'] ?? '');
+    $roleInput = strtoupper(trim($_POST['role'] ?? 'STUDENT'));
+
+    $dbRole = ($roleInput === 'PEER TUTOR' || $roleInput === 'TUTOR') ? 'TUTOR' : (($roleInput === 'ADMIN') ? 'ADMIN' : 'STUDENT');
+
+    if ($action === 'add' && $fullName !== '' && $contactInfo !== '') {
+        $defaultHash = password_hash("PeerLearn123!", PASSWORD_DEFAULT);
+        $stmt = $conn->prepare("INSERT INTO user_profiles (role, contact_info, full_name, password_hash) VALUES (?, ?, ?, ?)");
+        $stmt->bind_param("ssss", $dbRole, $contactInfo, $fullName, $defaultHash);
+        $stmt->execute();
+        $stmt->close();
+    }
+
+    header("Location: users.php");
+    exit;
+}
+
+$users = [];
+$studentCount = 0;
+$tutorCount = 0;
+$adminCount = 0;
+
+$sql = "SELECT user_id, role, contact_info, full_name, matric_no, faculty, programme
+        FROM user_profiles
+        ORDER BY user_id ASC";
+$result = $conn->query($sql);
+
+if ($result) {
+    while ($row = $result->fetch_assoc()) {
+        $rawRole = strtoupper(trim($row['role'] ?? 'STUDENT'));
+        if ($rawRole === 'TUTOR' || $rawRole === 'PEER TUTOR') {
+            $displayRole = 'PEER TUTOR';
+            $rtag = 'amber';
+            $tutorCount++;
+        } elseif ($rawRole === 'ADMIN') {
+            $displayRole = 'ADMIN';
+            $rtag = 'purple';
+            $adminCount++;
+        } else {
+            $displayRole = 'STUDENT';
+            $rtag = 'blue';
+            $studentCount++;
+        }
+
+        $deptText = trim(($row['faculty'] ?? '') . (!empty($row['programme']) ? ' • ' . $row['programme'] : ''));
+        if ($deptText === '') {
+            $deptText = !empty($row['matric_no']) ? $row['matric_no'] : 'PeerLearn Account';
+        }
+
+        $users[] = [
+            'user_id' => (int) $row['user_id'],
+            'id'      => !empty($row['matric_no']) ? $row['matric_no'] : ('USR-' . $row['user_id']),
+            'name'    => $row['full_name'] ?? '',
+            'dept'    => $deptText,
+            'email'   => $row['contact_info'] ?? '',
+            'role'    => $displayRole,
+            'rtag'    => $rtag,
+            'status'  => 'Active',
+            'stag'    => 'green',
+        ];
+    }
+}
+
+$totalUsers = count($users);
+$studentPct = $totalUsers > 0 ? round(($studentCount / $totalUsers) * 100, 1) : 0;
 ?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -16,6 +81,7 @@ $users = [
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin.css">
 </head>
+
 <body>
     <?php include '../includes/admin_sidebar.php'; ?>
 
@@ -39,19 +105,19 @@ $users = [
             <div class="grid c4">
                 <div class="card stat">
                     <i class="blue">♙</i>
-                    <div><small>Total Users</small><strong>133</strong><small>System directory</small></div>
+                    <div><small>Total Users</small><strong><?= (int)$totalUsers ?></strong><small>System directory</small></div>
                 </div>
                 <div class="card stat">
                     <i class="green">☺</i>
-                    <div><small>Total Students</small><strong>128</strong><small>96.2% of users</small></div>
+                    <div><small>Total Students</small><strong><?= (int)$studentCount ?></strong><small>96.2% of users</small></div>
                 </div>
                 <div class="card stat">
                     <i class="amber">✎</i>
-                    <div><small>Total Peer Tutors</small><strong>01</strong><small>PT-2024-001</small></div>
+                    <div><small>Total Peer Tutors</small><strong><?= (int)$tutorCount ?></strong><small>PT-2024-001</small></div>
                 </div>
                 <div class="card stat">
                     <i class="blue">✓</i>
-                    <div><small>Administrators</small><strong>04</strong><small>Access verified</small></div>
+                    <div><small>Administrators</small><strong><?= (int)$adminCount ?></strong><small>Access verified</small></div>
                 </div>
             </div>
 
@@ -61,7 +127,7 @@ $users = [
                         <small class="eyebrow">ACCOUNT DIRECTORY</small>
                         <h2>User Accounts</h2>
                     </div>
-                    <span class="tag blue">133 registered users</span>
+                    <span class="tag blue"><?= (int)$totalUsers ?>registered users</span>
                 </div>
 
                 <div class="filters">
@@ -98,17 +164,17 @@ $users = [
                         </thead>
                         <tbody>
                             <?php foreach ($users as $u): ?>
-                            <tr data-role="<?= $u['role'] ?>" data-status="<?= $u['status'] ?>">
-                                <td><b><?= $u['id'] ?></b></td>
-                                <td><b><?= $u['name'] ?></b><br><small><?= $u['dept'] ?></small></td>
-                                <td><?= $u['email'] ?></td>
-                                <td><span class="tag <?= $u['rtag'] ?>"><?= $u['role'] ?></span></td>
-                                <td><span class="tag <?= $u['stag'] ?>"><?= $u['status'] ?></span></td>
-                                <td>
-                                    <button type="button" class="btn ghost">View</button>
-                                    <button type="button" class="btn">Edit</button>
-                                </td>
-                            </tr>
+                                <tr data-role="<?= $u['role'] ?>" data-status="<?= $u['status'] ?>">
+                                    <td><b><?= $u['id'] ?></b></td>
+                                    <td><b><?= $u['name'] ?></b><br><small><?= $u['dept'] ?></small></td>
+                                    <td><?= $u['email'] ?></td>
+                                    <td><span class="tag <?= $u['rtag'] ?>"><?= $u['role'] ?></span></td>
+                                    <td><span class="tag <?= $u['stag'] ?>"><?= $u['status'] ?></span></td>
+                                    <td>
+                                        <button type="button" class="btn ghost">View</button>
+                                        <button type="button" class="btn">Edit</button>
+                                    </td>
+                                </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
@@ -126,7 +192,9 @@ $users = [
                 <button type="button" class="btn ghost" onclick="document.getElementById('userModal').classList.remove('open')">✕</button>
             </div>
             <form method="post">
-                <label>Full Name<input type="text" name="name" placeholder="e.g. Ahmad Daniel" required></label>
+                <Input type="hidden" name="action" id="userFormAction" value="add">
+                <label>Full Name<input type="text " name="name" placeholder="e.g. Ahmad Daniel" required></label>
+                <input type="hidden" name="user_id" id="userEditId" value="">
                 <label>Institutional Email<input type="email" name="email" placeholder="student@student.umpsa.edu.my" required></label>
                 <label>Role
                     <select name="role">
@@ -156,6 +224,7 @@ $users = [
             });
         }
     </script>
-        <script src="../assets/js/admin.js"></script>
+    <script src="../assets/js/admin.js"></script>
 </body>
+
 </html>
