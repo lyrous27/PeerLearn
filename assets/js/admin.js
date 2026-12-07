@@ -227,61 +227,6 @@ if ($("#usersTable")) {
       modal.classList.add("open");
     };
   }
-
-  // Handle Save User (Add or Update row + sync Total Users/Students/Tutors/Admins)
-  $("#userModal form").onsubmit = (e) => {
-    e.preventDefault();
-    const form = e.target;
-    const name = form.querySelector('input[name="name"]').value.trim();
-    const email = form.querySelector('input[name="email"]').value.trim();
-    const role = form.querySelector('select[name="role"]').value;
-    const rtag =
-      role === "PEER TUTOR" ? "amber" : role === "ADMIN" ? "green" : "blue";
-    const m = getMetrics();
-
-    if (editingUserRow) {
-      const oldRole = editingUserRow.dataset.role;
-      if (oldRole !== role) {
-        adjustRoleMetric(m, oldRole, -1);
-        adjustRoleMetric(m, role, +1);
-      }
-      editingUserRow.dataset.role = role;
-      editingUserRow.cells[1].querySelector("b").textContent = name;
-      editingUserRow.cells[2].textContent = email;
-      editingUserRow.cells[3].innerHTML = `<span class="tag ${rtag}">${role}</span>`;
-      showToast(
-        `Updated ${editingUserRow.cells[0].innerText.trim()} & synced stats.`,
-      );
-    } else {
-      m.users += 1;
-      adjustRoleMetric(m, role, +1);
-
-      const tbody = $("#usersTable tbody");
-      const prefix =
-        role === "PEER TUTOR" ? "PT" : role === "ADMIN" ? "AD" : "ST";
-      const newId = `${prefix}-2026-0${Math.floor(100 + Math.random() * 899)}`;
-      const tr = document.createElement("tr");
-      tr.dataset.role = role;
-      tr.dataset.status = "Active";
-      tr.innerHTML = `
-        <td><b>${newId}</b></td>
-        <td><b>${name}</b><br><small>UMPSA Foundation Intake</small></td>
-        <td>${email}</td>
-        <td><span class="tag ${rtag}">${role}</span></td>
-        <td><span class="tag green">Active</span></td>
-        <td>
-          <button type="button" class="btn ghost">View</button>
-          <button type="button" class="btn">Edit</button>
-        </td>`;
-      tbody.prepend(tr);
-      bindUserRow(tr);
-      showToast(`Added ${name} (${newId}) — Total Users: ${m.users}`);
-    }
-
-    saveMetrics(m);
-    renderMetrics();
-    $("#userModal").classList.remove("open");
-  };
 }
 
 // 4. Subject Management interactions (tabs, View, Add, Edit, Delete & live counter)
