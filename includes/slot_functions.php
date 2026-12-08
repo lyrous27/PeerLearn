@@ -301,12 +301,12 @@ function cancelSlot(mysqli $conn, int $tutorId, int $slotId): array
  * =================================================================== */
 
 /** Any logged-in user; sends a guest to the login page. */
-function require_user(): int
+function require_user(string $loginPath = 'login.php'): int
 {
     $userId = current_user_id();
 
     if ($userId <= 0) {
-        header('Location: login.php');
+        header('Location: ' . $loginPath);
         exit;
     }
 
