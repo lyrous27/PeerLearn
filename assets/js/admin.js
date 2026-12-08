@@ -227,61 +227,6 @@ if ($("#usersTable")) {
       modal.classList.add("open");
     };
   }
-
-  // Handle Save User (Add or Update row + sync Total Users/Students/Tutors/Admins)
-  $("#userModal form").onsubmit = (e) => {
-    e.preventDefault();
-    const form = e.target;
-    const name = form.querySelector('input[name="name"]').value.trim();
-    const email = form.querySelector('input[name="email"]').value.trim();
-    const role = form.querySelector('select[name="role"]').value;
-    const rtag =
-      role === "PEER TUTOR" ? "amber" : role === "ADMIN" ? "green" : "blue";
-    const m = getMetrics();
-
-    if (editingUserRow) {
-      const oldRole = editingUserRow.dataset.role;
-      if (oldRole !== role) {
-        adjustRoleMetric(m, oldRole, -1);
-        adjustRoleMetric(m, role, +1);
-      }
-      editingUserRow.dataset.role = role;
-      editingUserRow.cells[1].querySelector("b").textContent = name;
-      editingUserRow.cells[2].textContent = email;
-      editingUserRow.cells[3].innerHTML = `<span class="tag ${rtag}">${role}</span>`;
-      showToast(
-        `Updated ${editingUserRow.cells[0].innerText.trim()} & synced stats.`,
-      );
-    } else {
-      m.users += 1;
-      adjustRoleMetric(m, role, +1);
-
-      const tbody = $("#usersTable tbody");
-      const prefix =
-        role === "PEER TUTOR" ? "PT" : role === "ADMIN" ? "AD" : "ST";
-      const newId = `${prefix}-2026-0${Math.floor(100 + Math.random() * 899)}`;
-      const tr = document.createElement("tr");
-      tr.dataset.role = role;
-      tr.dataset.status = "Active";
-      tr.innerHTML = `
-        <td><b>${newId}</b></td>
-        <td><b>${name}</b><br><small>UMPSA Foundation Intake</small></td>
-        <td>${email}</td>
-        <td><span class="tag ${rtag}">${role}</span></td>
-        <td><span class="tag green">Active</span></td>
-        <td>
-          <button type="button" class="btn ghost">View</button>
-          <button type="button" class="btn">Edit</button>
-        </td>`;
-      tbody.prepend(tr);
-      bindUserRow(tr);
-      showToast(`Added ${name} (${newId}) — Total Users: ${m.users}`);
-    }
-
-    saveMetrics(m);
-    renderMetrics();
-    $("#userModal").classList.remove("open");
-  };
 }
 
 // 4. Subject Management interactions (tabs, View, Add, Edit, Delete & live counter)
@@ -346,27 +291,18 @@ if ($("#subsTable")) {
       editBtn.onclick = () => {
         editingSubRow = tr;
         const modal = $("#subModal");
-        modal.querySelector("h2").textContent =
-          `Edit Subject (${tr.cells[1].innerText.trim()})`;
-        modal.querySelector('input[name="code"]').value =
-          tr.cells[1].innerText.trim();
-        modal.querySelector('input[name="name"]').value = tr.cells[2]
-          .querySelector("b")
-          .innerText.trim();
-        modal.querySelector('textarea[name="desc"]').value =
-          tr.cells[3].innerText.trim();
+        const actionInput = $("#subAction");
+        const idInput = $("#subId");
+        const rowId = editBtn.dataset.id || tr.querySelector('input[name="subject_id"]')?.value || "";
+
+        if (actionInput) actionInput.value = "edit";
+        if (idInput) idInput.value = rowId;
+
+        modal.querySelector("h2").textContent = `Edit Subject (${tr.cells[1].innerText.trim()})`;
+        modal.querySelector('input[name="code"]').value = tr.cells[1].innerText.trim();
+        modal.querySelector('input[name="name"]').value = tr.cells[2].querySelector("b").innerText.trim();
+        modal.querySelector('textarea[name="desc"]').value = tr.cells[3].innerText.trim();
         modal.classList.add("open");
-      };
-    }
-    if (delBtn) {
-      delBtn.onclick = () => {
-        const code = tr.cells[1].innerText.trim();
-        const name = tr.cells[2].querySelector("b").innerText.trim();
-        if (confirm(`Are you sure you want to remove ${code} (${name})?`)) {
-          tr.remove();
-          updateCounts();
-          showToast(`Subject ${code} removed.`);
-        }
       };
     }
   };
@@ -378,53 +314,16 @@ if ($("#subsTable")) {
     addSubBtn.onclick = () => {
       editingSubRow = null;
       const modal = $("#subModal");
+      const actionInput = $("#subAction");
+      const idInput = $("#subId");
+
       modal.querySelector("h2").textContent = "Add New Subject";
       modal.querySelector("form").reset();
+      if (actionInput) actionInput.value = "add";
+      if (idInput) idInput.value = "";
       modal.classList.add("open");
     };
   }
-
-  // Handle Save Subject (Add or Update row via DOM/innerHTML)
-  $("#subModal form").onsubmit = (e) => {
-    e.preventDefault();
-    const form = e.target;
-    const code = form
-      .querySelector('input[name="code"]')
-      .value.trim()
-      .toUpperCase();
-    const name = form.querySelector('input[name="name"]').value.trim();
-    const desc =
-      form.querySelector('textarea[name="desc"]').value.trim() ||
-      "Foundation module syllabus.";
-
-    if (editingSubRow) {
-      editingSubRow.cells[1].innerHTML = `<span class="tag blue">${code}</span>`;
-      editingSubRow.cells[2].querySelector("b").textContent = name;
-      editingSubRow.cells[3].textContent = desc;
-      showToast(`Subject ${code} updated.`);
-    } else {
-      const tbody = $("#subsTable tbody");
-      const nextNo = String(tbody.rows.length + 1).padStart(2, "0");
-      const tr = document.createElement("tr");
-      tr.dataset.status = "Active";
-      tr.innerHTML = `
-        <td>${nextNo}</td>
-        <td><span class="tag blue">${code}</span></td>
-        <td><b>${name}</b><br><small>Foundation module</small></td>
-        <td style="max-width:340px;">${desc}</td>
-        <td><span class="tag green">Active</span></td>
-        <td>
-          <button type="button" class="btn ghost">View</button>
-          <button type="button" class="btn">Edit</button>
-          <button type="button" class="btn danger">Delete</button>
-        </td>`;
-      tbody.appendChild(tr);
-      bindSubRow(tr);
-      updateCounts();
-      showToast(`Subject ${code} added.`);
-    }
-    $("#subModal").classList.remove("open");
-  };
 }
 
 // Reports & Analytics CSV export

@@ -24,18 +24,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->close();
     } elseif ($fullName !== '' && $contactInfo !== '') {
         $defaultHash = password_hash("PeerLearn123", PASSWORD_DEFAULT);
-        $stmt = $conn->prepare("INSERT INTO user_profiles (role, contact_info, full_name, password_hash) VALUES (?, ?, ?, ?)");
-        $stmt->bind_param("ssss", $dbRole, $contactInfo, $fullName, $defaultHash);
-        $stmt->execute();
-        $stmt->close();
-    }
+        $action = $_POST['action'] ?? 'add';
+        $fullName = trim($_POST['name'] ?? '');
+        $contactInfo = trim($_POST['email'] ?? '');
+        $roleInput = strtoupper(trim($_POST['role'] ?? 'STUDENT'));
 
+        $dbRole = ($roleInput === 'PEER TUTOR' || $roleInput === 'TUTOR') ? 'TUTOR' : (($roleInput === 'ADMIN') ? 'ADMIN' : 'STUDENT');
+
+        if ($action === 'add' && $fullName !== '' && $contactInfo !== '') {
+            $defaultHash = password_hash("PeerLearn123!", PASSWORD_DEFAULT);
+            $stmt = $conn->prepare("INSERT INTO user_profiles (role, contact_info, full_name, password_hash) VALUES (?, ?, ?, ?)");
+            $stmt->bind_param("ssss", $dbRole, $contactInfo, $fullName, $defaultHash);
+            $stmt->execute();
+            $stmt->close();
+        }
+    }
     header("Location: users.php");
     exit;
 }
 
+
 $users = [];
-$sql = "SELECT user_id, role, contact_info, full_name, matric_no, faculty, programme, semester, phone FROM user_profiles ORDER BY user_id ASC";
+$studentCount = 0;
+$tutorCount = 0;
+$adminCount = 0;
+
+$sql = "SELECT user_id, role, contact_info, full_name, matric_no, faculty, programme
+        FROM user_profiles
+        ORDER BY user_id ASC";
 $result = $conn->query($sql);
 
 if ($result) {
@@ -44,12 +60,15 @@ if ($result) {
         if ($rawRole === 'TUTOR' || $rawRole === 'PEER TUTOR') {
             $displayRole = 'PEER TUTOR';
             $rtag = 'amber';
+            $tutorCount++;
         } elseif ($rawRole === 'ADMIN') {
             $displayRole = 'ADMIN';
             $rtag = 'purple';
+            $adminCount++;
         } else {
             $displayRole = 'STUDENT';
             $rtag = 'blue';
+            $studentCount++;
         }
 
         $row['displayRole'] = $displayRole;
@@ -57,6 +76,8 @@ if ($result) {
         $users[] = $row;
     }
 }
+$totalUsers = count($users);
+$studentPct = $totalUsers > 0 ? round(($studentCount / $totalUsers) * 100, 1) : 0;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -92,19 +113,19 @@ if ($result) {
             <div class="grid c4">
                 <div class="card stat">
                     <i class="blue">♙</i>
-                    <div><small>Total Users</small><strong>133</strong><small>System directory</small></div>
+                    <div><small>Total Users</small><strong><?= (int)$totalUsers ?></strong><small>System directory</small></div>
                 </div>
                 <div class="card stat">
                     <i class="green">☺</i>
-                    <div><small>Total Students</small><strong>128</strong><small>96.2% of users</small></div>
+                    <div><small>Total Students</small><strong><?= (int)$studentCount ?></strong><small>96.2% of users</small></div>
                 </div>
                 <div class="card stat">
                     <i class="amber">✎</i>
-                    <div><small>Total Peer Tutors</small><strong>01</strong><small>PT-2024-001</small></div>
+                    <div><small>Total Peer Tutors</small><strong><?= (int)$tutorCount ?></strong><small>PT-2024-001</small></div>
                 </div>
                 <div class="card stat">
                     <i class="blue">✓</i>
-                    <div><small>Administrators</small><strong>04</strong><small>Access verified</small></div>
+                    <div><small>Administrators</small><strong><?= (int)$adminCount ?></strong><small>Access verified</small></div>
                 </div>
             </div>
 
@@ -114,7 +135,7 @@ if ($result) {
                         <small class="eyebrow">ACCOUNT DIRECTORY</small>
                         <h2>User Accounts</h2>
                     </div>
-                    <span class="tag blue">133 registered users</span>
+                    <span class="tag blue"><?= (int)$totalUsers ?>registered users</span>
                 </div>
 
                 <div class="filters">
@@ -175,8 +196,7 @@ if ($result) {
                                         <button type="button" class="btn ghost">View</button>
                                         <button type="button" class="btn">Edit</button>
                                     </td>
-                                </tr>
-                            <?php endforeach; ?>
+                                <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
