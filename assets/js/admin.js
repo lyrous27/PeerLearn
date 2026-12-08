@@ -350,3 +350,4 @@ function exportCSV() {
   document.body.removeChild(a);
   showToast("CSV report downloaded.");
 }
+}
