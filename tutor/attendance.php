@@ -40,7 +40,7 @@ if ($initials === '') {
 }
 
 $message = '';
-$error   = '';
+$error = '';
 
 // Ambil senarai subjek untuk dropdown filter
 $subjects = [];
@@ -91,372 +91,372 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $attendanceTable !== null) {
 // Contoh data untuk interface je
 $records = [
     [
-        'id'             => 1,
-        'student_name'   => 'Nurul Aina Binti Ahmad',
-        'matric_no'      => 'CA23042',
-        'faculty'        => 'Faculty of Computing',
-        'initials'       => 'NA',
-        'subject_id'     => 0,
-        'subject_code'   => 'BOPT123',
-        'subject_name'   => 'Physics',
-        'session_date'   => '2026-10-24',
-        'date_label'     => '24 Oct 2026',
-        'time_label'     => '10:00 AM - 11:00 AM',
-        'venue'          => 'UMPSA Library',
-        'check_in'       => '9:54 AM',
-        'check_out'      => '-',
-        'status'         => 'Checked In',
-        'tutor_status'   => 'Pending review',
+        'id' => 1,
+        'student_name' => 'Nurul Aina Binti Ahmad',
+        'matric_no' => 'CA23042',
+        'faculty' => 'Faculty of Computing',
+        'initials' => 'NA',
+        'subject_id' => 0,
+        'subject_code' => 'BOPT123',
+        'subject_name' => 'Physics',
+        'session_date' => '2026-10-24',
+        'date_label' => '24 Oct 2026',
+        'time_label' => '10:00 AM - 11:00 AM',
+        'venue' => 'UMPSA Library',
+        'check_in' => '9:54 AM',
+        'check_out' => '-',
+        'status' => 'Checked In',
+        'tutor_status' => 'Pending review',
         'tutor_verified' => false,
-        'created_note'   => '20 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '9:54 AM · QR verified',
-        'checkout_note'  => 'Awaiting student check-out',
-        'confirm_note'   => 'Awaiting confirmation by ' . $fullName,
+        'created_note' => '20 Oct 2026 · Approved via booking system',
+        'checkin_note' => '9:54 AM · QR verified',
+        'checkout_note' => 'Awaiting student check-out',
+        'confirm_note' => 'Awaiting confirmation by ' . $fullName,
     ],
     [
-        'id'             => 2,
-        'student_name'   => 'Siti Sarah',
-        'matric_no'      => 'CB23019',
-        'faculty'        => 'Faculty of Computing',
-        'initials'       => 'SS',
-        'subject_id'     => 0,
-        'subject_code'   => 'BUM1113',
-        'subject_name'   => 'Elementary Mathematics',
-        'session_date'   => '2026-10-23',
-        'date_label'     => '23 Oct 2026',
-        'time_label'     => '10:00 AM - 11:00 AM',
-        'venue'          => 'FK Block B · Room 2.4',
-        'check_in'       => '9:56 AM',
-        'check_out'      => '-',
-        'status'         => 'Checked In',
-        'tutor_status'   => 'Pending review',
+        'id' => 2,
+        'student_name' => 'Siti Sarah',
+        'matric_no' => 'CB23019',
+        'faculty' => 'Faculty of Computing',
+        'initials' => 'SS',
+        'subject_id' => 0,
+        'subject_code' => 'BUM1113',
+        'subject_name' => 'Elementary Mathematics',
+        'session_date' => '2026-10-23',
+        'date_label' => '23 Oct 2026',
+        'time_label' => '10:00 AM - 11:00 AM',
+        'venue' => 'FK Block B · Room 2.4',
+        'check_in' => '9:56 AM',
+        'check_out' => '-',
+        'status' => 'Checked In',
+        'tutor_status' => 'Pending review',
         'tutor_verified' => false,
-        'created_note'   => '19 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '9:56 AM · QR verified',
-        'checkout_note'  => 'Awaiting student check-out',
-        'confirm_note'   => 'Awaiting confirmation by ' . $fullName,
+        'created_note' => '19 Oct 2026 · Approved via booking system',
+        'checkin_note' => '9:56 AM · QR verified',
+        'checkout_note' => 'Awaiting student check-out',
+        'confirm_note' => 'Awaiting confirmation by ' . $fullName,
     ],
     [
-        'id'             => 3,
-        'student_name'   => 'Nur Izzati',
-        'matric_no'      => 'CD23088',
-        'faculty'        => 'Faculty of Industrial Sciences and Technology',
-        'initials'       => 'NI',
-        'subject_id'     => 0,
-        'subject_code'   => 'BUM1223',
-        'subject_name'   => 'Basic Mathematics',
-        'session_date'   => '2026-10-22',
-        'date_label'     => '22 Oct 2026',
-        'time_label'     => '4:00 PM - 5:00 PM',
-        'venue'          => 'UMPSA Library',
-        'check_in'       => '3:56 PM',
-        'check_out'      => '5:02 PM',
-        'status'         => 'Checked Out',
-        'tutor_status'   => 'Verified',
+        'id' => 3,
+        'student_name' => 'Nur Izzati',
+        'matric_no' => 'CD23088',
+        'faculty' => 'Faculty of Industrial Sciences and Technology',
+        'initials' => 'NI',
+        'subject_id' => 0,
+        'subject_code' => 'BUM1223',
+        'subject_name' => 'Basic Mathematics',
+        'session_date' => '2026-10-22',
+        'date_label' => '22 Oct 2026',
+        'time_label' => '4:00 PM - 5:00 PM',
+        'venue' => 'UMPSA Library',
+        'check_in' => '3:56 PM',
+        'check_out' => '5:02 PM',
+        'status' => 'Checked Out',
+        'tutor_status' => 'Verified',
         'tutor_verified' => true,
-        'created_note'   => '18 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '3:56 PM · QR verified',
-        'checkout_note'  => '5:02 PM · Session completed',
-        'confirm_note'   => 'Verified by ' . $fullName,
+        'created_note' => '18 Oct 2026 · Approved via booking system',
+        'checkin_note' => '3:56 PM · QR verified',
+        'checkout_note' => '5:02 PM · Session completed',
+        'confirm_note' => 'Verified by ' . $fullName,
     ],
     [
-        'id'             => 4,
-        'student_name'   => 'Hafiz Rahman',
-        'matric_no'      => 'CE23051',
-        'faculty'        => 'Faculty of Computing',
-        'initials'       => 'HR',
-        'subject_id'     => 0,
-        'subject_code'   => 'BUM1113',
-        'subject_name'   => 'Elementary Mathematics',
-        'session_date'   => '2026-10-22',
-        'date_label'     => '22 Oct 2026',
-        'time_label'     => '4:00 PM - 5:00 PM',
-        'venue'          => 'FK Block A · Room 1.2',
-        'check_in'       => '4:03 PM',
-        'check_out'      => '-',
-        'status'         => 'Incomplete',
-        'tutor_status'   => 'Pending review',
+        'id' => 4,
+        'student_name' => 'Hafiz Rahman',
+        'matric_no' => 'CE23051',
+        'faculty' => 'Faculty of Computing',
+        'initials' => 'HR',
+        'subject_id' => 0,
+        'subject_code' => 'BUM1113',
+        'subject_name' => 'Elementary Mathematics',
+        'session_date' => '2026-10-22',
+        'date_label' => '22 Oct 2026',
+        'time_label' => '4:00 PM - 5:00 PM',
+        'venue' => 'FK Block A · Room 1.2',
+        'check_in' => '4:03 PM',
+        'check_out' => '-',
+        'status' => 'Incomplete',
+        'tutor_status' => 'Pending review',
         'tutor_verified' => false,
-        'created_note'   => '18 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '4:03 PM · QR verified',
-        'checkout_note'  => 'Missing check-out timestamp',
-        'confirm_note'   => 'Awaiting confirmation by ' . $fullName,
+        'created_note' => '18 Oct 2026 · Approved via booking system',
+        'checkin_note' => '4:03 PM · QR verified',
+        'checkout_note' => 'Missing check-out timestamp',
+        'confirm_note' => 'Awaiting confirmation by ' . $fullName,
     ],
     [
-        'id'             => 5,
-        'student_name'   => 'Aina Sofea',
-        'matric_no'      => 'CA23104',
-        'faculty'        => 'Faculty of Computing',
-        'initials'       => 'AS',
-        'subject_id'     => 0,
-        'subject_code'   => 'BOPT123',
-        'subject_name'   => 'Physics',
-        'session_date'   => '2026-10-21',
-        'date_label'     => '21 Oct 2026',
-        'time_label'     => '2:00 PM - 3:00 PM',
-        'venue'          => 'UMPSA Library',
-        'check_in'       => '-',
-        'check_out'      => '-',
-        'status'         => 'Incomplete',
-        'tutor_status'   => 'Pending review',
+        'id' => 5,
+        'student_name' => 'Aina Sofea',
+        'matric_no' => 'CA23104',
+        'faculty' => 'Faculty of Computing',
+        'initials' => 'AS',
+        'subject_id' => 0,
+        'subject_code' => 'BOPT123',
+        'subject_name' => 'Physics',
+        'session_date' => '2026-10-21',
+        'date_label' => '21 Oct 2026',
+        'time_label' => '2:00 PM - 3:00 PM',
+        'venue' => 'UMPSA Library',
+        'check_in' => '-',
+        'check_out' => '-',
+        'status' => 'Incomplete',
+        'tutor_status' => 'Pending review',
         'tutor_verified' => false,
-        'created_note'   => '17 Oct 2026 · Approved via booking system',
-        'checkin_note'   => 'No check-in recorded',
-        'checkout_note'  => 'No check-out recorded',
-        'confirm_note'   => 'Awaiting confirmation by ' . $fullName,
+        'created_note' => '17 Oct 2026 · Approved via booking system',
+        'checkin_note' => 'No check-in recorded',
+        'checkout_note' => 'No check-out recorded',
+        'confirm_note' => 'Awaiting confirmation by ' . $fullName,
     ],
     [
-        'id'             => 6,
-        'student_name'   => 'Amir Hakim',
-        'matric_no'      => 'CB23044',
-        'faculty'        => 'Faculty of Computing',
-        'initials'       => 'AH',
-        'subject_id'     => 0,
-        'subject_code'   => 'BUM1223',
-        'subject_name'   => 'Basic Mathematics',
-        'session_date'   => '2026-10-19',
-        'date_label'     => '19 Oct 2026',
-        'time_label'     => '5:00 PM - 6:00 PM',
-        'venue'          => 'UMPSA Library',
-        'check_in'       => '4:59 PM',
-        'check_out'      => '6:04 PM',
-        'status'         => 'Checked Out',
-        'tutor_status'   => 'Verified',
+        'id' => 6,
+        'student_name' => 'Amir Hakim',
+        'matric_no' => 'CB23044',
+        'faculty' => 'Faculty of Computing',
+        'initials' => 'AH',
+        'subject_id' => 0,
+        'subject_code' => 'BUM1223',
+        'subject_name' => 'Basic Mathematics',
+        'session_date' => '2026-10-19',
+        'date_label' => '19 Oct 2026',
+        'time_label' => '5:00 PM - 6:00 PM',
+        'venue' => 'UMPSA Library',
+        'check_in' => '4:59 PM',
+        'check_out' => '6:04 PM',
+        'status' => 'Checked Out',
+        'tutor_status' => 'Verified',
         'tutor_verified' => true,
-        'created_note'   => '19 Oct 2026 · PeerLearn booking system',
-        'checkin_note'   => '4:59 PM · QR verified',
-        'checkout_note'  => '6:04 PM · Session completed',
-        'confirm_note'   => 'Verified by ' . $fullName,
+        'created_note' => '19 Oct 2026 · PeerLearn booking system',
+        'checkin_note' => '4:59 PM · QR verified',
+        'checkout_note' => '6:04 PM · Session completed',
+        'confirm_note' => 'Verified by ' . $fullName,
     ],
     [
-        'id'             => 7,
-        'student_name'   => 'Farah Nabila',
-        'matric_no'      => 'CA23118',
-        'faculty'        => 'Faculty of Computing',
-        'initials'       => 'FN',
-        'subject_id'     => 0,
-        'subject_code'   => 'BOPT123',
-        'subject_name'   => 'Physics',
-        'session_date'   => '2026-10-19',
-        'date_label'     => '19 Oct 2026',
-        'time_label'     => '2:00 PM - 3:00 PM',
-        'venue'          => 'FK Block B · Room 2.1',
-        'check_in'       => '1:55 PM',
-        'check_out'      => '3:00 PM',
-        'status'         => 'Checked Out',
-        'tutor_status'   => 'Verified',
+        'id' => 7,
+        'student_name' => 'Farah Nabila',
+        'matric_no' => 'CA23118',
+        'faculty' => 'Faculty of Computing',
+        'initials' => 'FN',
+        'subject_id' => 0,
+        'subject_code' => 'BOPT123',
+        'subject_name' => 'Physics',
+        'session_date' => '2026-10-19',
+        'date_label' => '19 Oct 2026',
+        'time_label' => '2:00 PM - 3:00 PM',
+        'venue' => 'FK Block B · Room 2.1',
+        'check_in' => '1:55 PM',
+        'check_out' => '3:00 PM',
+        'status' => 'Checked Out',
+        'tutor_status' => 'Verified',
         'tutor_verified' => true,
-        'created_note'   => '15 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '1:55 PM · QR verified',
-        'checkout_note'  => '3:00 PM · Session completed',
-        'confirm_note'   => 'Verified by ' . $fullName,
+        'created_note' => '15 Oct 2026 · Approved via booking system',
+        'checkin_note' => '1:55 PM · QR verified',
+        'checkout_note' => '3:00 PM · Session completed',
+        'confirm_note' => 'Verified by ' . $fullName,
     ],
     [
-        'id'             => 8,
-        'student_name'   => 'Luqman Zaki',
-        'matric_no'      => 'CD23045',
-        'faculty'        => 'Faculty of Industrial Sciences and Technology',
-        'initials'       => 'LZ',
-        'subject_id'     => 0,
-        'subject_code'   => 'BUM1223',
-        'subject_name'   => 'Basic Mathematics',
-        'session_date'   => '2026-10-18',
-        'date_label'     => '18 Oct 2026',
-        'time_label'     => '4:00 PM - 5:00 PM',
-        'venue'          => 'UMPSA Library',
-        'check_in'       => '3:59 PM',
-        'check_out'      => '5:00 PM',
-        'status'         => 'Checked Out',
-        'tutor_status'   => 'Verified',
+        'id' => 8,
+        'student_name' => 'Luqman Zaki',
+        'matric_no' => 'CD23045',
+        'faculty' => 'Faculty of Industrial Sciences and Technology',
+        'initials' => 'LZ',
+        'subject_id' => 0,
+        'subject_code' => 'BUM1223',
+        'subject_name' => 'Basic Mathematics',
+        'session_date' => '2026-10-18',
+        'date_label' => '18 Oct 2026',
+        'time_label' => '4:00 PM - 5:00 PM',
+        'venue' => 'UMPSA Library',
+        'check_in' => '3:59 PM',
+        'check_out' => '5:00 PM',
+        'status' => 'Checked Out',
+        'tutor_status' => 'Verified',
         'tutor_verified' => true,
-        'created_note'   => '14 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '3:59 PM · QR verified',
-        'checkout_note'  => '5:00 PM · Session completed',
-        'confirm_note'   => 'Verified by ' . $fullName,
+        'created_note' => '14 Oct 2026 · Approved via booking system',
+        'checkin_note' => '3:59 PM · QR verified',
+        'checkout_note' => '5:00 PM · Session completed',
+        'confirm_note' => 'Verified by ' . $fullName,
     ],
     [
-        'id'             => 9,
-        'student_name'   => 'Wan Syafiqah',
-        'matric_no'      => 'CB23092',
-        'faculty'        => 'Faculty of Computing',
-        'initials'       => 'WS',
-        'subject_id'     => 0,
-        'subject_code'   => 'BUM1113',
-        'subject_name'   => 'Elementary Mathematics',
-        'session_date'   => '2026-10-17',
-        'date_label'     => '17 Oct 2026',
-        'time_label'     => '10:00 AM - 11:00 AM',
-        'venue'          => 'FK Block A · Room 1.5',
-        'check_in'       => '9:52 AM',
-        'check_out'      => '11:03 AM',
-        'status'         => 'Checked Out',
-        'tutor_status'   => 'Verified',
+        'id' => 9,
+        'student_name' => 'Wan Syafiqah',
+        'matric_no' => 'CB23092',
+        'faculty' => 'Faculty of Computing',
+        'initials' => 'WS',
+        'subject_id' => 0,
+        'subject_code' => 'BUM1113',
+        'subject_name' => 'Elementary Mathematics',
+        'session_date' => '2026-10-17',
+        'date_label' => '17 Oct 2026',
+        'time_label' => '10:00 AM - 11:00 AM',
+        'venue' => 'FK Block A · Room 1.5',
+        'check_in' => '9:52 AM',
+        'check_out' => '11:03 AM',
+        'status' => 'Checked Out',
+        'tutor_status' => 'Verified',
         'tutor_verified' => true,
-        'created_note'   => '13 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '9:52 AM · QR verified',
-        'checkout_note'  => '11:03 AM · Session completed',
-        'confirm_note'   => 'Verified by ' . $fullName,
+        'created_note' => '13 Oct 2026 · Approved via booking system',
+        'checkin_note' => '9:52 AM · QR verified',
+        'checkout_note' => '11:03 AM · Session completed',
+        'confirm_note' => 'Verified by ' . $fullName,
     ],
     [
-        'id'             => 10,
-        'student_name'   => 'Amirul Irfan',
-        'matric_no'      => 'CA23130',
-        'faculty'        => 'Faculty of Computing',
-        'initials'       => 'AI',
-        'subject_id'     => 0,
-        'subject_code'   => 'BOPT123',
-        'subject_name'   => 'Physics',
-        'session_date'   => '2026-10-16',
-        'date_label'     => '16 Oct 2026',
-        'time_label'     => '2:00 PM - 3:00 PM',
-        'venue'          => 'UMPSA Library',
-        'check_in'       => '1:58 PM',
-        'check_out'      => '3:02 PM',
-        'status'         => 'Checked Out',
-        'tutor_status'   => 'Verified',
+        'id' => 10,
+        'student_name' => 'Amirul Irfan',
+        'matric_no' => 'CA23130',
+        'faculty' => 'Faculty of Computing',
+        'initials' => 'AI',
+        'subject_id' => 0,
+        'subject_code' => 'BOPT123',
+        'subject_name' => 'Physics',
+        'session_date' => '2026-10-16',
+        'date_label' => '16 Oct 2026',
+        'time_label' => '2:00 PM - 3:00 PM',
+        'venue' => 'UMPSA Library',
+        'check_in' => '1:58 PM',
+        'check_out' => '3:02 PM',
+        'status' => 'Checked Out',
+        'tutor_status' => 'Verified',
         'tutor_verified' => true,
-        'created_note'   => '12 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '1:58 PM · QR verified',
-        'checkout_note'  => '3:02 PM · Session completed',
-        'confirm_note'   => 'Verified by ' . $fullName,
+        'created_note' => '12 Oct 2026 · Approved via booking system',
+        'checkin_note' => '1:58 PM · QR verified',
+        'checkout_note' => '3:02 PM · Session completed',
+        'confirm_note' => 'Verified by ' . $fullName,
     ],
     [
-        'id'             => 11,
-        'student_name'   => 'Nadia Batrisyia',
-        'matric_no'      => 'CD23061',
-        'faculty'        => 'Faculty of Industrial Sciences and Technology',
-        'initials'       => 'NB',
-        'subject_id'     => 0,
-        'subject_code'   => 'BUM1223',
-        'subject_name'   => 'Basic Mathematics',
-        'session_date'   => '2026-10-15',
-        'date_label'     => '15 Oct 2026',
-        'time_label'     => '4:00 PM - 5:00 PM',
-        'venue'          => 'UMPSA Library',
-        'check_in'       => '4:01 PM',
-        'check_out'      => '5:00 PM',
-        'status'         => 'Checked Out',
-        'tutor_status'   => 'Verified',
+        'id' => 11,
+        'student_name' => 'Nadia Batrisyia',
+        'matric_no' => 'CD23061',
+        'faculty' => 'Faculty of Industrial Sciences and Technology',
+        'initials' => 'NB',
+        'subject_id' => 0,
+        'subject_code' => 'BUM1223',
+        'subject_name' => 'Basic Mathematics',
+        'session_date' => '2026-10-15',
+        'date_label' => '15 Oct 2026',
+        'time_label' => '4:00 PM - 5:00 PM',
+        'venue' => 'UMPSA Library',
+        'check_in' => '4:01 PM',
+        'check_out' => '5:00 PM',
+        'status' => 'Checked Out',
+        'tutor_status' => 'Verified',
         'tutor_verified' => true,
-        'created_note'   => '11 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '4:01 PM · QR verified',
-        'checkout_note'  => '5:00 PM · Session completed',
-        'confirm_note'   => 'Verified by ' . $fullName,
+        'created_note' => '11 Oct 2026 · Approved via booking system',
+        'checkin_note' => '4:01 PM · QR verified',
+        'checkout_note' => '5:00 PM · Session completed',
+        'confirm_note' => 'Verified by ' . $fullName,
     ],
     [
-        'id'             => 12,
-        'student_name'   => 'Zulhilmi Azman',
-        'matric_no'      => 'CB23033',
-        'faculty'        => 'Faculty of Computing',
-        'initials'       => 'ZA',
-        'subject_id'     => 0,
-        'subject_code'   => 'BUM1113',
-        'subject_name'   => 'Elementary Mathematics',
-        'session_date'   => '2026-10-14',
-        'date_label'     => '14 Oct 2026',
-        'time_label'     => '10:00 AM - 11:00 AM',
-        'venue'          => 'FK Block B · Room 2.4',
-        'check_in'       => '9:55 AM',
-        'check_out'      => '11:00 AM',
-        'status'         => 'Checked Out',
-        'tutor_status'   => 'Verified',
+        'id' => 12,
+        'student_name' => 'Zulhilmi Azman',
+        'matric_no' => 'CB23033',
+        'faculty' => 'Faculty of Computing',
+        'initials' => 'ZA',
+        'subject_id' => 0,
+        'subject_code' => 'BUM1113',
+        'subject_name' => 'Elementary Mathematics',
+        'session_date' => '2026-10-14',
+        'date_label' => '14 Oct 2026',
+        'time_label' => '10:00 AM - 11:00 AM',
+        'venue' => 'FK Block B · Room 2.4',
+        'check_in' => '9:55 AM',
+        'check_out' => '11:00 AM',
+        'status' => 'Checked Out',
+        'tutor_status' => 'Verified',
         'tutor_verified' => true,
-        'created_note'   => '10 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '9:55 AM · QR verified',
-        'checkout_note'  => '11:00 AM · Session completed',
-        'confirm_note'   => 'Verified by ' . $fullName,
+        'created_note' => '10 Oct 2026 · Approved via booking system',
+        'checkin_note' => '9:55 AM · QR verified',
+        'checkout_note' => '11:00 AM · Session completed',
+        'confirm_note' => 'Verified by ' . $fullName,
     ],
     [
-        'id'             => 13,
-        'student_name'   => 'Puteri Balqis',
-        'matric_no'      => 'CA23084',
-        'faculty'        => 'Faculty of Computing',
-        'initials'       => 'PB',
-        'subject_id'     => 0,
-        'subject_code'   => 'BOPT123',
-        'subject_name'   => 'Physics',
-        'session_date'   => '2026-10-13',
-        'date_label'     => '13 Oct 2026',
-        'time_label'     => '2:00 PM - 3:00 PM',
-        'venue'          => 'UMPSA Library',
-        'check_in'       => '1:57 PM',
-        'check_out'      => '3:00 PM',
-        'status'         => 'Checked Out',
-        'tutor_status'   => 'Verified',
+        'id' => 13,
+        'student_name' => 'Puteri Balqis',
+        'matric_no' => 'CA23084',
+        'faculty' => 'Faculty of Computing',
+        'initials' => 'PB',
+        'subject_id' => 0,
+        'subject_code' => 'BOPT123',
+        'subject_name' => 'Physics',
+        'session_date' => '2026-10-13',
+        'date_label' => '13 Oct 2026',
+        'time_label' => '2:00 PM - 3:00 PM',
+        'venue' => 'UMPSA Library',
+        'check_in' => '1:57 PM',
+        'check_out' => '3:00 PM',
+        'status' => 'Checked Out',
+        'tutor_status' => 'Verified',
         'tutor_verified' => true,
-        'created_note'   => '09 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '1:57 PM · QR verified',
-        'checkout_note'  => '3:00 PM · Session completed',
-        'confirm_note'   => 'Verified by ' . $fullName,
+        'created_note' => '09 Oct 2026 · Approved via booking system',
+        'checkin_note' => '1:57 PM · QR verified',
+        'checkout_note' => '3:00 PM · Session completed',
+        'confirm_note' => 'Verified by ' . $fullName,
     ],
     [
-        'id'             => 14,
-        'student_name'   => 'Iskandar Zulkarnain',
-        'matric_no'      => 'CD23019',
-        'faculty'        => 'Faculty of Industrial Sciences and Technology',
-        'initials'       => 'IZ',
-        'subject_id'     => 0,
-        'subject_code'   => 'BUM1223',
-        'subject_name'   => 'Basic Mathematics',
-        'session_date'   => '2026-10-12',
-        'date_label'     => '12 Oct 2026',
-        'time_label'     => '4:00 PM - 5:00 PM',
-        'venue'          => 'UMPSA Library',
-        'check_in'       => '3:57 PM',
-        'check_out'      => '5:01 PM',
-        'status'         => 'Checked Out',
-        'tutor_status'   => 'Verified',
+        'id' => 14,
+        'student_name' => 'Iskandar Zulkarnain',
+        'matric_no' => 'CD23019',
+        'faculty' => 'Faculty of Industrial Sciences and Technology',
+        'initials' => 'IZ',
+        'subject_id' => 0,
+        'subject_code' => 'BUM1223',
+        'subject_name' => 'Basic Mathematics',
+        'session_date' => '2026-10-12',
+        'date_label' => '12 Oct 2026',
+        'time_label' => '4:00 PM - 5:00 PM',
+        'venue' => 'UMPSA Library',
+        'check_in' => '3:57 PM',
+        'check_out' => '5:01 PM',
+        'status' => 'Checked Out',
+        'tutor_status' => 'Verified',
         'tutor_verified' => true,
-        'created_note'   => '08 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '3:57 PM · QR verified',
-        'checkout_note'  => '5:01 PM · Session completed',
-        'confirm_note'   => 'Verified by ' . $fullName,
+        'created_note' => '08 Oct 2026 · Approved via booking system',
+        'checkin_note' => '3:57 PM · QR verified',
+        'checkout_note' => '5:01 PM · Session completed',
+        'confirm_note' => 'Verified by ' . $fullName,
     ],
     [
-        'id'             => 15,
-        'student_name'   => 'Maisarah Aqilah',
-        'matric_no'      => 'CB23058',
-        'faculty'        => 'Faculty of Computing',
-        'initials'       => 'MA',
-        'subject_id'     => 0,
-        'subject_code'   => 'BUM1113',
-        'subject_name'   => 'Elementary Mathematics',
-        'session_date'   => '2026-10-11',
-        'date_label'     => '11 Oct 2026',
-        'time_label'     => '10:00 AM - 11:00 AM',
-        'venue'          => 'FK Block A · Room 1.2',
-        'check_in'       => '9:54 AM',
-        'check_out'      => '11:00 AM',
-        'status'         => 'Checked Out',
-        'tutor_status'   => 'Verified',
+        'id' => 15,
+        'student_name' => 'Maisarah Aqilah',
+        'matric_no' => 'CB23058',
+        'faculty' => 'Faculty of Computing',
+        'initials' => 'MA',
+        'subject_id' => 0,
+        'subject_code' => 'BUM1113',
+        'subject_name' => 'Elementary Mathematics',
+        'session_date' => '2026-10-11',
+        'date_label' => '11 Oct 2026',
+        'time_label' => '10:00 AM - 11:00 AM',
+        'venue' => 'FK Block A · Room 1.2',
+        'check_in' => '9:54 AM',
+        'check_out' => '11:00 AM',
+        'status' => 'Checked Out',
+        'tutor_status' => 'Verified',
         'tutor_verified' => true,
-        'created_note'   => '07 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '9:54 AM · QR verified',
-        'checkout_note'  => '11:00 AM · Session completed',
-        'confirm_note'   => 'Verified by ' . $fullName,
+        'created_note' => '07 Oct 2026 · Approved via booking system',
+        'checkin_note' => '9:54 AM · QR verified',
+        'checkout_note' => '11:00 AM · Session completed',
+        'confirm_note' => 'Verified by ' . $fullName,
     ],
     [
-        'id'             => 16,
-        'student_name'   => 'Syakir Danial',
-        'matric_no'      => 'CA23142',
-        'faculty'        => 'Faculty of Computing',
-        'initials'       => 'SD',
-        'subject_id'     => 0,
-        'subject_code'   => 'BOPT123',
-        'subject_name'   => 'Physics',
-        'session_date'   => '2026-10-10',
-        'date_label'     => '10 Oct 2026',
-        'time_label'     => '2:00 PM - 3:00 PM',
-        'venue'          => 'UMPSA Library',
-        'check_in'       => '1:56 PM',
-        'check_out'      => '3:00 PM',
-        'status'         => 'Checked Out',
-        'tutor_status'   => 'Verified',
+        'id' => 16,
+        'student_name' => 'Syakir Danial',
+        'matric_no' => 'CA23142',
+        'faculty' => 'Faculty of Computing',
+        'initials' => 'SD',
+        'subject_id' => 0,
+        'subject_code' => 'BOPT123',
+        'subject_name' => 'Physics',
+        'session_date' => '2026-10-10',
+        'date_label' => '10 Oct 2026',
+        'time_label' => '2:00 PM - 3:00 PM',
+        'venue' => 'UMPSA Library',
+        'check_in' => '1:56 PM',
+        'check_out' => '3:00 PM',
+        'status' => 'Checked Out',
+        'tutor_status' => 'Verified',
         'tutor_verified' => true,
-        'created_note'   => '06 Oct 2026 · Approved via booking system',
-        'checkin_note'   => '1:56 PM · QR verified',
-        'checkout_note'  => '3:00 PM · Session completed',
-        'confirm_note'   => 'Verified by ' . $fullName,
+        'created_note' => '06 Oct 2026 · Approved via booking system',
+        'checkin_note' => '1:56 PM · QR verified',
+        'checkout_note' => '3:00 PM · Session completed',
+        'confirm_note' => 'Verified by ' . $fullName,
     ],
 ];
 
@@ -476,7 +476,9 @@ foreach ($records as $rec) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Attendance Management</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
     <style>
         .att-wrap {
@@ -830,11 +832,11 @@ foreach ($records as $rec) {
         <small>TUTOR NAVIGATION</small>
 
         <nav>
-            <a href="dashboard.php" class=""><i>▦</i>Dashboard</a>
-            <a href="profile.php" class=""><i>☺</i>Manage Tutor Profile</a>
-            <a href="schedule.php" class=""><i>◷</i>Manage Schedule</a>
-            <a href="bookings.php" class=""><i>▤</i>Manage Bookings</a>
-            <a href="attendance.php" class="active"><i>✓</i>Attendance Management</a>
+            <a href="dashboard.php" class="active"><i>📊</i>Dashboard</a>
+            <a href="profile.php" class=""><i>😄</i>Manage Tutor Profile</a>
+            <a href="schedule.php" class=""><i>🕑</i>Manage Schedule</a>
+            <a href="bookings.php" class=""><i>📑</i>Manage Bookings</a>
+            <a href="attendance.php" class=""><i>✔️</i>Attendance Management</a>
             <a href="materials.php" class=""><i>📄</i>Learning Materials</a>
         </nav>
 
@@ -944,7 +946,7 @@ foreach ($records as $rec) {
                                     <?= htmlspecialchars(trim(($subj['subject_code'] ?? '') . ' ' . ($subj['subject_name'] ?? ''))) ?>
                                 </option>
                             <?php endforeach; ?>
-                            <option value="BOPT123">BOPT123 Physics</option>
+                            <option value="BSP1123">BSP1123 Physics</option>
                             <option value="BUM1113">BUM1113 Elementary Mathematics</option>
                             <option value="BUM1223">BUM1223 Basic Mathematics</option>
                         </select>
@@ -1019,8 +1021,7 @@ foreach ($records as $rec) {
                                     );
                                     $isSel = ((int) $rec['id'] === (int) $selectedRecord['id']);
                                     ?>
-                                    <tr data-id="<?= (int) $rec['id'] ?>"
-                                        data-search="<?= htmlspecialchars($searchBlob) ?>"
+                                    <tr data-id="<?= (int) $rec['id'] ?>" data-search="<?= htmlspecialchars($searchBlob) ?>"
                                         data-subject="<?= htmlspecialchars($rec['subject_code']) ?>"
                                         data-date="<?= htmlspecialchars($rec['session_date']) ?>"
                                         data-status="<?= htmlspecialchars($rec['status']) ?>"
@@ -1031,7 +1032,8 @@ foreach ($records as $rec) {
                                                 <div>
                                                     <b><?= htmlspecialchars($rec['student_name']) ?></b><br>
                                                     <small><?= htmlspecialchars($rec['matric_no']) ?></small><br>
-                                                    <span class="pill-status <?= htmlspecialchars($stClass) ?>"><?= htmlspecialchars($st) ?></span>
+                                                    <span
+                                                        class="pill-status <?= htmlspecialchars($stClass) ?>"><?= htmlspecialchars($st) ?></span>
                                                 </div>
                                             </div>
                                         </td>
@@ -1049,9 +1051,8 @@ foreach ($records as $rec) {
                                             <small><?= htmlspecialchars($rec['tutor_status']) ?></small>
                                         </td>
                                         <td>
-                                            <button type="button"
-                                                    class="btn ghost view-details-btn"
-                                                    data-id="<?= (int) $rec['id'] ?>">
+                                            <button type="button" class="btn ghost view-details-btn"
+                                                data-id="<?= (int) $rec['id'] ?>">
                                                 View Details
                                             </button>
                                         </td>
@@ -1061,7 +1062,8 @@ foreach ($records as $rec) {
                         </table>
                     </div>
 
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:#64748b;">
+                    <div
+                        style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:#64748b;">
                         <span id="showingRangeText">Showing 1–5 of <?= count($records) ?></span>
                         <div class="page-btns" id="paginationButtons">
                             <button type="button" class="page-btn active" data-page="1">1</button>
@@ -1097,11 +1099,14 @@ foreach ($records as $rec) {
 
                     <div class="inspect-student">
                         <div class="student-cell">
-                            <span class="mini-av" id="panelInitials"><?= htmlspecialchars($selectedRecord['initials']) ?></span>
+                            <span class="mini-av"
+                                id="panelInitials"><?= htmlspecialchars($selectedRecord['initials']) ?></span>
                             <div>
                                 <small style="display:block;color:#64748b;">Student &amp; Session Profile</small>
-                                <b id="panelStudentName"><?= htmlspecialchars($selectedRecord['student_name']) ?></b><br>
-                                <small id="panelStudentMeta"><?= htmlspecialchars($selectedRecord['matric_no'] . ' · ' . $selectedRecord['faculty']) ?></small>
+                                <b
+                                    id="panelStudentName"><?= htmlspecialchars($selectedRecord['student_name']) ?></b><br>
+                                <small
+                                    id="panelStudentMeta"><?= htmlspecialchars($selectedRecord['matric_no'] . ' · ' . $selectedRecord['faculty']) ?></small>
                             </div>
                         </div>
                         <span class="qr-pill">✓ QR verified</span>
@@ -1110,7 +1115,8 @@ foreach ($records as $rec) {
                     <div class="inspect-rows">
                         <div class="inspect-row">
                             <small>Subject</small>
-                            <span id="panelSubject"><?= htmlspecialchars($selectedRecord['subject_code'] . ' · ' . $selectedRecord['subject_name']) ?></span>
+                            <span
+                                id="panelSubject"><?= htmlspecialchars($selectedRecord['subject_code'] . ' · ' . $selectedRecord['subject_name']) ?></span>
                         </div>
                         <div class="inspect-row">
                             <small>Session Date</small>
@@ -1136,51 +1142,52 @@ foreach ($records as $rec) {
                             <span class="audit-dot">✓</span>
                             <div>
                                 <b>Session record created</b>
-                                <small id="panelCreatedNote"><?= htmlspecialchars($selectedRecord['created_note']) ?></small>
+                                <small
+                                    id="panelCreatedNote"><?= htmlspecialchars($selectedRecord['created_note']) ?></small>
                             </div>
                         </li>
                         <li>
                             <span class="audit-dot">✓</span>
                             <div>
                                 <b>Student QR check-in</b>
-                                <small id="panelCheckinNote"><?= htmlspecialchars($selectedRecord['checkin_note']) ?></small>
+                                <small
+                                    id="panelCheckinNote"><?= htmlspecialchars($selectedRecord['checkin_note']) ?></small>
                             </div>
                         </li>
                         <li>
                             <span class="audit-dot">✓</span>
                             <div>
                                 <b>Student check-out</b>
-                                <small id="panelCheckoutNote"><?= htmlspecialchars($selectedRecord['checkout_note']) ?></small>
+                                <small
+                                    id="panelCheckoutNote"><?= htmlspecialchars($selectedRecord['checkout_note']) ?></small>
                             </div>
                         </li>
                         <li>
                             <span class="audit-dot">✓</span>
                             <div>
                                 <b>Tutor attendance confirmation</b>
-                                <small id="panelConfirmNote"><?= htmlspecialchars($selectedRecord['confirm_note']) ?></small>
+                                <small
+                                    id="panelConfirmNote"><?= htmlspecialchars($selectedRecord['confirm_note']) ?></small>
                             </div>
                         </li>
                     </ul>
 
                     <div class="policy-box">
                         <b>Attendance Verification Policy</b><br>
-                        Tutor completion actions confirm both student attendance timestamps and the academic session record under UMPSA PeerLearn regulations.
+                        Tutor completion actions confirm both student attendance timestamps and the academic session
+                        record under UMPSA PeerLearn regulations.
                     </div>
 
                     <small class="eyebrow">TUTOR VERIFICATION ACTIONS</small>
                     <form method="post" action="attendance.php" class="verify-stack" style="margin-top:8px;">
-                        <input type="hidden" name="record_id" id="panelRecordId" value="<?= (int) $selectedRecord['id'] ?>">
-                        <button type="submit"
-                                name="verify_action"
-                                value="complete_session"
-                                id="panelCompleteBtn"
-                                class="btn wide btn-complete-soft <?= !empty($selectedRecord['tutor_verified']) ? '' : 'is-active' ?>">
+                        <input type="hidden" name="record_id" id="panelRecordId"
+                            value="<?= (int) $selectedRecord['id'] ?>">
+                        <button type="submit" name="verify_action" value="complete_session" id="panelCompleteBtn"
+                            class="btn wide btn-complete-soft <?= !empty($selectedRecord['tutor_verified']) ? '' : 'is-active' ?>">
                             <?= !empty($selectedRecord['tutor_verified']) ? '◷ Session Completed' : '✓ Tutor Check Out / Complete Session' ?>
                         </button>
-                        <button type="submit"
-                                name="verify_action"
-                                value="flag_issue"
-                                class="btn btn-outline-danger wide">
+                        <button type="submit" name="verify_action" value="flag_issue"
+                            class="btn btn-outline-danger wide">
                             ⚑ Flag Attendance Issue
                         </button>
                     </form>
@@ -1236,7 +1243,7 @@ foreach ($records as $rec) {
                     badgeEl.textContent = rec.status;
                     badgeEl.className = 'pill-status ' + (
                         rec.status === 'Checked Out' ? 'pill-out' :
-                        rec.status === 'Incomplete' ? 'pill-inc' : 'pill-in'
+                            rec.status === 'Incomplete' ? 'pill-inc' : 'pill-in'
                     );
                 }
 

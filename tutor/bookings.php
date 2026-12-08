@@ -40,7 +40,7 @@ if ($initials === '') {
 }
 
 $message = '';
-$error   = '';
+$error = '';
 
 // Semak sama ada jadual BOOKINGS wujud bfr start query
 $bookings = [];
@@ -52,7 +52,7 @@ if ($tableCheck) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $hasBookingsTable) {
     $bookingId = (int) ($_POST['booking_id'] ?? 0);
-    $action    = (string) ($_POST['action'] ?? '');
+    $action = (string) ($_POST['action'] ?? '');
 
     $newStatus = '';
     if ($action === 'approve_booking') {
@@ -113,7 +113,9 @@ if ($hasBookingsTable) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Manage Bookings</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
 </head>
 
@@ -126,11 +128,11 @@ if ($hasBookingsTable) {
         <small>TUTOR NAVIGATION</small>
 
         <nav>
-            <a href="dashboard.php" class=""><i>▦</i>Dashboard</a>
-            <a href="profile.php" class=""><i>☺</i>Manage Tutor Profile</a>
-            <a href="schedule.php" class=""><i>◷</i>Manage Schedule</a>
-            <a href="bookings.php" class="active"><i>▤</i>Manage Bookings</a>
-            <a href="attendance.php" class=""><i>✓</i>Attendance Management</a>
+            <a href="dashboard.php" class="active"><i>📊</i>Dashboard</a>
+            <a href="profile.php" class=""><i>😄</i>Manage Tutor Profile</a>
+            <a href="schedule.php" class=""><i>🕑</i>Manage Schedule</a>
+            <a href="bookings.php" class=""><i>📑</i>Manage Bookings</a>
+            <a href="attendance.php" class=""><i>✔️</i>Attendance Management</a>
             <a href="materials.php" class=""><i>📄</i>Learning Materials</a>
         </nav>
 
@@ -187,7 +189,8 @@ if ($hasBookingsTable) {
                 </div>
 
                 <?php if (empty($bookings)): ?>
-                    <p>No student bookings found yet. Once students book your available slots, requests will appear here.</p>
+                    <p>No student bookings found yet. Once students book your available slots, requests will appear here.
+                    </p>
                 <?php else: ?>
                     <div class="scroll">
                         <table>
@@ -230,10 +233,13 @@ if ($hasBookingsTable) {
                                             <form method="post" action="bookings.php" style="display:inline;">
                                                 <input type="hidden" name="booking_id" value="<?= (int) $bk['booking_id'] ?>">
                                                 <?php if ($st === 'PENDING'): ?>
-                                                    <button type="submit" name="action" value="approve_booking" class="btn">Confirm</button>
-                                                    <button type="submit" name="action" value="reject_booking" class="btn danger">Reject</button>
+                                                    <button type="submit" name="action" value="approve_booking"
+                                                        class="btn">Confirm</button>
+                                                    <button type="submit" name="action" value="reject_booking"
+                                                        class="btn danger">Reject</button>
                                                 <?php elseif ($st === 'CONFIRMED' || $st === 'APPROVED'): ?>
-                                                    <button type="submit" name="action" value="complete_booking" class="btn">Complete</button>
+                                                    <button type="submit" name="action" value="complete_booking"
+                                                        class="btn">Complete</button>
                                                 <?php else: ?>
                                                     <small>-</small>
                                                 <?php endif; ?>

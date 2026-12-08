@@ -40,7 +40,7 @@ if ($initials === '') {
 }
 
 $message = '';
-$error   = '';
+$error = '';
 
 // Ambil semua subjek untuk menu dropdown
 $subjects = [];
@@ -55,8 +55,8 @@ if ($subjRes) {
 // Tambah slot baharu
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_slot') {
     $subjectId = (int) ($_POST['subject_id'] ?? 0);
-    $date      = trim((string) ($_POST['date'] ?? ''));
-    $time      = trim((string) ($_POST['time'] ?? ''));
+    $date = trim((string) ($_POST['date'] ?? ''));
+    $time = trim((string) ($_POST['time'] ?? ''));
 
     if ($subjectId <= 0 || $date === '' || $time === '') {
         $error = 'Please select a subject, date, and time.';
@@ -129,7 +129,9 @@ if ($listStmt) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Manage Schedule</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
 </head>
 
@@ -142,11 +144,11 @@ if ($listStmt) {
         <small>TUTOR NAVIGATION</small>
 
         <nav>
-            <a href="dashboard.php" class=""><i>▦</i>Dashboard</a>
-            <a href="profile.php" class=""><i>☺</i>Manage Tutor Profile</a>
-            <a href="schedule.php" class="active"><i>◷</i>Manage Schedule</a>
-            <a href="bookings.php" class=""><i>▤</i>Manage Bookings</a>
-            <a href="attendance.php" class=""><i>✓</i>Attendance Management</a>
+            <a href="dashboard.php" class="active"><i>📊</i>Dashboard</a>
+            <a href="profile.php" class=""><i>😄</i>Manage Tutor Profile</a>
+            <a href="schedule.php" class=""><i>🕑</i>Manage Schedule</a>
+            <a href="bookings.php" class=""><i>📑</i>Manage Bookings</a>
+            <a href="attendance.php" class=""><i>✔️</i>Attendance Management</a>
             <a href="materials.php" class=""><i>📄</i>Learning Materials</a>
         </nav>
 
@@ -223,14 +225,16 @@ if ($listStmt) {
                                         $subjLabel = trim(($slot['subject_code'] ?? '') . ' ' . ($slot['subject_name'] ?? ''));
                                         ?>
                                         <tr>
-                                            <td><b><?= htmlspecialchars($subjLabel !== '' ? $subjLabel : 'Subject #' . (int) $slot['slot_id']) ?></b></td>
+                                            <td><b><?= htmlspecialchars($subjLabel !== '' ? $subjLabel : 'Subject #' . (int) $slot['slot_id']) ?></b>
+                                            </td>
                                             <td><?= htmlspecialchars((string) ($slot['date'] ?? '')) ?></td>
                                             <td><?= htmlspecialchars(substr((string) ($slot['time'] ?? ''), 0, 5)) ?></td>
                                             <td>
                                                 <span class="tag green">AVAILABLE</span>
                                             </td>
                                             <td>
-                                                <form method="post" action="schedule.php" style="display:inline;" onsubmit="return confirm('Delete this slot?');">
+                                                <form method="post" action="schedule.php" style="display:inline;"
+                                                    onsubmit="return confirm('Delete this slot?');">
                                                     <input type="hidden" name="action" value="delete_slot">
                                                     <input type="hidden" name="slot_id" value="<?= (int) $slot['slot_id'] ?>">
                                                     <button type="submit" class="btn danger">Delete</button>

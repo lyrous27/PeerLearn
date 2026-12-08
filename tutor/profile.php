@@ -24,15 +24,15 @@ if (!$roleRow || strtoupper((string) $roleRow['role']) !== 'TUTOR') {
 }
 
 $message = '';
-$error   = '';
+$error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $fullName    = trim((string) ($_POST['full_name'] ?? ''));
+    $fullName = trim((string) ($_POST['full_name'] ?? ''));
     $contactInfo = trim((string) ($_POST['contact_info'] ?? ''));
-    $phone       = trim((string) ($_POST['phone'] ?? ''));
-    $faculty     = trim((string) ($_POST['faculty'] ?? ''));
-    $programme   = trim((string) ($_POST['programme'] ?? ''));
-    $semester    = trim((string) ($_POST['semester'] ?? ''));
+    $phone = trim((string) ($_POST['phone'] ?? ''));
+    $faculty = trim((string) ($_POST['faculty'] ?? ''));
+    $programme = trim((string) ($_POST['programme'] ?? ''));
+    $semester = trim((string) ($_POST['semester'] ?? ''));
 
     if ($fullName === '' || $contactInfo === '') {
         $error = 'Full name and contact info are required.';
@@ -66,15 +66,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $profile = [
-    'full_name'    => 'Muhammad Faris Bin Hasbullah',
-    'matric_no'    => 'PT2024-001',
-    'role'         => 'TUTOR',
+    'full_name' => 'Muhammad Faris Bin Hasbullah',
+    'matric_no' => 'PT2024-001',
+    'role' => 'TUTOR',
     'contact_info' => '',
-    'phone'        => '',
-    'faculty'      => '',
-    'programme'    => '',
-    'semester'     => '',
-    'profile_photo'=> '',
+    'phone' => '',
+    'faculty' => '',
+    'programme' => '',
+    'semester' => '',
+    'profile_photo' => '',
 ];
 
 $stmt = $conn->prepare(
@@ -119,7 +119,9 @@ if ($initials === '') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Manage Tutor Profile</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
 </head>
 
@@ -132,11 +134,11 @@ if ($initials === '') {
         <small>TUTOR NAVIGATION</small>
 
         <nav>
-            <a href="dashboard.php" class=""><i>▦</i>Dashboard</a>
-            <a href="profile.php" class="active"><i>☺</i>Manage Tutor Profile</a>
-            <a href="schedule.php" class=""><i>◷</i>Manage Schedule</a>
-            <a href="bookings.php" class=""><i>▤</i>Manage Bookings</a>
-            <a href="attendance.php" class=""><i>✓</i>Attendance Management</a>
+            <a href="dashboard.php" class="active"><i>📊</i>Dashboard</a>
+            <a href="profile.php" class=""><i>😄</i>Manage Tutor Profile</a>
+            <a href="schedule.php" class=""><i>🕑</i>Manage Schedule</a>
+            <a href="bookings.php" class=""><i>📑</i>Manage Bookings</a>
+            <a href="attendance.php" class=""><i>✔️</i>Attendance Management</a>
             <a href="materials.php" class=""><i>📄</i>Learning Materials</a>
         </nav>
 
@@ -197,37 +199,44 @@ if ($initials === '') {
                         <div class="grid c2">
                             <label>
                                 Full Name
-                                <input type="text" name="full_name" value="<?= htmlspecialchars((string) $profile['full_name']) ?>" required>
+                                <input type="text" name="full_name"
+                                    value="<?= htmlspecialchars((string) $profile['full_name']) ?>" required>
                             </label>
 
                             <label>
                                 Matric No.
-                                <input type="text" value="<?= htmlspecialchars((string) $profile['matric_no']) ?>" readonly>
+                                <input type="text" value="<?= htmlspecialchars((string) $profile['matric_no']) ?>"
+                                    readonly>
                             </label>
 
                             <label>
                                 Contact Info (Email / Handle)
-                                <input type="text" name="contact_info" value="<?= htmlspecialchars((string) $profile['contact_info']) ?>" required>
+                                <input type="text" name="contact_info"
+                                    value="<?= htmlspecialchars((string) $profile['contact_info']) ?>" required>
                             </label>
 
                             <label>
                                 Phone Number
-                                <input type="text" name="phone" value="<?= htmlspecialchars((string) $profile['phone']) ?>">
+                                <input type="text" name="phone"
+                                    value="<?= htmlspecialchars((string) $profile['phone']) ?>">
                             </label>
 
                             <label>
                                 Faculty
-                                <input type="text" name="faculty" value="<?= htmlspecialchars((string) $profile['faculty']) ?>">
+                                <input type="text" name="faculty"
+                                    value="<?= htmlspecialchars((string) $profile['faculty']) ?>">
                             </label>
 
                             <label>
                                 Programme
-                                <input type="text" name="programme" value="<?= htmlspecialchars((string) $profile['programme']) ?>">
+                                <input type="text" name="programme"
+                                    value="<?= htmlspecialchars((string) $profile['programme']) ?>">
                             </label>
 
                             <label class="full">
                                 Semester
-                                <input type="text" name="semester" value="<?= htmlspecialchars((string) $profile['semester']) ?>">
+                                <input type="text" name="semester"
+                                    value="<?= htmlspecialchars((string) $profile['semester']) ?>">
                             </label>
                         </div>
 
@@ -247,7 +256,8 @@ if ($initials === '') {
 
                     <div class="photo small" style="margin-bottom:12px;">
                         <?php if (!empty($profile['profile_photo'])): ?>
-                            <img src="../<?= htmlspecialchars((string) $profile['profile_photo']) ?>" alt="Tutor Photo" style="width:88px;height:88px;border-radius:50%;object-fit:cover;margin-bottom:8px;">
+                            <img src="../<?= htmlspecialchars((string) $profile['profile_photo']) ?>" alt="Tutor Photo"
+                                style="width:88px;height:88px;border-radius:50%;object-fit:cover;margin-bottom:8px;">
                         <?php else: ?>
                             <div class="av" style="width:64px;height:64px;font-size:22px;margin-bottom:8px;">
                                 <?= htmlspecialchars($initials) ?>
