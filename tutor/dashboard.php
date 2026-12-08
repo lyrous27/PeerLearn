@@ -8,12 +8,126 @@ if ($tutorId <= 0) {
   header('Location: ../login.php');
   exit;
 }
-peerlearn_session_start();
 
-$tutorId = (int) current_user_id();
-if ($tutorId <= 0) {
-  header('Location: ../login.php');
-  exit;
+/* ambik data tutor dlm db */
+$tutorProfile = getMyProfile($conn, $tutorId);
+$tutorName = $tutorProfile['full_name'] ?? ($tutorProfile['contact_info'] ?? 'Tutor');
+$tutorMatric = $tutorProfile['matric_no'] ?? ('ID #' . $tutorId);
+
+$nameParts = preg_split('/\s+/', trim($tutorName)) ?: ['TU'];
+$initials = strtoupper(
+  substr($nameParts[0], 0, 1) .
+  (count($nameParts) > 1 ? substr($nameParts[count($nameParts) - 1], 0, 1) : '')
+);
+
+/*  Kira completed session, pending booking request, upcoming session and total students */
+$slotSummary = getSlotSummary($conn, $tutorId);
+$completedCount = (int) ($slotSummary['completed'] ?? 0);
+
+$pendingCount = 0;
+$stmtPendingCount = mysqli_prepare(
+  $conn,
+  "SELECT COUNT(*) AS total
+   FROM booking_attendance b
+   JOIN subject_timeslots sl ON sl.slot_id = b.slot_id
+   WHERE sl.tutor_id = ?
+     AND UPPER(TRIM(b.booking_status)) = 'PENDING'"
+);
+if ($stmtPendingCount) {
+  mysqli_stmt_bind_param($stmtPendingCount, 'i', $tutorId);
+  mysqli_stmt_execute($stmtPendingCount);
+  $rowPending = mysqli_fetch_assoc(mysqli_stmt_get_result($stmtPendingCount));
+  $pendingCount = (int) ($rowPending['total'] ?? 0);
+  mysqli_stmt_close($stmtPendingCount);
+}
+
+$upcomingCount = 0;
+$stmtUpcomingCount = mysqli_prepare(
+  $conn,
+  "SELECT COUNT(*) AS total
+   FROM booking_attendance b
+   JOIN subject_timeslots sl ON sl.slot_id = b.slot_id
+   WHERE sl.tutor_id = ?
+     AND UPPER(TRIM(b.booking_status)) IN ('CONFIRMED', 'BOOKED')"
+);
+if ($stmtUpcomingCount) {
+  mysqli_stmt_bind_param($stmtUpcomingCount, 'i', $tutorId);
+  mysqli_stmt_execute($stmtUpcomingCount);
+  $rowUpcoming = mysqli_fetch_assoc(mysqli_stmt_get_result($stmtUpcomingCount));
+  $upcomingCount = (int) ($rowUpcoming['total'] ?? 0);
+  mysqli_stmt_close($stmtUpcomingCount);
+}
+
+$totalStudentsCount = 0;
+$stmtStudentsCount = mysqli_prepare(
+  $conn,
+  "SELECT COUNT(DISTINCT b.student_id) AS total
+   FROM booking_attendance b
+   JOIN subject_timeslots sl ON sl.slot_id = b.slot_id
+   WHERE sl.tutor_id = ?
+     AND UPPER(TRIM(b.booking_status)) <> 'CANCELLED'"
+);
+if ($stmtStudentsCount) {
+  mysqli_stmt_bind_param($stmtStudentsCount, 'i', $tutorId);
+  mysqli_stmt_execute($stmtStudentsCount);
+  $rowStudents = mysqli_fetch_assoc(mysqli_stmt_get_result($stmtStudentsCount));
+  $totalStudentsCount = (int) ($rowStudents['total'] ?? 0);
+  mysqli_stmt_close($stmtStudentsCount);
+}
+
+/* senarai pending booking request */
+$pendingRequests = [];
+$stmtPendingList = mysqli_prepare(
+  $conn,
+  "SELECT b.booking_id,
+          st.full_name,
+          st.contact_info,
+          st.matric_no,
+          sub.subject_code,
+          sub.subject_name,
+          sl.`date`,
+          sl.`time`
+   FROM booking_attendance b
+   JOIN subject_timeslots sl ON sl.slot_id = b.slot_id
+   JOIN subject sub ON sub.subject_id = sl.subject_id
+   JOIN user_profiles st ON st.user_id = b.student_id
+   WHERE sl.tutor_id = ?
+     AND UPPER(TRIM(b.booking_status)) = 'PENDING'
+   ORDER BY sl.`date` ASC, sl.`time` ASC, b.booking_id DESC"
+);
+if ($stmtPendingList) {
+  mysqli_stmt_bind_param($stmtPendingList, 'i', $tutorId);
+  mysqli_stmt_execute($stmtPendingList);
+  $pendingRequests = mysqli_fetch_all(mysqli_stmt_get_result($stmtPendingList), MYSQLI_ASSOC);
+  mysqli_stmt_close($stmtPendingList);
+}
+
+/* 4. Senarai Upcoming / Confirmed Sessions */
+$upcomingSessions = [];
+$stmtUpcomingList = mysqli_prepare(
+  $conn,
+  "SELECT b.booking_id,
+          st.full_name,
+          st.contact_info,
+          st.matric_no,
+          sub.subject_code,
+          sub.subject_name,
+          sl.`date`,
+          sl.`time`,
+          b.booking_status
+   FROM booking_attendance b
+   JOIN subject_timeslots sl ON sl.slot_id = b.slot_id
+   JOIN subject sub ON sub.subject_id = sl.subject_id
+   JOIN user_profiles st ON st.user_id = b.student_id
+   WHERE sl.tutor_id = ?
+     AND UPPER(TRIM(b.booking_status)) IN ('CONFIRMED', 'BOOKED')
+   ORDER BY sl.`date` ASC, sl.`time` ASC, b.booking_id DESC"
+);
+if ($stmtUpcomingList) {
+  mysqli_stmt_bind_param($stmtUpcomingList, 'i', $tutorId);
+  mysqli_stmt_execute($stmtUpcomingList);
+  $upcomingSessions = mysqli_fetch_all(mysqli_stmt_get_result($stmtUpcomingList), MYSQLI_ASSOC);
+  mysqli_stmt_close($stmtUpcomingList);
 }
 ?>
 
@@ -52,7 +166,7 @@ if ($tutorId <= 0) {
       Visit student support
     </div>
 
-    <a class="logout" href="../login.html">⇥ Log out</a>
+    <a class="logout" href="../logout.php">⇥ Log out</a>
   </aside>
 
   <div class="wrap">
@@ -62,10 +176,16 @@ if ($tutorId <= 0) {
       <input type="search" id="tutorSearch" placeholder="Search students, bookings, or tutoring sessions...">
 
       <div class="me">
-        <span class="av">MF</span>
+        <span class="av">
+          <?= htmlspecialchars($initials) ?>
+        </span>
         <div>
-          <b>Muhammad Faris Bin Hasbullah</b><br>
-          <small>Tutor · PT2024-001</small>
+          <b>
+            <?= htmlspecialchars($tutorName) ?>
+          </b><br>
+          <small>Tutor ·
+            <?= htmlspecialchars($tutorMatric) ?>
+          </small>
         </div>
       </div>
     </header>
@@ -74,18 +194,20 @@ if ($tutorId <= 0) {
       <div class="title">
         <div>
           <small class="eyebrow">TUTOR PORTAL</small>
-          <h1>Welcome back, Muhammad Faris!</h1>
+          <h1>Welcome back,
+            <?= htmlspecialchars($tutorName) ?>!
+          </h1>
           <p>Manage your tutoring activities, verify students, and schedule sessions.</p>
         </div>
 
-        <span class="tag green">● UMPSA Peer Tutor Active</span>
+        <span class="tag green">● Peer Tutor Active</span>
       </div>
 
       <section class="card note-card">
         <i class="ico blue">📖</i>
         <div>
           <small class="eyebrow">CURRENT TERM DIRECTIVE</small>
-          <b>Active Tutoring Period · UMPSA Library Discussion Rooms</b><br>
+          <b>Active Tutoring Period · PeerLearn Session Guidelines</b><br>
           <small>All confirmed sessions follow the PeerLearn attendance policy.</small>
         </div>
         <a href="#" data-msg="Official guidelines are provided by the programme coordinator.">Official Guidelines ›</a>
@@ -96,7 +218,9 @@ if ($tutorId <= 0) {
           <i class="blue">♙</i>
           <div>
             <small>Total Students</small>
-            <strong>18</strong>
+            <strong>
+              <?= str_pad((string) $totalStudentsCount, 2, '0', STR_PAD_LEFT) ?>
+            </strong>
             <small>Active student network</small>
           </div>
         </div>
@@ -105,7 +229,9 @@ if ($tutorId <= 0) {
           <i class="green">▦</i>
           <div>
             <small>Upcoming Sessions</small>
-            <strong id="kpiUpcoming">05</strong>
+            <strong id="kpiUpcoming">
+              <?= str_pad((string) $upcomingCount, 2, '0', STR_PAD_LEFT) ?>
+            </strong>
             <small>Confirmed tutoring sessions</small>
           </div>
         </div>
@@ -114,7 +240,9 @@ if ($tutorId <= 0) {
           <i class="amber">◷</i>
           <div>
             <small>Pending Booking Requests</small>
-            <strong id="kpiPending">03</strong>
+            <strong id="kpiPending">
+              <?= str_pad((string) $pendingCount, 2, '0', STR_PAD_LEFT) ?>
+            </strong>
             <small>Awaiting your review</small>
           </div>
         </div>
@@ -123,7 +251,9 @@ if ($tutorId <= 0) {
           <i class="blue">✓</i>
           <div>
             <small>Completed Sessions</small>
-            <strong>42</strong>
+            <strong>
+              <?= str_pad((string) $completedCount, 2, '0', STR_PAD_LEFT) ?>
+            </strong>
             <small>Verified sessions</small>
           </div>
         </div>
@@ -135,7 +265,9 @@ if ($tutorId <= 0) {
             <small class="eyebrow">NEEDS YOUR ATTENTION</small>
             <h2>Pending Booking Requests</h2>
           </div>
-          <span class="tag blue" id="pendingBadge">3 pending</span>
+          <span class="tag blue" id="pendingBadge">
+            <?= $pendingCount ?> pending
+          </span>
         </div>
 
         <div class="scroll">
@@ -147,78 +279,69 @@ if ($tutorId <= 0) {
                 <th>Subject Module</th>
                 <th>Requested Date</th>
                 <th>Slot Window</th>
-                <th>Proposed Rate</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody>
-              <tr data-search="siti sarah ca22018 bum1113 elementary mathematics" data-student="Siti Sarah"
-                data-matric="CA22018" data-code="BUM1113" data-subject="Elementary Mathematics" data-date="30 Oct 2026"
-                data-time="10:00 AM - 11:30 AM">
-                <td>
-                  <div class="who">
-                    <span class="pav">SS</span>
-                    <b>Siti Sarah</b>
-                  </div>
-                </td>
-                <td>CA22018</td>
-                <td><b>BUM1113</b><br><small>Elementary Mathematics</small></td>
-                <td>30 Oct 2026</td>
-                <td>10:00 AM - 11:30 AM</td>
-                <td><b>RM 18.00</b></td>
-                <td>
-                  <div class="tbl-actions">
-                    <a class="btn ghost sm" href="bookings.html?id=1">View Details</a>
-                    <button type="button" class="btn ok sm btn-confirm-req">✓ Confirm</button>
-                    <button type="button" class="btn danger sm btn-reject-req">✕ Reject</button>
-                  </div>
-                </td>
-              </tr>
-
-              <tr data-search="ahmad daniel cb21045 bsp1123 physics" data-student="Ahmad Daniel" data-matric="CB21045"
-                data-code="BSP1123" data-subject="Physics" data-date="31 Oct 2026" data-time="10:00 AM - 11:00 AM">
-                <td>
-                  <div class="who">
-                    <span class="pav">AD</span>
-                    <b>Ahmad Daniel</b>
-                  </div>
-                </td>
-                <td>CB21045</td>
-                <td><b>BSP1123</b><br><small>Physics</small></td>
-                <td>31 Oct 2026</td>
-                <td>10:00 AM - 11:00 AM</td>
-                <td><b>RM 18.00</b></td>
-                <td>
-                  <div class="tbl-actions">
-                    <a class="btn ghost sm" href="bookings.html?id=2">View Details</a>
-                    <button type="button" class="btn ok sm btn-confirm-req">✓ Confirm</button>
-                    <button type="button" class="btn danger sm btn-reject-req">✕ Reject</button>
-                  </div>
-                </td>
-              </tr>
-
-              <tr data-search="nur izzati cb21087 bum1223 basic mathematics" data-student="Nur Izzati"
-                data-matric="CB21087" data-code="BUM1223" data-subject="Basic Mathematics" data-date="02 Nov 2026"
-                data-time="04:00 PM - 05:00 PM">
-                <td>
-                  <div class="who">
-                    <span class="pav">NI</span>
-                    <b>Nur Izzati</b>
-                  </div>
-                </td>
-                <td>CB21087</td>
-                <td><b>BUM1223</b><br><small>Basic Mathematics</small></td>
-                <td>02 Nov 2026</td>
-                <td>04:00 PM - 05:00 PM</td>
-                <td><b>RM 18.00</b></td>
-                <td>
-                  <div class="tbl-actions">
-                    <a class="btn ghost sm" href="bookings.html?id=3">View Details</a>
-                    <button type="button" class="btn ok sm btn-confirm-req">✓ Confirm</button>
-                    <button type="button" class="btn danger sm btn-reject-req">✕ Reject</button>
-                  </div>
-                </td>
-              </tr>
+              <?php if (empty($pendingRequests)): ?>
+                <tr>
+                  <td colspan="6">No pending booking requests at the moment.</td>
+                </tr>
+              <?php else: ?>
+                <?php foreach ($pendingRequests as $req):
+                  $studentLabel = $req['full_name'] ?: ($req['contact_info'] ?: 'Student');
+                  $sParts = preg_split('/\s+/', trim($studentLabel)) ?: ['ST'];
+                  $sInit = strtoupper(
+                    substr($sParts[0], 0, 1) .
+                    (count($sParts) > 1 ? substr($sParts[count($sParts) - 1], 0, 1) : '')
+                  );
+                  $dateFmt = date('d M Y', strtotime((string) $req['date']));
+                  $timeFmt = substr((string) $req['time'], 0, 5);
+                  $searchText = strtolower(
+                    $studentLabel . ' ' .
+                    ($req['matric_no'] ?? '') . ' ' .
+                    ($req['subject_code'] ?? '') . ' ' .
+                    ($req['subject_name'] ?? '') . ' ' .
+                    $dateFmt . ' ' .
+                    $timeFmt
+                  );
+                  ?>
+                  <tr data-search="<?= htmlspecialchars($searchText) ?>">
+                    <td>
+                      <div class="who">
+                        <span class="pav">
+                          <?= htmlspecialchars($sInit) ?>
+                        </span>
+                        <b>
+                          <?= htmlspecialchars($studentLabel) ?>
+                        </b>
+                      </div>
+                    </td>
+                    <td>
+                      <?= htmlspecialchars($req['matric_no'] ?? '-') ?>
+                    </td>
+                    <td>
+                      <b>
+                        <?= htmlspecialchars($req['subject_code'] ?? '') ?>
+                      </b><br>
+                      <small>
+                        <?= htmlspecialchars($req['subject_name'] ?? '') ?>
+                      </small>
+                    </td>
+                    <td>
+                      <?= htmlspecialchars($dateFmt) ?>
+                    </td>
+                    <td>
+                      <?= htmlspecialchars($timeFmt) ?>
+                    </td>
+                    <td>
+                      <div class="tbl-actions">
+                        <a class="btn ghost sm" href="bookings.php?id=<?= (int) $req['booking_id'] ?>">View Details</a>
+                      </div>
+                    </td>
+                  </tr>
+                <?php endforeach; ?>
+              <?php endif; ?>
             </tbody>
           </table>
         </div>
@@ -230,7 +353,7 @@ if ($tutorId <= 0) {
             <small class="eyebrow">CONFIRMED TIMETABLE</small>
             <h2>Upcoming Sessions</h2>
           </div>
-          <a href="schedule.html">MANAGE SCHEDULE ›</a>
+          <a href="schedule.php">MANAGE SCHEDULE ›</a>
         </div>
 
         <div class="scroll">
@@ -241,55 +364,57 @@ if ($tutorId <= 0) {
                 <th>Subject Module</th>
                 <th>Session Date</th>
                 <th>Time Window</th>
-                <th>Assigned Venue</th>
                 <th>Confirmation Status</th>
               </tr>
             </thead>
             <tbody>
-              <tr data-search="nurul aina binti ahmad ca22042 bum1113 elementary mathematics">
-                <td><b>Nurul Aina Binti Ahmad</b><br><small>CA22042</small></td>
-                <td><b>BUM1113</b><br><small>Elementary Mathematics</small></td>
-                <td>29 Oct 2026</td>
-                <td>04:00 PM - 05:00 PM</td>
-                <td>UMPSA Library</td>
-                <td><span class="tag green">● Confirmed</span></td>
-              </tr>
-
-              <tr data-search="sofia abdullah cb21061 bum1223 basic mathematics">
-                <td><b>Sofia Abdullah</b><br><small>CB21061</small></td>
-                <td><b>BUM1223</b><br><small>Basic Mathematics</small></td>
-                <td>30 Oct 2026</td>
-                <td>10:00 AM - 11:30 AM</td>
-                <td>UMPSA Library</td>
-                <td><span class="tag green">● Confirmed</span></td>
-              </tr>
-
-              <tr data-search="aina sofea ca22012 bsp1123 physics">
-                <td><b>Aina Sofea</b><br><small>CA22012</small></td>
-                <td><b>BSP1123</b><br><small>Physics</small></td>
-                <td>02 Nov 2026</td>
-                <td>04:00 PM - 05:00 PM</td>
-                <td>UMPSA Library</td>
-                <td><span class="tag green">● Confirmed</span></td>
-              </tr>
-
-              <tr data-search="daniel lee cb22064 bum1113 elementary mathematics">
-                <td><b>Daniel Lee</b><br><small>CB22064</small></td>
-                <td><b>BUM1113</b><br><small>Elementary Mathematics</small></td>
-                <td>04 Nov 2026</td>
-                <td>02:00 PM - 03:30 PM</td>
-                <td>UMPSA Library</td>
-                <td><span class="tag green">● Confirmed</span></td>
-              </tr>
-
-              <tr data-search="priya nair cc21029 bsp1123 physics">
-                <td><b>Priya Nair</b><br><small>CC21029</small></td>
-                <td><b>BSP1123</b><br><small>Physics</small></td>
-                <td>05 Nov 2026</td>
-                <td>04:00 PM - 05:00 PM</td>
-                <td>UMPSA Library</td>
-                <td><span class="tag green">● Confirmed</span></td>
-              </tr>
+              <?php if (empty($upcomingSessions)): ?>
+                <tr>
+                  <td colspan="5">No upcoming sessions found.</td>
+                </tr>
+              <?php else: ?>
+                <?php foreach ($upcomingSessions as $ses):
+                  $studentLabel = $ses['full_name'] ?: ($ses['contact_info'] ?: 'Student');
+                  $dateFmt = date('d M Y', strtotime((string) $ses['date']));
+                  $timeFmt = substr((string) $ses['time'], 0, 5);
+                  $searchText = strtolower(
+                    $studentLabel . ' ' .
+                    ($ses['matric_no'] ?? '') . ' ' .
+                    ($ses['subject_code'] ?? '') . ' ' .
+                    ($ses['subject_name'] ?? '') . ' ' .
+                    $dateFmt . ' ' .
+                    $timeFmt
+                  );
+                  ?>
+                  <tr data-search="<?= htmlspecialchars($searchText) ?>">
+                    <td>
+                      <b>
+                        <?= htmlspecialchars($studentLabel) ?>
+                      </b><br>
+                      <small>
+                        <?= htmlspecialchars($ses['matric_no'] ?? '-') ?>
+                      </small>
+                    </td>
+                    <td>
+                      <b>
+                        <?= htmlspecialchars($ses['subject_code'] ?? '') ?>
+                      </b><br>
+                      <small>
+                        <?= htmlspecialchars($ses['subject_name'] ?? '') ?>
+                      </small>
+                    </td>
+                    <td>
+                      <?= htmlspecialchars($dateFmt) ?>
+                    </td>
+                    <td>
+                      <?= htmlspecialchars($timeFmt) ?>
+                    </td>
+                    <td><span class="tag green">●
+                        <?= htmlspecialchars($ses['booking_status']) ?>
+                      </span></td>
+                  </tr>
+                <?php endforeach; ?>
+              <?php endif; ?>
             </tbody>
           </table>
         </div>
@@ -305,17 +430,17 @@ if ($tutorId <= 0) {
           </div>
 
           <div class="qa">
-            <a class="qa-item" href="schedule.html">
+            <a class="qa-item" href="schedule.php">
               <b>Manage Schedule</b>
               <small>Review availability and upcoming tutoring slots.</small>
               <span>Open schedule ›</span>
             </a>
-            <a class="qa-item" href="profile.html">
+            <a class="qa-item" href="profile.php">
               <b>Manage Tutor Profile</b>
               <small>Review your academic and tutoring information.</small>
               <span>Open profile ›</span>
             </a>
-            <a class="qa-item" href="materials.html">
+            <a class="qa-item" href="materials.php">
               <b>Manage Learning Materials</b>
               <small>Upload and organise resources for your students.</small>
               <span>Open materials ›</span>
@@ -335,38 +460,30 @@ if ($tutorId <= 0) {
           <ul class="feed">
             <li>
               <div>
-                <b>New booking request received</b>
-                <small>Siti Sarah requested Elementary Mathematics for 30 Oct 2026.</small>
+                <b>Pending requests</b>
+                <small>
+                  <?= $pendingCount ?> booking request(s) awaiting review.
+                </small>
               </div>
-              <small>12m ago</small>
+              <small>Now</small>
             </li>
             <li>
               <div>
-                <b>Session confirmation completed</b>
-                <small>Physics session with Aina Sofea was confirmed.</small>
+                <b>Upcoming sessions</b>
+                <small>
+                  <?= $upcomingCount ?> session(s) scheduled.
+                </small>
               </div>
-              <small>1h ago</small>
+              <small>Now</small>
             </li>
             <li>
               <div>
-                <b>Attendance verified</b>
-                <small>Ahmad Daniel's Physics session was completed.</small>
+                <b>Completed sessions</b>
+                <small>
+                  <?= $completedCount ?> session(s) completed.
+                </small>
               </div>
-              <small>Today</small>
-            </li>
-            <li>
-              <div>
-                <b>Learning material uploaded</b>
-                <small>Physics: Mechanics Essentials was added to the repository.</small>
-              </div>
-              <small>Yesterday</small>
-            </li>
-            <li>
-              <div>
-                <b>New student feedback</b>
-                <small>A 5.0 rating was submitted for a tutoring session.</small>
-              </div>
-              <small>Yesterday</small>
+              <small>Now</small>
             </li>
           </ul>
         </section>
@@ -375,14 +492,14 @@ if ($tutorId <= 0) {
       <a class="card guide" href="#" data-msg="Guidelines are provided by the programme coordinator.">
         <i class="ico blue">📖</i>
         <div>
-          <b>UMPSA PeerLearn Official Tutor Guidelines</b><br>
+          <b>PeerLearn Official Tutor Guidelines</b><br>
           <small>Review attendance, conduct, booking, and academic support requirements.</small>
         </div>
         <span>View Official Guidelines ›</span>
       </a>
 
       <footer>
-        &copy; 2026 PeerLearn · Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA)
+        &copy; 2026 PeerLearn · Tutor Portal
       </footer>
     </main>
   </div>
@@ -392,11 +509,6 @@ if ($tutorId <= 0) {
   <script src="../assets/js/tutor.js" defer></script>
   <script>
     (function () {
-      const pendingBody = document.querySelector('#pendingTable tbody');
-      const upcomingBody = document.querySelector('#upcomingTable tbody');
-      const kpiPending = document.getElementById('kpiPending');
-      const kpiUpcoming = document.getElementById('kpiUpcoming');
-      const pendingBadge = document.getElementById('pendingBadge');
       const searchInput = document.getElementById('tutorSearch');
 
       function showToast(msg) {
@@ -405,62 +517,6 @@ if ($tutorId <= 0) {
         toast.textContent = msg;
         toast.classList.add('show');
         setTimeout(() => toast.classList.remove('show'), 2200);
-      }
-
-      function updatePendingCount() {
-        if (!pendingBody) return;
-        const count = pendingBody.querySelectorAll('tr').length;
-        if (kpiPending) kpiPending.textContent = String(count).padStart(2, '0');
-        if (pendingBadge) pendingBadge.textContent = count + ' pending';
-      }
-
-      if (pendingBody) {
-        pendingBody.querySelectorAll('.btn-confirm-req').forEach((btn) => {
-          btn.addEventListener('click', function () {
-            const tr = this.closest('tr');
-            if (!tr) return;
-            const student = tr.dataset.student || 'Student';
-            const matric = tr.dataset.matric || '';
-            const code = tr.dataset.code || '';
-            const subject = tr.dataset.subject || '';
-            const date = tr.dataset.date || '';
-            const time = tr.dataset.time || '';
-
-            if (upcomingBody) {
-              const row = document.createElement('tr');
-              row.innerHTML = `
-                                <td><b>${student}</b><br><small>${matric}</small></td>
-                                <td><b>${code}</b><br><small>${subject}</small></td>
-                                <td>${date}</td>
-                                <td>${time}</td>
-                                <td>UMPSA Library</td>
-                                <td><span class="tag green">● Confirmed</span></td>
-                            `;
-              upcomingBody.prepend(row);
-            }
-
-            if (kpiUpcoming) {
-              const curr = parseInt(kpiUpcoming.textContent || '5', 10) || 5;
-              kpiUpcoming.textContent = String(curr + 1).padStart(2, '0');
-            }
-
-            tr.remove();
-            updatePendingCount();
-            showToast('Booking confirmed for ' + student + '.');
-          });
-        });
-
-        pendingBody.querySelectorAll('.btn-reject-req').forEach((btn) => {
-          btn.addEventListener('click', function () {
-            const tr = this.closest('tr');
-            if (!tr) return;
-            const student = tr.dataset.student || 'Student';
-            if (!confirm('Reject this booking request? The slot will be released.')) return;
-            tr.remove();
-            updatePendingCount();
-            showToast('Booking request rejected.');
-          });
-        });
       }
 
       if (searchInput) {
