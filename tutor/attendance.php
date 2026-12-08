@@ -8,6 +8,13 @@ if ($tutorId <= 0) {
     header('Location: ../login.php');
     exit;
 }
+peerlearn_session_start();
+
+$tutorId = (int) current_user_id();
+if ($tutorId <= 0) {
+    header('Location: ../login.php');
+    exit;
+}
 
 $checkStmt = $conn->prepare("SELECT role, full_name, matric_no FROM USER_PROFILES WHERE user_id = ? LIMIT 1");
 if (!$checkStmt) {
@@ -52,7 +59,7 @@ if ($subjRes) {
     $subjRes->free();
 }
 
-// Semak jadual ATTENDANCE jika wujud dalam database
+// Semak jadual ATTENDANCE if wujud dalam database
 $attendanceTable = null;
 foreach (['ATTENDANCE', 'SESSION_ATTENDANCE', 'BOOKING_ATTENDANCE'] as $tbl) {
     $tCheck = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($tbl) . "'");
@@ -66,7 +73,7 @@ foreach (['ATTENDANCE', 'SESSION_ATTENDANCE', 'BOOKING_ATTENDANCE'] as $tbl) {
     }
 }
 
-// Proses tindakan Tutor Verification Actions jika jadual attendance tersedia
+// Proses tindakan Tutor Verification Actions if ada jadual attendance 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $attendanceTable !== null) {
     $recordId = (int) ($_POST['record_id'] ?? 0);
     $verifyAction = (string) ($_POST['verify_action'] ?? '');

@@ -1,31 +1,4 @@
 <?php
-/* =====================================================================
- * PeerLearn -- Member 2 data layer
- * includes/slot_functions.php
- *
- * Matches database/schema_final.sql exactly:
- *   SUBJECT_TIMESLOTS (slot_id, tutor_id, subject_id, `date`, `time`,
- *                      status, agenda, material_file)
- *   USER_PROFILES     (user_id, role, contact_info, password_hash)
- *
- * Every SQL statement for the tutor-slot module lives here:
- *
- *   require_user()    -> any logged-in user (session guard)
- *   require_tutor()   -> logged-in user whose role is Tutor
- *   getSubjects()     -> dropdown options for the create form
- *   getMySlots()      -> this tutor's slots + booking counts
- *   getSlotSummary()  -> counters for the dashboard
- *   createSlot()      -> BR-04 24h rule + duplicate guard
- *   cancelSlot()      -> ownership check, only Available slots
- *   becomeTutor()     -> TUTOR SETUP: Student account -> role Tutor
- *   getAvailableSlots() -> BOOKING CREATION: slots a student may book
- *   createBooking()   -> BOOKING CREATION: transactional booking insert
- *
- * Returned shape of every write function:
- *     ['ok' => true]                         on success
- *     ['ok' => false, 'error' => 'message']  on failure
- * ===================================================================== */
-
 /* ---------------------------------------------------------------------
  * Session helpers
  * ------------------------------------------------------------------- */
@@ -37,20 +10,20 @@ function peerlearn_session_start(): void
     }
 }
 
-/**
- * Member 1 owns login, so their session key names are the source of
- * truth. These fallbacks cover the usual spellings; if Member 1 used
- * something else, add it to the lists below and every page keeps working.
- */
 function current_user_id(): int
 {
     peerlearn_session_start();
 
-    if (isset($_SESSION['user_id']))         return (int) $_SESSION['user_id'];
-    if (isset($_SESSION['id']))              return (int) $_SESSION['id'];
-    if (isset($_SESSION['tutor_id']))        return (int) $_SESSION['tutor_id'];
-    if (isset($_SESSION['user']['user_id'])) return (int) $_SESSION['user']['user_id'];
-    if (isset($_SESSION['user']['id']))      return (int) $_SESSION['user']['id'];
+    if (isset($_SESSION['user_id']))
+        return (int) $_SESSION['user_id'];
+    if (isset($_SESSION['id']))
+        return (int) $_SESSION['id'];
+    if (isset($_SESSION['tutor_id']))
+        return (int) $_SESSION['tutor_id'];
+    if (isset($_SESSION['user']['user_id']))
+        return (int) $_SESSION['user']['user_id'];
+    if (isset($_SESSION['user']['id']))
+        return (int) $_SESSION['user']['id'];
 
     return 0;
 }
@@ -59,9 +32,12 @@ function current_user_role(): string
 {
     peerlearn_session_start();
 
-    if (isset($_SESSION['role']))         return strtoupper((string) $_SESSION['role']);
-    if (isset($_SESSION['user_role']))    return strtoupper((string) $_SESSION['user_role']);
-    if (isset($_SESSION['user']['role'])) return strtoupper((string) $_SESSION['user']['role']);
+    if (isset($_SESSION['role']))
+        return strtoupper((string) $_SESSION['role']);
+    if (isset($_SESSION['user_role']))
+        return strtoupper((string) $_SESSION['user_role']);
+    if (isset($_SESSION['user']['role']))
+        return strtoupper((string) $_SESSION['user']['role']);
 
     return '';
 }
@@ -73,7 +49,7 @@ function current_user_role(): string
 function require_tutor(): int
 {
     $userId = current_user_id();
-    $role   = current_user_role();
+    $role = current_user_role();
 
     if ($userId <= 0) {
         header('Location: ../login.php');
@@ -95,7 +71,7 @@ function require_tutor(): int
 /** All subjects, for the "which subject do you teach?" dropdown. */
 function getSubjects(mysqli $conn): array
 {
-    $sql    = 'SELECT subject_id, subject_code, subject_name
+    $sql = 'SELECT subject_id, subject_code, subject_name
                FROM SUBJECT
                ORDER BY subject_code';
     $result = mysqli_query($conn, $sql);
@@ -105,11 +81,6 @@ function getSubjects(mysqli $conn): array
 
 /**
  * One tutor's slots, soonest first, with how many students booked each.
- *
- * `date` and `time` are written with back-ticks because they are the
- * column names used in the SDD table.
- * GROUP BY lists every selected column so the query stays valid under
- * MySQL 8's ONLY_FULL_GROUP_BY (error 1055 otherwise).
  */
 function getMySlots(mysqli $conn, int $tutorId): array
 {
@@ -124,8 +95,10 @@ function getMySlots(mysqli $conn, int $tutorId): array
                    sub.subject_name,
                    COUNT(b.booking_id) AS bookings
             FROM SUBJECT_TIMESLOTS sl
-            JOIN SUBJECT sub               ON sub.subject_id = sl.subject_id
-            LEFT JOIN BOOKING_ATTENDANCE b ON b.slot_id      = sl.slot_id
+            JOIN SUBJECT sub ON sub.subject_id = sl.subject_id
+            LEFT JOIN BOOKING_ATTENDANCE b
+                   ON b.slot_id = sl.slot_id
+                  AND b.booking_status <> 'Cancelled'
             WHERE sl.tutor_id = ?
             GROUP BY sl.slot_id, sl.`date`, sl.`time`,
                      sl.status, sl.agenda, sl.material_file,
@@ -165,9 +138,9 @@ function getSlotSummary(mysqli $conn, int $tutorId): array
     $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
     return [
-        'total'     => (int) ($row['total'] ?? 0),
+        'total' => (int) ($row['total'] ?? 0),
         'available' => (int) ($row['available'] ?? 0),
-        'booked'    => (int) ($row['booked'] ?? 0),
+        'booked' => (int) ($row['booked'] ?? 0),
         'completed' => (int) ($row['completed'] ?? 0),
         'cancelled' => (int) ($row['cancelled'] ?? 0),
     ];
@@ -179,14 +152,6 @@ function getSlotSummary(mysqli $conn, int $tutorId): array
 
 /**
  * Offer a new slot.
- *
- * Rules enforced here, not in the HTML:
- *   BR-04  the slot must start at least 24 hours from now
- *          a valid subject and a valid date/time
- *          no second slot at the same date + start time for this tutor
- *
- * The table stores a start time only (no duration column), so two
- * different start times on the same day are accepted.
  */
 function createSlot(
     mysqli $conn,
@@ -262,10 +227,10 @@ function createSlot(
 
     if (!mysqli_stmt_execute($stmt)) {
         $errno = mysqli_stmt_errno($stmt);
-        $err   = mysqli_stmt_error($stmt);
+        $err = mysqli_stmt_error($stmt);
         mysqli_stmt_close($stmt);
 
-        if ($errno === 1452) {              // FK_ftimeslots_tutor / FK_ftimeslots_subject
+        if ($errno === 1452) {              // FK_timeslots_tutor / FK_timeslots_subject
             return ['ok' => false, 'error' => 'That subject no longer exists. Refresh and try again.'];
         }
 
@@ -280,9 +245,6 @@ function createSlot(
 
 /**
  * Cancel one of your own slots.
- *
- * The WHERE clause carries tutor_id, so a tampered ?id=123 in the URL
- * cannot cancel somebody else's slot even if the page is bypassed.
  */
 function cancelSlot(mysqli $conn, int $tutorId, int $slotId): array
 {
@@ -344,33 +306,26 @@ function cancelSlot(mysqli $conn, int $tutorId, int $slotId): array
 
 /* =====================================================================
  * TUTOR SETUP
- * ---------------------------------------------------------------------
- * The SDD has no separate TUTOR table, so "becoming a tutor" is simply
- * a change of `role` on the existing USER_PROFILES row (Student ->
- * Tutor). The subjects a tutor teaches are not stored either: a tutor
- * shows what they teach by offering a slot for that subject.
  * =================================================================== */
 
 /** Any logged-in user; sends a guest to the login page. */
-function require_user(): int
+function require_user(string $loginPath = 'login.php'): int
 {
     $userId = current_user_id();
 
     if ($userId <= 0) {
-        header('Location: login.php');
+        header('Location: ' . $loginPath);
         exit;
     }
 
     return $userId;
 }
 
-/**
- * The logged-in account, for the setup page (role shown on screen).
- * Returns ['user_id' => .., 'role' => .., 'contact_info' => ..] or null.
- */
+
 function getMyProfile(mysqli $conn, int $userId): ?array
 {
-    $sql  = 'SELECT user_id, role, contact_info FROM USER_PROFILES WHERE user_id = ?';
+    $sql = 'SELECT user_id, role, contact_info, full_name, matric_no
+             FROM USER_PROFILES WHERE user_id = ?';
     $stmt = mysqli_prepare($conn, $sql);
     if (!$stmt) {
         return null;
@@ -386,10 +341,6 @@ function getMyProfile(mysqli $conn, int $userId): ?array
 
 /**
  * Turn a Student account into a Tutor account.
- *
- * Only 'Student' is allowed to change, so an Admin cannot accidentally
- * demote themselves, and an existing Tutor gets a clear message instead
- * of a silent no-op.
  */
 function becomeTutor(mysqli $conn, int $userId): array
 {
@@ -410,7 +361,9 @@ function becomeTutor(mysqli $conn, int $userId): array
         return ['ok' => false, 'error' => 'An admin account cannot become a tutor.'];
     }
 
-    $sql  = "UPDATE USER_PROFILES SET role = 'Tutor' WHERE user_id = ? AND role = 'Student'";
+    $sql = "UPDATE USER_PROFILES
+             SET role = 'Tutor'
+             WHERE user_id = ? AND LOWER(role) = 'student'";
     $stmt = mysqli_prepare($conn, $sql);
     if (!$stmt) {
         return ['ok' => false, 'error' => 'Database error: ' . mysqli_error($conn)];
@@ -442,17 +395,8 @@ function becomeTutor(mysqli $conn, int $userId): array
 
 /* =====================================================================
  * BOOKING CREATION
- * ---------------------------------------------------------------------
- * A booking is one row in BOOKING_ATTENDANCE plus a change of the
- * slot's status from 'Available' to 'Booked'. Those two writes must
- * happen together, so they run inside one transaction.
  * =================================================================== */
 
-/**
- * Slots this student is allowed to book right now:
- * still 'Available', still in the future, not their own, and not
- * already booked by them.
- */
 function getAvailableSlots(mysqli $conn, int $studentId): array
 {
     $sql = "SELECT sl.slot_id,
@@ -463,8 +407,8 @@ function getAvailableSlots(mysqli $conn, int $studentId): array
                    sub.subject_name,
                    u.contact_info AS tutor
             FROM SUBJECT_TIMESLOTS sl
-            JOIN SUBJECT sub       ON sub.subject_id = sl.subject_id
-            JOIN USER_PROFILES u   ON u.user_id      = sl.tutor_id
+            JOIN SUBJECT sub     ON sub.subject_id = sl.subject_id
+            JOIN USER_PROFILES u ON u.user_id      = sl.tutor_id
             WHERE sl.status = 'Available'
               AND TIMESTAMP(sl.`date`, sl.`time`) > NOW()
               AND sl.tutor_id <> ?
@@ -487,14 +431,7 @@ function getAvailableSlots(mysqli $conn, int $studentId): array
     return mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC);
 }
 
-/**
- * Create the booking for this student on this slot.
- *
- * The slot row is locked with SELECT ... FOR UPDATE, so two students
- * clicking at the same second cannot both get the last seat.
- * New bookings start as Pending / Pending / Unpaid -- Member 3's module
- * is what confirms attendance and payment later.
- */
+
 function createBooking(mysqli $conn, int $studentId, int $slotId): array
 {
     if ($studentId <= 0) {
@@ -547,7 +484,7 @@ function createBooking(mysqli $conn, int $studentId, int $slotId): array
             return ['ok' => false, 'error' => 'That slot has already started.'];
         }
 
-        $dupSql  = "SELECT COUNT(*) AS dup
+        $dupSql = "SELECT COUNT(*) AS dup
                     FROM BOOKING_ATTENDANCE
                     WHERE slot_id = ? AND student_id = ? AND booking_status <> 'Cancelled'";
         $stmt = mysqli_prepare($conn, $dupSql);
@@ -568,7 +505,7 @@ function createBooking(mysqli $conn, int $studentId, int $slotId): array
         /* --- 3. Insert the booking --------------------------------- */
         $insSql = "INSERT INTO BOOKING_ATTENDANCE
                        (student_id, slot_id, booking_status, attendance_status, payment_status)
-                   VALUES (?, ?, 'Pending', 'Pending', 'Unpaid')";
+                   VALUES (?, ?, 'PENDING', 'Pending', 'UNPAID')";
 
         $stmt = mysqli_prepare($conn, $insSql);
         if (!$stmt) {
@@ -584,7 +521,7 @@ function createBooking(mysqli $conn, int $studentId, int $slotId): array
         mysqli_stmt_close($stmt);
 
         /* --- 4. Mark the slot as taken ----------------------------- */
-        $updSql  = "UPDATE SUBJECT_TIMESLOTS
+        $updSql = "UPDATE SUBJECT_TIMESLOTS
                     SET status = 'Booked'
                     WHERE slot_id = ? AND status = 'Available'";
         $stmt = mysqli_prepare($conn, $updSql);

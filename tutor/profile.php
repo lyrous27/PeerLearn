@@ -8,110 +8,15 @@ if ($tutorId <= 0) {
     header('Location: ../login.php');
     exit;
 }
+peerlearn_session_start();
 
-$checkStmt = $conn->prepare("SELECT role FROM USER_PROFILES WHERE user_id = ? LIMIT 1");
-if (!$checkStmt) {
-    die('Unable to verify user profile.');
-}
-$checkStmt->bind_param("i", $tutorId);
-$checkStmt->execute();
-$roleRow = $checkStmt->get_result()->fetch_assoc();
-$checkStmt->close();
-
-if (!$roleRow || strtoupper((string) $roleRow['role']) !== 'TUTOR') {
+$tutorId = (int) current_user_id();
+if ($tutorId <= 0) {
     header('Location: ../login.php');
     exit;
 }
-
-$message = '';
-$error = '';
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $fullName = trim((string) ($_POST['full_name'] ?? ''));
-    $contactInfo = trim((string) ($_POST['contact_info'] ?? ''));
-    $phone = trim((string) ($_POST['phone'] ?? ''));
-    $faculty = trim((string) ($_POST['faculty'] ?? ''));
-    $programme = trim((string) ($_POST['programme'] ?? ''));
-    $semester = trim((string) ($_POST['semester'] ?? ''));
-
-    if ($fullName === '' || $contactInfo === '') {
-        $error = 'Full name and contact info are required.';
-    } else {
-        $updateStmt = $conn->prepare(
-            "UPDATE USER_PROFILES
-             SET full_name = ?, contact_info = ?, phone = ?, faculty = ?, programme = ?, semester = ?
-             WHERE user_id = ?"
-        );
-        if (!$updateStmt) {
-            $error = 'Unable to update tutor profile.';
-        } else {
-            $updateStmt->bind_param(
-                "ssssssi",
-                $fullName,
-                $contactInfo,
-                $phone,
-                $faculty,
-                $programme,
-                $semester,
-                $tutorId
-            );
-            if ($updateStmt->execute()) {
-                $message = 'Tutor profile updated successfully.';
-            } else {
-                $error = 'Failed to save changes.';
-            }
-            $updateStmt->close();
-        }
-    }
-}
-
-$profile = [
-    'full_name' => 'Muhammad Faris Bin Hasbullah',
-    'matric_no' => 'PT2024-001',
-    'role' => 'TUTOR',
-    'contact_info' => '',
-    'phone' => '',
-    'faculty' => '',
-    'programme' => '',
-    'semester' => '',
-    'profile_photo' => '',
-];
-
-$stmt = $conn->prepare(
-    "SELECT full_name, matric_no, role, contact_info, phone, faculty, programme, semester, profile_photo
-     FROM USER_PROFILES
-     WHERE user_id = ? LIMIT 1"
-);
-if ($stmt) {
-    $stmt->bind_param("i", $tutorId);
-    $stmt->execute();
-    $row = $stmt->get_result()->fetch_assoc();
-    if ($row) {
-        foreach ($profile as $k => $v) {
-            if (array_key_exists($k, $row) && $row[$k] !== null) {
-                $profile[$k] = $row[$k];
-            }
-        }
-    }
-    $stmt->close();
-}
-
-$displayName = $profile['full_name'] !== '' ? $profile['full_name'] : 'Muhammad Faris Bin Hasbullah';
-$displayMatric = $profile['matric_no'] !== '' ? $profile['matric_no'] : 'PT2024-001';
-
-$initials = '';
-foreach (preg_split('/\s+/', trim($displayName)) as $part) {
-    if ($part !== '') {
-        $initials .= strtoupper(mb_substr($part, 0, 1));
-    }
-    if (strlen($initials) >= 2) {
-        break;
-    }
-}
-if ($initials === '') {
-    $initials = 'MF';
-}
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -123,6 +28,7 @@ if ($initials === '') {
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
+    <link rel="stylesheet" href="../assets/css/tutor-profile.css">
 </head>
 
 <body>
@@ -144,152 +50,355 @@ if ($initials === '') {
 
         <div class="help-box">
             <b>Need help?</b><br>
-            Visit tutor support
+            Visit student support
         </div>
 
-        <a class="logout" href="../logout.php">⇥ Log out</a>
+        <a class="logout" href="../login.html">⇥ Log out</a>
     </aside>
 
     <div class="wrap">
         <header class="top">
             <button class="menu" type="button" aria-label="Menu">☰</button>
 
-            <input type="search" id="tutorSearch" placeholder="Search profile details...">
+            <input type="search" id="tutorSearch" placeholder="Search students, bookings, or tutoring sessions...">
 
-            <div class="me">
-                <span class="av"><?= htmlspecialchars($initials) ?></span>
-                <div>
-                    <b><?= htmlspecialchars($displayName) ?></b><br>
-                    <small>Tutor · <?= htmlspecialchars($displayMatric) ?></small>
+            <div class="top-right-tools">
+                <button type="button" class="notif-bell" id="notifBell" aria-label="Notifications">
+                    🔔
+                    <span class="notif-count">3</span>
+                </button>
+
+                <div class="me">
+                    <span class="av">MF</span>
+                    <div>
+                        <b>Muhammad Faris Bin Hasbullah</b><br>
+                        <small>ID: PT2024-001 · UMPSA Peer Tutor Active</small>
+                    </div>
                 </div>
             </div>
         </header>
 
-        <main>
-            <div class="title">
+        <main class="prof-page">
+            <div class="prof-top-head">
                 <div>
-                    <small class="eyebrow">TUTOR PORTAL</small>
+                    <small class="eyebrow">TUTOR ACCOUNT MANAGEMENT</small>
                     <h1>Manage Tutor Profile</h1>
-                    <p>View and update your tutor contact information and academic profile.</p>
+                    <p>Update and configure your public profile, subject offerings, tutoring rates, and teaching
+                        gallery.</p>
                 </div>
 
-                <span class="chip blue"><?= htmlspecialchars(strtoupper((string) $profile['role'])) ?></span>
+                <span class="prof-active-pill">
+                    <span class="prof-active-dot"></span>
+                    UMPSA Peer Tutor Active
+                </span>
             </div>
 
-            <?php if ($message !== ''): ?>
-                <div class="card" style="background:#e6f6ea;border-color:#b7e2c0;color:#166534;">
-                    <?= htmlspecialchars($message) ?>
-                </div>
-            <?php elseif ($error !== ''): ?>
-                <div class="card" style="background:#fdecec;border-color:#f3bdbd;color:#991b1b;">
-                    <?= htmlspecialchars($error) ?>
-                </div>
-            <?php endif; ?>
-
-            <div class="grid c21">
+            <form id="profileForm" class="prof-page">
+                <!-- SECTION 1 -->
                 <section class="card">
-                    <div class="card-h">
-                        <div>
-                            <small class="eyebrow">PROFILE INFORMATION</small>
-                            <h2>Edit Tutor Details</h2>
+                    <div class="sec-hdr">
+                        <div class="sec-hdr-left">
+                            <span class="sec-box-ico">☺</span>
+                            <div>
+                                <small class="eyebrow">SECTION 1</small>
+                                <h2>Profile Information</h2>
+                            </div>
                         </div>
+                        <span class="sec-pill">Public tutor profile</span>
                     </div>
 
-                    <form method="post" action="profile.php">
-                        <div class="grid c2">
-                            <label>
-                                Full Name
-                                <input type="text" name="full_name"
-                                    value="<?= htmlspecialchars((string) $profile['full_name']) ?>" required>
-                            </label>
-
-                            <label>
-                                Matric No.
-                                <input type="text" value="<?= htmlspecialchars((string) $profile['matric_no']) ?>"
-                                    readonly>
-                            </label>
-
-                            <label>
-                                Contact Info (Email / Handle)
-                                <input type="text" name="contact_info"
-                                    value="<?= htmlspecialchars((string) $profile['contact_info']) ?>" required>
-                            </label>
-
-                            <label>
-                                Phone Number
-                                <input type="text" name="phone"
-                                    value="<?= htmlspecialchars((string) $profile['phone']) ?>">
-                            </label>
-
-                            <label>
-                                Faculty
-                                <input type="text" name="faculty"
-                                    value="<?= htmlspecialchars((string) $profile['faculty']) ?>">
-                            </label>
-
-                            <label>
-                                Programme
-                                <input type="text" name="programme"
-                                    value="<?= htmlspecialchars((string) $profile['programme']) ?>">
-                            </label>
-
-                            <label class="full">
-                                Semester
-                                <input type="text" name="semester"
-                                    value="<?= htmlspecialchars((string) $profile['semester']) ?>">
-                            </label>
+                    <div class="sec1-layout">
+                        <div class="left-avatar-col">
+                            <div class="big-avatar-frame" id="bigAvatarFrame">
+                                <div class="big-avatar-glyph">☺</div>
+                            </div>
+                            <label class="btn-upload-photo" for="photoIn">↑ Upload Photo</label>
+                            <input type="file" id="photoIn" name="photo" accept="image/png,image/jpeg" hidden>
+                            <div class="photo-hint-txt">PNG or JPG · Maximum 5 MB</div>
+                            <span class="tutor-id-tag">ID: PT2024-001</span>
                         </div>
 
-                        <div class="actions">
-                            <button type="submit" class="btn">Save Profile</button>
+                        <div class="right-fields-col">
+                            <div class="two-col-row">
+                                <label class="field-lbl">
+                                    Full Name
+                                    <input type="text" name="full_name" value="Muhammad Faris Bin Hasbullah" required>
+                                </label>
+                                <label class="field-lbl">
+                                    Faculty
+                                    <input type="text" name="faculty" value="Centre for Mathematical Sciences">
+                                </label>
+                            </div>
+
+                            <label class="field-lbl standing-half">
+                                Faculty &amp; Academic Standing
+                                <input type="text" name="academic_standing"
+                                    value="Bachelor of Applied Science (Honours), Year 3">
+                            </label>
+
+                            <label class="field-lbl">
+                                About Me / Tutor Statement
+                                <textarea
+                                    name="statement">I help students turn challenging concepts into clear, manageable steps through friendly, practical tutoring sessions.</textarea>
+                            </label>
+
+                            <label class="field-lbl">
+                                Academic Background
+                                <textarea
+                                    name="academic_background">Bachelor of Applied Science (Honours), Universiti Malaysia Pahang Al-Sultan Abdullah</textarea>
+                            </label>
+
+                            <label class="field-lbl">
+                                Relevant Teaching Experience
+                                <textarea
+                                    name="teaching_experience">2 years of peer tutoring experience with more than 120 hours of small-group and one-to-one guidance.</textarea>
+                            </label>
                         </div>
-                    </form>
+                    </div>
                 </section>
 
-                <aside class="card">
-                    <div class="card-h">
-                        <div>
-                            <small class="eyebrow">ACCOUNT SUMMARY</small>
-                            <h2>Tutor Card</h2>
+                <!-- SECTION 2 -->
+                <section class="card">
+                    <div class="sec-hdr">
+                        <div class="sec-hdr-left">
+                            <span class="sec-box-ico">📄</span>
+                            <div>
+                                <small class="eyebrow">SECTION 2</small>
+                                <h2>Subjects Offered &amp; Specialisations</h2>
+                            </div>
+                        </div>
+                        <span class="sec-pill" id="subjCountBadge">3 active offerings</span>
+                    </div>
+
+                    <div class="subj-3-grid" id="subjectsGrid">
+                        <div class="subj-box-card is-active">
+                            <div>
+                                <div class="subj-top-line">
+                                    <span class="subj-mini-ico">📄</span>
+                                    <label class="active-chk-lbl">
+                                        <input type="checkbox" name="subjects[]" value="1" checked>
+                                        Active offering
+                                    </label>
+                                </div>
+                                <span class="subj-code-txt">BUM1113</span>
+                                <h3 class="subj-title-txt">Elementary Mathematics</h3>
+                                <p class="subj-desc-txt">Strengthen essential mathematical concepts through guided
+                                    practice.</p>
+                            </div>
+                            <div class="subj-bottom-tags">
+                                <span class="subj-mini-pill">Foundation level</span>
+                                <span class="subj-mini-pill">In person &amp; online</span>
+                            </div>
+                        </div>
+
+                        <div class="subj-box-card is-active">
+                            <div>
+                                <div class="subj-top-line">
+                                    <span class="subj-mini-ico">📄</span>
+                                    <label class="active-chk-lbl">
+                                        <input type="checkbox" name="subjects[]" value="2" checked>
+                                        Active offering
+                                    </label>
+                                </div>
+                                <span class="subj-code-txt">BUM1223</span>
+                                <h3 class="subj-title-txt">Basic Mathematics</h3>
+                                <p class="subj-desc-txt">Build confidence in core algebra, functions, and
+                                    problem-solving techniques.</p>
+                            </div>
+                            <div class="subj-bottom-tags">
+                                <span class="subj-mini-pill">Foundation level</span>
+                                <span class="subj-mini-pill">In person &amp; online</span>
+                            </div>
+                        </div>
+
+                        <div class="subj-box-card is-active">
+                            <div>
+                                <div class="subj-top-line">
+                                    <span class="subj-mini-ico">∿</span>
+                                    <label class="active-chk-lbl">
+                                        <input type="checkbox" name="subjects[]" value="3" checked>
+                                        Active offering
+                                    </label>
+                                </div>
+                                <span class="subj-code-txt">BSP1123</span>
+                                <h3 class="subj-title-txt">Physics</h3>
+                                <p class="subj-desc-txt">Understand mechanics, forces, and foundational physics
+                                    principles.</p>
+                            </div>
+                            <div class="subj-bottom-tags">
+                                <span class="subj-mini-pill">Foundation level</span>
+                                <span class="subj-mini-pill">In person &amp; online</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION 3 -->
+                <section class="card">
+                    <div class="sec-hdr">
+                        <div class="sec-hdr-left">
+                            <span class="sec-box-ico">📅</span>
+                            <div>
+                                <small class="eyebrow">SECTION 3</small>
+                                <h2>Tutoring Information &amp; Operational Settings</h2>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="photo small" style="margin-bottom:12px;">
-                        <?php if (!empty($profile['profile_photo'])): ?>
-                            <img src="../<?= htmlspecialchars((string) $profile['profile_photo']) ?>" alt="Tutor Photo"
-                                style="width:88px;height:88px;border-radius:50%;object-fit:cover;margin-bottom:8px;">
-                        <?php else: ?>
-                            <div class="av" style="width:64px;height:64px;font-size:22px;margin-bottom:8px;">
-                                <?= htmlspecialchars($initials) ?>
+                    <div class="op-4-grid">
+                        <label class="field-lbl">
+                            Preferred Hourly Rate
+                            <div class="rate-affix-box">
+                                <span>RM</span>
+                                <input type="number" name="hourly_rate" min="0" max="500" step="0.50" value="18.00">
+                                <span>/ hour</span>
                             </div>
-                        <?php endif; ?>
-                        <b><?= htmlspecialchars($displayName) ?></b>
-                        <small><?= htmlspecialchars($displayMatric) ?></small>
+                        </label>
+
+                        <label class="field-lbl">
+                            Tutoring Duration
+                            <select name="session_duration">
+                                <option>30–45 minutes</option>
+                                <option>45–60 minutes</option>
+                                <option selected>60–90 minutes</option>
+                                <option>90–120 minutes</option>
+                            </select>
+                        </label>
+
+                        <label class="field-lbl">
+                            Designated Venue
+                            <input type="text" name="venue" value="UMPSA Library">
+                        </label>
+
+                        <label class="field-lbl">
+                            Availability Mode
+                            <select name="availability_mode">
+                                <option>In person</option>
+                                <option>Online</option>
+                                <option selected>In person &amp; online</option>
+                            </select>
+                        </label>
                     </div>
 
-                    <ul class="list">
-                        <li>
-                            <span>Role</span>
-                            <b><?= htmlspecialchars(strtoupper((string) $profile['role'])) ?></b>
-                        </li>
-                        <li>
-                            <span>Faculty</span>
-                            <b><?= htmlspecialchars((string) ($profile['faculty'] !== '' ? $profile['faculty'] : '-')) ?></b>
-                        </li>
-                        <li>
-                            <span>Programme</span>
-                            <b><?= htmlspecialchars((string) ($profile['programme'] !== '' ? $profile['programme'] : '-')) ?></b>
-                        </li>
-                        <li>
-                            <span>Semester</span>
-                            <b><?= htmlspecialchars((string) ($profile['semester'] !== '' ? $profile['semester'] : '-')) ?></b>
-                        </li>
-                    </ul>
-                </aside>
-            </div>
+                    <div class="preview-subhead">
+                        <small>CURRENT WEEKLY AVAILABLE TIMETABLE SLOTS PREVIEW</small>
+                        <b>Published Availability</b>
+                    </div>
+
+                    <div class="days-6-grid">
+                        <div class="day-slot-card">
+                            <b>Monday</b>
+                            <span>4:00 – 6:00 PM</span>
+                            <small class="day-avail-txt">Available</small>
+                        </div>
+
+                        <div class="day-slot-card">
+                            <b>Tuesday</b>
+                            <span>Not available</span>
+                            <small class="day-unavail-txt">Unavailable</small>
+                        </div>
+
+                        <div class="day-slot-card">
+                            <b>Wednesday</b>
+                            <span>2:00 – 5:00 PM</span>
+                            <small class="day-avail-txt">Available</small>
+                        </div>
+
+                        <div class="day-slot-card">
+                            <b>Thursday</b>
+                            <span>4:00 – 6:00 PM</span>
+                            <small class="day-avail-txt">Available</small>
+                        </div>
+
+                        <div class="day-slot-card">
+                            <b>Friday</b>
+                            <span>10:00 AM – 12:00 PM</span>
+                            <small class="day-avail-txt">Available</small>
+                        </div>
+
+                        <div class="day-slot-card">
+                            <b>Weekend</b>
+                            <span>By arrangement</span>
+                            <small class="day-avail-txt">Available</small>
+                        </div>
+                    </div>
+                </section>
+            </form>
+
+            <!-- SECTION 4 -->
+            <section class="card">
+                <div class="sec-hdr">
+                    <div class="sec-hdr-left">
+                        <span class="sec-box-ico">✦</span>
+                        <div>
+                            <small class="eyebrow">SECTION 4</small>
+                            <h2>Teaching Gallery Management</h2>
+                        </div>
+                    </div>
+                    <span class="sec-pill" id="galCountBadge">3 gallery items</span>
+                </div>
+
+                <form class="gal-upload-strip" id="galleryForm">
+                    <span class="sec-box-ico">↑</span>
+                    <div>
+                        <b>Upload a new teaching image</b>
+                        <small>Add a caption before publishing it to your public tutor gallery.</small>
+                    </div>
+
+                    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                        <input type="text" class="gal-caption-in" id="galCaptionInput"
+                            placeholder="Image caption, e.g. Peer study session" style="flex:1;min-width:220px;">
+                        <input type="file" id="galFileInput" accept="image/png,image/jpeg,image/webp" hidden>
+                        <button type="button" class="btn ghost sm" id="browseGalBtn">Browse Image</button>
+                    </div>
+
+                    <button type="submit" class="btn-add-gal-soft" id="addGalBtn">↑ Add to Gallery</button>
+                </form>
+
+                <div class="gal-3-grid" id="galleryCardsGrid">
+                    <div class="gal-item-card">
+                        <div class="gal-preview-box">
+                            <span>✦</span>
+                            <span>peer-study-session.jpg</span>
+                        </div>
+                        <div class="gal-cap-bar">
+                            <span>Peer study session</span>
+                            <button type="button" class="gal-del-x" aria-label="Remove image">✕</button>
+                        </div>
+                    </div>
+
+                    <div class="gal-item-card">
+                        <div class="gal-preview-box">
+                            <span>✦</span>
+                            <span>library-workshop.jpg</span>
+                        </div>
+                        <div class="gal-cap-bar">
+                            <span>UMPSA Library workshop</span>
+                            <button type="button" class="gal-del-x" aria-label="Remove image">✕</button>
+                        </div>
+                    </div>
+
+                    <div class="gal-item-card">
+                        <div class="gal-preview-box">
+                            <span>✦</span>
+                            <span>physics-problem-solving.jpg</span>
+                        </div>
+                        <div class="gal-cap-bar">
+                            <span>Physics problem-solving class</span>
+                            <button type="button" class="gal-del-x" aria-label="Remove image">✕</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Bottom Save Bar -->
+            <section class="card prof-bottom-bar">
+                <button type="button" class="btn ghost" id="discardChangesBtn">Cancel / Discard Changes</button>
+                <button type="submit" class="btn" form="profileForm">✓ Save Changes</button>
+            </section>
 
             <footer>
-                &copy; 2026 PeerLearn · Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA)
+                &copy; 2026 PeerLearn · UMPSA. All Rights Reserved.
             </footer>
         </main>
     </div>
@@ -297,6 +406,7 @@ if ($initials === '') {
     <div class="toast" role="status"></div>
 
     <script src="../assets/js/tutor.js" defer></script>
+    <script src="../assets/js/tutor-profile.js" defer></script>
 </body>
 
 </html>

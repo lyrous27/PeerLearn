@@ -1,177 +1,153 @@
 <?php
-date_default_timezone_set('Asia/Kuala_Lumpur');
-
 require_once __DIR__ . '/../config/db.php';
-require_once __DIR__ . '/../includes/slot_functions.php';
-peerlearn_session_start();
 
-$tutor_id = (int)current_user_id();
-if ($tutor_id <= 0) {
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+if (empty($_SESSION['user_id'])) {
     header('Location: ../login.php');
     exit;
 }
 
-$stmt = mysqli_prepare($conn, "SELECT role, contact_info FROM USER_PROFILES WHERE user_id = ? LIMIT 1");
+$admin_id = (int)$_SESSION['user_id'];
+
+$stmt = mysqli_prepare($conn, "SELECT role FROM USER_PROFILES WHERE user_id = ? LIMIT 1");
 if (!$stmt) {
     die('Unable to verify user profile.');
 }
-mysqli_stmt_bind_param($stmt, 'i', $tutor_id);
+mysqli_stmt_bind_param($stmt, 'i', $admin_id);
 mysqli_stmt_execute($stmt);
-$me = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+$res = mysqli_stmt_get_result($stmt);
+$me = $res ? mysqli_fetch_assoc($res) : null;
+mysqli_stmt_close($stmt);
 
-if (!$me || strtoupper((string)$me['role']) !== 'TUTOR') {
-    header('Location: ../login.php');
-    exit;
+if (!$me || strtoupper(trim($me['role'])) !== 'ADMIN') {
+    die('Access denied. This account is not an admin.');
 }
-
-const SESSION_HOURS = 1;
 
 $message = '';
 $is_error = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $booking_id = (int)($_POST['booking_id'] ?? 0);
-    $attendance = $_POST['attendance'] ?? '';
+    $new_value  = strtoupper(trim($_POST['attendance'] ?? ''));
 
-    $sql = "SELECT b.booking_status, b.attendance_status, s.slot_id, s.`date`, s.`time`
-            FROM BOOKING_ATTENDANCE b
-            JOIN SUBJECT_TIMESLOTS s ON s.slot_id = b.slot_id
-            WHERE b.booking_id = ? AND s.tutor_id = ?";
-    $stmt = mysqli_prepare($conn, $sql);
-    mysqli_stmt_bind_param($stmt, 'ii', $booking_id, $tutor_id);
+    $stmt = mysqli_prepare($conn, "SELECT booking_status, attendance_status FROM BOOKING_ATTENDANCE WHERE booking_id = ?");
+    mysqli_stmt_bind_param($stmt, 'i', $booking_id);
     mysqli_stmt_execute($stmt);
-    $b = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    $res = mysqli_stmt_get_result($stmt);
+    $b = $res ? mysqli_fetch_assoc($res) : null;
+    mysqli_stmt_close($stmt);
 
     if (!$b) {
-        $message = 'Booking not found.';
+        $message = 'Attendance record not found.';
         $is_error = true;
-    } elseif ($attendance !== 'PRESENT' && $attendance !== 'ABSENT') {
-        $message = 'Please mark the student as Present or Absent.';
+    } elseif ($new_value !== 'PRESENT' && $new_value !== 'ABSENT') {
+        $message = 'Please choose Present or Absent.';
         $is_error = true;
-    } elseif (strtoupper($b['booking_status']) !== 'CONFIRMED' || strtoupper($b['attendance_status']) !== 'PENDING') {
-        $message = 'Attendance for this booking cannot be recorded (already recorded or not confirmed).';
+    } elseif (strtoupper($b['booking_status']) !== 'COMPLETED' || strtoupper($b['attendance_status']) === 'PENDING') {
+        $message = 'Only recorded attendance can be corrected.';
+        $is_error = true;
+    } elseif (strtoupper($b['attendance_status']) === $new_value) {
+        $message = 'No change: attendance is already ' . $new_value . '.';
         $is_error = true;
     } else {
-        $end = strtotime($b['date'] . ' ' . $b['time']) + SESSION_HOURS * 3600;
-        if (time() < $end) {
-            $message = 'The session has not ended yet. Attendance can only be recorded after it ends.';
-            $is_error = true;
+        $stmt1 = mysqli_prepare(
+            $conn,
+            "UPDATE BOOKING_ATTENDANCE SET attendance_status = ?
+             WHERE booking_id = ? AND booking_status = 'COMPLETED'"
+        );
+        mysqli_stmt_bind_param($stmt1, 'si', $new_value, $booking_id);
+        mysqli_stmt_execute($stmt1);
+        $affected = mysqli_stmt_affected_rows($stmt1);
+        mysqli_stmt_close($stmt1);
+
+        if ($affected > 0) {
+            $message = 'Attendance corrected to ' . $new_value . '.';
         } else {
-            $sql1 = "UPDATE BOOKING_ATTENDANCE b
-                     JOIN SUBJECT_TIMESLOTS s ON s.slot_id = b.slot_id
-                     SET b.attendance_status = ?, b.booking_status = 'COMPLETED'
-                     WHERE b.booking_id = ? AND s.tutor_id = ?
-                       AND b.booking_status = 'CONFIRMED' AND b.attendance_status = 'PENDING'";
-            $stmt1 = mysqli_prepare($conn, $sql1);
-            mysqli_stmt_bind_param($stmt1, 'sii', $attendance, $booking_id, $tutor_id);
-            mysqli_stmt_execute($stmt1);
-            if (mysqli_stmt_affected_rows($stmt1) > 0) {
-                $stmt2 = mysqli_prepare($conn, "UPDATE SUBJECT_TIMESLOTS SET status = 'Completed' WHERE slot_id = ?");
-                mysqli_stmt_bind_param($stmt2, 'i', $b['slot_id']);
-                mysqli_stmt_execute($stmt2);
-                $message = 'Attendance recorded. Session marked as completed.';
-            } else {
-                $message = 'Could not record attendance.';
-                $is_error = true;
-            }
+            $message = 'Could not update the attendance record.';
+            $is_error = true;
         }
     }
 }
 
-$sql = "SELECT b.booking_id, u.contact_info, sub.subject_name, s.`date`, s.`time`
+$sql = "SELECT b.booking_id, st.contact_info AS student, tu.contact_info AS tutor,
+               sub.subject_name, s.`date`, s.`time`, b.booking_status, b.attendance_status
         FROM BOOKING_ATTENDANCE b
         JOIN SUBJECT_TIMESLOTS s ON s.slot_id = b.slot_id
-        JOIN USER_PROFILES u     ON u.user_id = b.student_id
         JOIN SUBJECT sub         ON sub.subject_id = s.subject_id
-        WHERE s.tutor_id = ? AND b.booking_status = 'CONFIRMED' AND b.attendance_status = 'PENDING'
-        ORDER BY s.`date`, s.`time`";
-$stmt = mysqli_prepare($conn, $sql);
-mysqli_stmt_bind_param($stmt, 'i', $tutor_id);
-mysqli_stmt_execute($stmt);
-$pending = mysqli_stmt_get_result($stmt);
-
-$sql = "SELECT u.contact_info, sub.subject_name, s.`date`, s.`time`, b.attendance_status
-        FROM BOOKING_ATTENDANCE b
-        JOIN SUBJECT_TIMESLOTS s ON s.slot_id = b.slot_id
-        JOIN USER_PROFILES u     ON u.user_id = b.student_id
-        JOIN SUBJECT sub         ON sub.subject_id = s.subject_id
-        WHERE s.tutor_id = ? AND b.booking_status = 'COMPLETED'
-        ORDER BY s.`date` DESC, s.`time` DESC";
-$stmt = mysqli_prepare($conn, $sql);
-mysqli_stmt_bind_param($stmt, 'i', $tutor_id);
-mysqli_stmt_execute($stmt);
-$done = mysqli_stmt_get_result($stmt);
+        JOIN USER_PROFILES st    ON st.user_id = b.student_id
+        JOIN USER_PROFILES tu    ON tu.user_id = s.tutor_id
+        ORDER BY s.`date` DESC, s.`time` DESC, b.booking_id DESC";
+$rows = mysqli_query($conn, $sql);
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <title>Record Attendance -- PeerLearn</title>
-  <style>
-    body  { font-family: system-ui, sans-serif; margin: 40px; color: #222; }
-    table { border-collapse: collapse; width: 100%; margin-top: 16px; }
-    th, td { border: 1px solid #d6d6d6; padding: 8px 10px; text-align: left; }
-    th    { background: #f4f4f4; }
-    .msg  { padding: 10px 14px; border-radius: 6px; margin: 14px 0; }
-    .ok   { background: #e6f6ea; border: 1px solid #b7e2c0; }
-    .err  { background: #fdecec; border: 1px solid #f3bdbd; }
-    .muted { color: #777; }
-    button { cursor: pointer; }
-  </style>
+    <meta charset="UTF-8">
+    <title>Attendance Records (Admin)</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 30px; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+        th { background: #1f3a5f; color: #fff; }
+        .msg { padding: 10px; background: #e8f5e9; margin-bottom: 15px; }
+        .err { background: #fdecea; }
+        .muted { color: #777; }
+        button { padding: 5px 12px; cursor: pointer; }
+    </style>
 </head>
 <body>
-<h1>Record Attendance</h1>
+    <h2>Attendance Records</h2>
+    <?php if ($message): ?>
+        <div class="msg<?= $is_error ? ' err' : '' ?>"><?= htmlspecialchars($message) ?></div>
+    <?php endif; ?>
 
-<?php if ($message): ?>
-  <div class="msg <?= $is_error ? 'err' : 'ok' ?>"><?= htmlspecialchars($message) ?></div>
-<?php endif; ?>
-
-<h3>Confirmed sessions</h3>
-<?php if (mysqli_num_rows($pending) === 0): ?>
-  <p>No confirmed sessions waiting for attendance.</p>
-<?php else: ?>
-<table>
-  <tr><th>Student (contact)</th><th>Subject</th><th>Date</th><th>Time</th><th>Attendance</th></tr>
-  <?php while ($r = mysqli_fetch_assoc($pending)):
-      $ended = time() >= strtotime($r['date'] . ' ' . $r['time']) + SESSION_HOURS * 3600; ?>
-  <tr>
-    <td><?= htmlspecialchars($r['contact_info']) ?></td>
-    <td><?= htmlspecialchars($r['subject_name']) ?></td>
-    <td><?= htmlspecialchars($r['date']) ?></td>
-    <td><?= htmlspecialchars(substr($r['time'], 0, 5)) ?></td>
-    <td>
-      <?php if ($ended): ?>
-      <form method="post">
-        <input type="hidden" name="booking_id" value="<?= (int)$r['booking_id'] ?>">
-        <label><input type="radio" name="attendance" value="PRESENT" required> Present</label>
-        <label><input type="radio" name="attendance" value="ABSENT"> Absent</label>
-        <button type="submit">Save</button>
-      </form>
-      <?php else: ?>
-        <span class="muted">Session has not ended yet</span>
-      <?php endif; ?>
-    </td>
-  </tr>
-  <?php endwhile; ?>
-</table>
-<?php endif; ?>
-
-<h3 style="margin-top:30px">Recorded attendance</h3>
-<?php if (mysqli_num_rows($done) === 0): ?>
-  <p>No attendance recorded yet.</p>
-<?php else: ?>
-<table>
-  <tr><th>Student (contact)</th><th>Subject</th><th>Date</th><th>Time</th><th>Attendance</th></tr>
-  <?php while ($r = mysqli_fetch_assoc($done)): ?>
-  <tr>
-    <td><?= htmlspecialchars($r['contact_info']) ?></td>
-    <td><?= htmlspecialchars($r['subject_name']) ?></td>
-    <td><?= htmlspecialchars($r['date']) ?></td>
-    <td><?= htmlspecialchars(substr($r['time'], 0, 5)) ?></td>
-    <td><?= htmlspecialchars($r['attendance_status']) ?></td>
-  </tr>
-  <?php endwhile; ?>
-</table>
-<?php endif; ?>
+    <?php if (!$rows || mysqli_num_rows($rows) === 0): ?>
+        <p>No booking records found.</p>
+    <?php else: ?>
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Student</th>
+            <th>Tutor</th>
+            <th>Subject</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Booking</th>
+            <th>Attendance</th>
+            <th>Correct</th>
+        </tr>
+        <?php while ($r = mysqli_fetch_assoc($rows)):
+            $recorded = strtoupper($r['booking_status']) === 'COMPLETED' && strtoupper($r['attendance_status']) !== 'PENDING'; ?>
+        <tr>
+            <td><?= (int)$r['booking_id'] ?></td>
+            <td><?= htmlspecialchars($r['student']) ?></td>
+            <td><?= htmlspecialchars($r['tutor']) ?></td>
+            <td><?= htmlspecialchars($r['subject_name']) ?></td>
+            <td><?= htmlspecialchars($r['date']) ?></td>
+            <td><?= htmlspecialchars(substr($r['time'], 0, 5)) ?></td>
+            <td><?= htmlspecialchars($r['booking_status']) ?></td>
+            <td><?= $recorded ? htmlspecialchars($r['attendance_status']) : '<span class="muted">Not recorded</span>' ?></td>
+            <td>
+                <?php if ($recorded): ?>
+                <form method="post">
+                    <input type="hidden" name="booking_id" value="<?= (int)$r['booking_id'] ?>">
+                    <select name="attendance">
+                        <option value="PRESENT"<?= strtoupper($r['attendance_status']) === 'PRESENT' ? ' selected' : '' ?>>Present</option>
+                        <option value="ABSENT"<?= strtoupper($r['attendance_status']) === 'ABSENT' ? ' selected' : '' ?>>Absent</option>
+                    </select>
+                    <button type="submit">Save</button>
+                </form>
+                <?php else: ?>
+                    <span class="muted">-</span>
+                <?php endif; ?>
+            </td>
+        </tr>
+        <?php endwhile; ?>
+    </table>
+    <?php mysqli_free_result($rows); ?>
+    <?php endif; ?>
 </body>
 </html>

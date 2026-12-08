@@ -626,3 +626,43 @@ footer {
     padding: 14px;
   }
 }
+
+/* PART TUTOR */
+/* part tutor booking punya kotak */
+.tabbar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+
+.tabbar button {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tabbar button:hover {
+  color: #0f172a;
+  background: #eef2ff;
+}
+
+.tabbar button.on {
+  background: #ffffff;
+  color: #1d4ed8;
+  border-color: #dbeafe;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
