@@ -227,7 +227,7 @@ if ($("#usersTable")) {
       modal.classList.add("open");
     };
   }
-}
+
 
 // 4. Subject Management interactions (tabs, View, Add, Edit, Delete & live counter)
 if ($("#subsTable")) {
