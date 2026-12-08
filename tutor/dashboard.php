@@ -1,13 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/slot_functions.php';
-peerlearn_session_start();
-
-$tutorId = (int) current_user_id();
-if ($tutorId <= 0) {
-  header('Location: ../login.php');
-  exit;
-}
+$tutorId = require_tutor();
 
 /* ambik data tutor dlm db */
 $tutorProfile = getMyProfile($conn, $tutorId);

@@ -8,13 +8,76 @@ if ($tutorId <= 0) {
     header('Location: ../login.php');
     exit;
 }
-peerlearn_session_start();
 
-$tutorId = (int) current_user_id();
-if ($tutorId <= 0) {
-    header('Location: ../login.php');
-    exit;
+$message = '';
+$isError = false;
+
+/* update tutor info to db */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_profile') {
+    $fullname = trim((string) ($_POST['full name'] ?? ''));
+    $faculty = trim((string) ($_POST['faculty'] ?? ''));
+    $programme = trim((string) ($_POST['programme'] ?? ''));
+    $phone = trim((string) ($_POST['phone'] ?? ''));
+
+    if ($fullName === '') {
+        $message = 'Full name is required';
+        $isError = true;
+    } else {
+        $stmtUpd = mysqli_prepare(
+            $conn,
+            "UPDATE user_profiles
+            SET full_name = ?, faculty = ?, programme = ?, phone = ?
+            WHERE user_id = ?"
+        );
+
+        if ($stmtUpd) {
+            mysqli_stmt_bind_param($stmtUpd, 'ssssi', $fullName, $faculty, $programme, $phone, $tutorId);
+            if (mysqli_stmt_execute($stmtUpd)) {
+                $messsage = 'Tutor profile has updated in database.';
+            } else {
+                $message = 'Failed to update profile: ' . mysqli_stmt_error($stmtUpd);
+                $isError = true;
+            }
+            mysqli_stmt_close($stmtUpd);
+        } else {
+            $message = 'Database error: ' . mysqli_error($conn);
+            $isError = true;
+        }
+    }
 }
+
+/* ambik current profile data & subjek list */
+$profile = getMyProfile($conn, $tutorId) ?? [];
+$stmtFull = mysqli_prepare(
+    $conn,
+    "SELECT user_id, role, contact_info, full_name, matric_no, faculty, programme, semester, phone
+    FROM user_profiles
+    WHERE user_id =?
+    LIMIT 1"
+);
+if ($stmtFull) {
+    mysqli_stmt_bind_param($stmtFull, 'i', $tutorId);
+    mysqli_stmt_execute($stmtFull);
+    $fullRow = mysqli_fetch_assoc(mysqli_stmt_get_result($stmtFull));
+    if ($fullRow) {
+        $profile = array_merge($profile, $fullRow);
+    }
+    mysqli_stmt_close($stmtFull);
+}
+
+$tutorName = (string) ($profile['full name'] ?? ($profile['contact_info'] ?? 'Tutor'));
+$tutorMatric = (string) ($profile['matric_no'] ?? ('ID #' . $tutorId));
+$facultyVal = (string) ($profile['faculty'] ?? '');
+$programmeVal = (string) ($profile['programme'] ?? '');
+$phoneVal = (string) ($profile['phone'] ?? '');
+
+$nameParts = preg_split('/\s+/', trim($tutorName)) ?: ['TU'];
+$initials = strtoupper(
+    substr($nameParts[0], 0, 1) .
+    (count($nameParts) > 1 ? substr($nameParts[count($nameParts) - 1], 0, 1) : '')
+);
+
+$subjectList = getSubjects($conn);
 ?>
 
 <!DOCTYPE html>
@@ -53,7 +116,7 @@ if ($tutorId <= 0) {
             Visit student support
         </div>
 
-        <a class="logout" href="../login.html">⇥ Log out</a>
+        <a class="logout" href="../logout.php">⇥ Log out</a>
     </aside>
 
     <div class="wrap">
@@ -69,10 +132,10 @@ if ($tutorId <= 0) {
                 </button>
 
                 <div class="me">
-                    <span class="av">MF</span>
+                    <span class="av"><?= htmlspecialchars($initials) ?></span>
                     <div>
-                        <b>Muhammad Faris Bin Hasbullah</b><br>
-                        <small>ID: PT2024-001 · UMPSA Peer Tutor Active</small>
+                        <b><?= htmlspecialchars($tutorName) ?></b><br>
+                        <small>ID: <?= htmlspecialchars($tutorMatric) ?> · Peer Tutor Active</small>
                     </div>
                 </div>
             </div>
@@ -89,11 +152,20 @@ if ($tutorId <= 0) {
 
                 <span class="prof-active-pill">
                     <span class="prof-active-dot"></span>
-                    UMPSA Peer Tutor Active
+                    Peer Tutor Active
                 </span>
             </div>
 
-            <form id="profileForm" class="prof-page">
+            <?php if ($message !== ''): ?>
+                <div class="card"
+                    style="padding:12px 16px;margin-bottom:14px;border-left:4px solid <?= $isError ? '#dc2626' : '#16a34a' ?>;">
+                    <?= htmlspecialchars($message) ?>
+                </div>
+            <?php endif; ?>
+
+            <form id="profileForm" method="post" class="prof-page">
+                <input type="hidden" name="action" value="save_profile">
+
                 <!-- SECTION 1 -->
                 <section class="card">
                     <div class="sec-hdr">
@@ -110,31 +182,37 @@ if ($tutorId <= 0) {
                     <div class="sec1-layout">
                         <div class="left-avatar-col">
                             <div class="big-avatar-frame" id="bigAvatarFrame">
-                                <div class="big-avatar-glyph">☺</div>
+                                <div class="big-avatar-glyph"><?= htmlspecialchars($initials) ?></div>
                             </div>
                             <label class="btn-upload-photo" for="photoIn">↑ Upload Photo</label>
                             <input type="file" id="photoIn" name="photo" accept="image/png,image/jpeg" hidden>
                             <div class="photo-hint-txt">PNG or JPG · Maximum 5 MB</div>
-                            <span class="tutor-id-tag">ID: PT2024-001</span>
+                            <span class="tutor-id-tag">ID: <?= htmlspecialchars($tutorMatric) ?></span>
                         </div>
 
                         <div class="right-fields-col">
                             <div class="two-col-row">
                                 <label class="field-lbl">
                                     Full Name
-                                    <input type="text" name="full_name" value="Muhammad Faris Bin Hasbullah" required>
+                                    <input type="text" name="full_name" value="<?= htmlspecialchars($tutorName) ?>"
+                                        required>
                                 </label>
                                 <label class="field-lbl">
                                     Faculty
-                                    <input type="text" name="faculty" value="Centre for Mathematical Sciences">
+                                    <input type="text" name="faculty" value="<?= htmlspecialchars($facultyVal) ?>">
                                 </label>
                             </div>
 
-                            <label class="field-lbl standing-half">
-                                Faculty &amp; Academic Standing
-                                <input type="text" name="academic_standing"
-                                    value="Bachelor of Applied Science (Honours), Year 3">
-                            </label>
+                            <div class="two-col-row">
+                                <label class="field-lbl">
+                                    Course / Programme
+                                    <input type="text" name="programme" value="<?= htmlspecialchars($programmeVal) ?>">
+                                </label>
+                                <label class="field-lbl">
+                                    Phone Number
+                                    <input type="text" name="phone" value="<?= htmlspecialchars($phoneVal) ?>">
+                                </label>
+                            </div>
 
                             <label class="field-lbl">
                                 About Me / Tutor Statement
@@ -145,13 +223,13 @@ if ($tutorId <= 0) {
                             <label class="field-lbl">
                                 Academic Background
                                 <textarea
-                                    name="academic_background">Bachelor of Applied Science (Honours), Universiti Malaysia Pahang Al-Sultan Abdullah</textarea>
+                                    name="academic_background"><?= htmlspecialchars($programmeVal !== '' ? $programmeVal : 'Undergraduate Programme') ?></textarea>
                             </label>
 
                             <label class="field-lbl">
                                 Relevant Teaching Experience
                                 <textarea
-                                    name="teaching_experience">2 years of peer tutoring experience with more than 120 hours of small-group and one-to-one guidance.</textarea>
+                                    name="teaching_experience">Peer tutoring experience supporting students in core coursework and problem-solving sessions.</textarea>
                             </label>
                         </div>
                     </div>
@@ -167,69 +245,37 @@ if ($tutorId <= 0) {
                                 <h2>Subjects Offered &amp; Specialisations</h2>
                             </div>
                         </div>
-                        <span class="sec-pill" id="subjCountBadge">3 active offerings</span>
+                        <span class="sec-pill" id="subjCountBadge"><?= count($subjectsList) ?> subjects available</span>
                     </div>
 
                     <div class="subj-3-grid" id="subjectsGrid">
-                        <div class="subj-box-card is-active">
-                            <div>
-                                <div class="subj-top-line">
-                                    <span class="subj-mini-ico">📄</span>
-                                    <label class="active-chk-lbl">
-                                        <input type="checkbox" name="subjects[]" value="1" checked>
-                                        Active offering
-                                    </label>
+                        <?php if (empty($subjectsList)): ?>
+                            <p>No subjects found in database.</p>
+                        <?php else: ?>
+                            <?php foreach ($subjectsList as $idx => $sub): ?>
+                                <div class="subj-box-card is-active">
+                                    <div>
+                                        <div class="subj-top-line">
+                                            <span class="subj-mini-ico">📄</span>
+                                            <label class="active-chk-lbl">
+                                                <input type="checkbox" name="subjects[]" value="<?= (int) $sub['subject_id'] ?>"
+                                                    checked>
+                                                Active offering
+                                            </label>
+                                        </div>
+                                        <span class="subj-code-txt"><?= htmlspecialchars($sub['subject_code']) ?></span>
+                                        <h3 class="subj-title-txt"><?= htmlspecialchars($sub['subject_name']) ?></h3>
+                                        <p class="subj-desc-txt">Peer tutoring support for
+                                            <?= htmlspecialchars($sub['subject_name']) ?>.
+                                        </p>
+                                    </div>
+                                    <div class="subj-bottom-tags">
+                                        <span class="subj-mini-pill">Course module</span>
+                                        <span class="subj-mini-pill">Peer tutoring</span>
+                                    </div>
                                 </div>
-                                <span class="subj-code-txt">BUM1113</span>
-                                <h3 class="subj-title-txt">Elementary Mathematics</h3>
-                                <p class="subj-desc-txt">Strengthen essential mathematical concepts through guided
-                                    practice.</p>
-                            </div>
-                            <div class="subj-bottom-tags">
-                                <span class="subj-mini-pill">Foundation level</span>
-                                <span class="subj-mini-pill">In person &amp; online</span>
-                            </div>
-                        </div>
-
-                        <div class="subj-box-card is-active">
-                            <div>
-                                <div class="subj-top-line">
-                                    <span class="subj-mini-ico">📄</span>
-                                    <label class="active-chk-lbl">
-                                        <input type="checkbox" name="subjects[]" value="2" checked>
-                                        Active offering
-                                    </label>
-                                </div>
-                                <span class="subj-code-txt">BUM1223</span>
-                                <h3 class="subj-title-txt">Basic Mathematics</h3>
-                                <p class="subj-desc-txt">Build confidence in core algebra, functions, and
-                                    problem-solving techniques.</p>
-                            </div>
-                            <div class="subj-bottom-tags">
-                                <span class="subj-mini-pill">Foundation level</span>
-                                <span class="subj-mini-pill">In person &amp; online</span>
-                            </div>
-                        </div>
-
-                        <div class="subj-box-card is-active">
-                            <div>
-                                <div class="subj-top-line">
-                                    <span class="subj-mini-ico">∿</span>
-                                    <label class="active-chk-lbl">
-                                        <input type="checkbox" name="subjects[]" value="3" checked>
-                                        Active offering
-                                    </label>
-                                </div>
-                                <span class="subj-code-txt">BSP1123</span>
-                                <h3 class="subj-title-txt">Physics</h3>
-                                <p class="subj-desc-txt">Understand mechanics, forces, and foundational physics
-                                    principles.</p>
-                            </div>
-                            <div class="subj-bottom-tags">
-                                <span class="subj-mini-pill">Foundation level</span>
-                                <span class="subj-mini-pill">In person &amp; online</span>
-                            </div>
-                        </div>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                     </div>
                 </section>
 
@@ -267,7 +313,7 @@ if ($tutorId <= 0) {
 
                         <label class="field-lbl">
                             Designated Venue
-                            <input type="text" name="venue" value="UMPSA Library">
+                            <input type="text" name="venue" value="Library Discussion Room">
                         </label>
 
                         <label class="field-lbl">
@@ -278,49 +324,6 @@ if ($tutorId <= 0) {
                                 <option selected>In person &amp; online</option>
                             </select>
                         </label>
-                    </div>
-
-                    <div class="preview-subhead">
-                        <small>CURRENT WEEKLY AVAILABLE TIMETABLE SLOTS PREVIEW</small>
-                        <b>Published Availability</b>
-                    </div>
-
-                    <div class="days-6-grid">
-                        <div class="day-slot-card">
-                            <b>Monday</b>
-                            <span>4:00 – 6:00 PM</span>
-                            <small class="day-avail-txt">Available</small>
-                        </div>
-
-                        <div class="day-slot-card">
-                            <b>Tuesday</b>
-                            <span>Not available</span>
-                            <small class="day-unavail-txt">Unavailable</small>
-                        </div>
-
-                        <div class="day-slot-card">
-                            <b>Wednesday</b>
-                            <span>2:00 – 5:00 PM</span>
-                            <small class="day-avail-txt">Available</small>
-                        </div>
-
-                        <div class="day-slot-card">
-                            <b>Thursday</b>
-                            <span>4:00 – 6:00 PM</span>
-                            <small class="day-avail-txt">Available</small>
-                        </div>
-
-                        <div class="day-slot-card">
-                            <b>Friday</b>
-                            <span>10:00 AM – 12:00 PM</span>
-                            <small class="day-avail-txt">Available</small>
-                        </div>
-
-                        <div class="day-slot-card">
-                            <b>Weekend</b>
-                            <span>By arrangement</span>
-                            <small class="day-avail-txt">Available</small>
-                        </div>
                     </div>
                 </section>
             </form>
@@ -373,7 +376,7 @@ if ($tutorId <= 0) {
                             <span>library-workshop.jpg</span>
                         </div>
                         <div class="gal-cap-bar">
-                            <span>UMPSA Library workshop</span>
+                            <span>Library workshop</span>
                             <button type="button" class="gal-del-x" aria-label="Remove image">✕</button>
                         </div>
                     </div>
@@ -381,10 +384,10 @@ if ($tutorId <= 0) {
                     <div class="gal-item-card">
                         <div class="gal-preview-box">
                             <span>✦</span>
-                            <span>physics-problem-solving.jpg</span>
+                            <span>problem-solving-class.jpg</span>
                         </div>
                         <div class="gal-cap-bar">
-                            <span>Physics problem-solving class</span>
+                            <span>Problem-solving class</span>
                             <button type="button" class="gal-del-x" aria-label="Remove image">✕</button>
                         </div>
                     </div>
@@ -398,7 +401,7 @@ if ($tutorId <= 0) {
             </section>
 
             <footer>
-                &copy; 2026 PeerLearn · UMPSA. All Rights Reserved.
+                &copy; 2026 PeerLearn · Tutor Portal
             </footer>
         </main>
     </div>
