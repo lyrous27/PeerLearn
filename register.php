@@ -105,7 +105,9 @@ if (isset($conn)) {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PeerLearn | Register </title>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+    rel="stylesheet">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
 
@@ -155,11 +157,17 @@ if (isset($conn)) {
             <b>STEP 1: PERSONAL INFORMATION</b>
             <br>Enter your details exactly as shown in your student records.
           </div>
-          <label class="f">Full Name<input type="text" name="full_name" placeholder="Enter your full name" required></label>
-          <div class="two"><label class="f">Matric Number<input type="text" name="matric" placeholder="e.g. CB21045" required></label>
-            <label class="f">Student Email<input type="email" name="email" placeholder="nomatric@student.umpsa.edu.my" required></label>
-            <label class="f">Password<input type="password" name="password" placeholder="Create a password" required id="pw1" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="At least 8 characters with letters and numbers"></label>
-            <label class="f">Confirm Password<input type="password" name="confirm_password" placeholder="Re-enter your password" required id="pw2"></label>
+          <label class="f">Full Name<input type="text" name="full_name" placeholder="Enter your full name"
+              required></label>
+          <div class="two"><label class="f">Matric Number<input type="text" name="matric" placeholder="e.g. CB21045"
+                required></label>
+            <label class="f">Student Email<input type="email" name="email" placeholder="nomatric@student.umpsa.edu.my"
+                required></label>
+            <label class="f">Password<input type="password" name="password" placeholder="Create a password" required
+                id="pw1" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}"
+                title="At least 8 characters with letters and numbers"></label>
+            <label class="f">Confirm Password<input type="password" name="confirm_password"
+                placeholder="Re-enter your password" required id="pw2"></label>
           </div><label class="show"><input type="checkbox" id="showpw"> Show password</label>
         </fieldset>
 
@@ -174,7 +182,8 @@ if (isset($conn)) {
               <option>Other</option>
             </select></label>
 
-          <label class="f">Course / Programme<input type="text" name="programme" placeholder="e.g. Diploma of Computer Science" required></label>
+          <label class="f">Course / Programme<input type="text" name="programme"
+              placeholder="e.g. Diploma of Computer Science" required></label>
           <div class="f" style="margin-top:12px;">
             <span style="display:block; font-weight:600; margin-bottom:6px;">
               Selected Subjects
@@ -184,14 +193,12 @@ if (isset($conn)) {
 
               <?php if (!empty($registerSubjects)): ?>
                 <?php foreach ($registerSubjects as $subj): ?>
-                  <?php $sid = (int)$subj['subject_id']; ?>
+                  <?php $sid = (int) $subj['subject_id']; ?>
 
-                  <label style="display:flex; align-items:center; gap:10px; padding:10px; border:1px solid #d1d5db; border-radius:8px; cursor:pointer; min-height:45px; box-sizing:border-box;">
+                  <label
+                    style="display:flex; align-items:center; gap:10px; padding:10px; border:1px solid #d1d5db; border-radius:8px; cursor:pointer; min-height:45px; box-sizing:border-box;">
 
-                    <input
-                      type="checkbox"
-                      name="selected_subjects[]"
-                      value="<?= $sid ?>"
+                    <input type="checkbox" name="selected_subjects[]" value="<?= $sid ?>"
                       style="width:14px; height:14px; flex-shrink:0; margin:0;">
 
                     <span style="font-size:13px; font-weight:400;">
@@ -281,8 +288,10 @@ if (isset($conn)) {
             </label>
           </div>
           <div class="two">
-            <label class="f">Current Semester<input type="number" name="semester" placeholder="e.g. 1" required min="1" max="6"></label>
-            <label class="f">Contact Number<input type="tel" name="phone" placeholder="e.g. 012-000 0000" required></label>
+            <label class="f">Current Semester<input type="number" name="semester" placeholder="e.g. 1" required min="1"
+                max="6"></label>
+            <label class="f">Contact Number<input type="tel" name="phone" placeholder="e.g. 012-000 0000"
+                required></label>
           </div>
         </fieldset>
 
@@ -291,10 +300,13 @@ if (isset($conn)) {
             <b>STEP 3: DOCUMENT UPLOAD</b>
             <br>Insert files.
           </div>
-          <label class="f">SPM Result Slip (PDF or image)<input type="file" name="spm_slip" placeholder="" required accept=".pdf,image/*"></label>
-          <label class="f">Student ID Card (PDF or image)<input type="file" name="student_card" placeholder="" required accept=".pdf,image/*"></label>
+          <label class="f">SPM Result Slip (PDF or image)<input type="file" name="spm_slip" placeholder="" required
+              accept=".pdf,image/*"></label>
+          <label class="f">Student ID Card (PDF or image)<input type="file" name="student_card" placeholder="" required
+              accept=".pdf,image/*"></label>
         </fieldset>
-        <div class="wnav"><button type="button" id="back">← Return to Login</button><small id="stepno">STEP 1 OF 3</small>
+        <div class="wnav"><button type="button" id="back">← Return to Login</button><small id="stepno">STEP 1 OF
+            3</small>
           <button type="submit" class="btn" id="next">NEXT →</button>
         </div>
         <p class="msg" role="status"></p>
@@ -303,7 +315,8 @@ if (isset($conn)) {
   </main>
 
   <footer>© 2026 PeerLearn &nbsp;•&nbsp; Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA) </footer>
-  <button class="help" type="button" aria-label="Help" onclick="alert('This is a prototype. Do not enter a real password.')">?</button>
+  <button class="help" type="button" aria-label="Help"
+    onclick="alert('This is a prototype. Do not enter a real password.')">?</button>
 
   <script src="assets/js/register.js"></script>
 </body>

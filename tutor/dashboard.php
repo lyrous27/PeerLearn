@@ -1,50 +1,29 @@
 <?php
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/slot_functions.php';
+peerlearn_session_start();
 
-$tutorId = require_tutor();
-$slots = getMySlots($conn, $tutorId);
-$summary = getSlotSummary($conn, $tutorId);
-
-$fullName = 'Muhammad Faris Bin Hasbullah';
-$matricNo = 'PT2024-001';
-
-$stmt = $conn->prepare("SELECT full_name, matric_no FROM user_profiles WHERE user_id = ? LIMIT 1");
-if ($stmt) {
-  $stmt->bind_param("i", $tutorId);
-  $stmt->execute();
-  $res = $stmt->get_result();
-  if ($row = $res->fetch_assoc()) {
-    if (!empty($row['full_name'])) {
-      $fullName = $row['full_name'];
-    }
-    if (!empty($row['matric_no'])) {
-      $matricNo = $row['matric_no'];
-    }
-  }
-  $stmt->close();
+$tutorId = (int) current_user_id();
+if ($tutorId <= 0) {
+  header('Location: ../login.php');
+  exit;
 }
+peerlearn_session_start();
 
-$initials = '';
-foreach (preg_split('/\s+/', trim($fullName)) as $part) {
-  if ($part !== '') {
-    $initials .= strtoupper(mb_substr($part, 0, 1));
-  }
-  if (strlen($initials) >= 2) {
-    break;
-  }
-}
-if ($initials === '') {
-  $initials = 'MF';
+$tutorId = (int) current_user_id();
+if ($tutorId <= 0) {
+  header('Location: ../login.php');
+  exit;
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PeerLearn | Tutor Dashboard — My Tutoring Slots</title>
+  <title>PeerLearn | Dashboard</title>
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
     rel="stylesheet">
@@ -70,23 +49,23 @@ if ($initials === '') {
 
     <div class="help-box">
       <b>Need help?</b><br>
-      Visit tutor support
+      Visit student support
     </div>
 
-    <a class="logout" href="../logout.php">⇥ Log out</a>
+    <a class="logout" href="../login.html">⇥ Log out</a>
   </aside>
 
   <div class="wrap">
     <header class="top">
       <button class="menu" type="button" aria-label="Menu">☰</button>
 
-      <input type="search" id="tutorSearch" placeholder="Search slots, subjects, dates, or status...">
+      <input type="search" id="tutorSearch" placeholder="Search students, bookings, or tutoring sessions...">
 
       <div class="me">
-        <span class="av"><?= htmlspecialchars($initials) ?></span>
+        <span class="av">MF</span>
         <div>
-          <b><?= htmlspecialchars($fullName) ?></b><br>
-          <small>Tutor · <?= htmlspecialchars($matricNo) ?></small>
+          <b>Muhammad Faris Bin Hasbullah</b><br>
+          <small>Tutor · PT2024-001</small>
         </div>
       </div>
     </header>
@@ -95,62 +74,57 @@ if ($initials === '') {
       <div class="title">
         <div>
           <small class="eyebrow">TUTOR PORTAL</small>
-          <h1>My Tutoring Slots</h1>
-          <p>Welcome back, <?= htmlspecialchars($fullName) ?> — manage your offered tutoring slots and session
-            availability.</p>
+          <h1>Welcome back, Muhammad Faris!</h1>
+          <p>Manage your tutoring activities, verify students, and schedule sessions.</p>
         </div>
 
-        <a class="btn" href="create_slot.php">+ Offer a new slot</a>
+        <span class="tag green">● UMPSA Peer Tutor Active</span>
       </div>
 
-      <?php if (isset($_GET['created'])): ?>
-        <div class="card" style="background:#e6f6ea;border-color:#b7e2c0;color:#166534;">
-          Slot created successfully.
+      <section class="card note-card">
+        <i class="ico blue">📖</i>
+        <div>
+          <small class="eyebrow">CURRENT TERM DIRECTIVE</small>
+          <b>Active Tutoring Period · UMPSA Library Discussion Rooms</b><br>
+          <small>All confirmed sessions follow the PeerLearn attendance policy.</small>
         </div>
-      <?php elseif (isset($_GET['cancelled'])): ?>
-        <div class="card" style="background:#e6f6ea;border-color:#b7e2c0;color:#166534;">
-          Slot cancelled successfully.
-        </div>
-      <?php elseif (isset($_GET['error'])): ?>
-        <div class="card" style="background:#fdecec;border-color:#f3bdbd;color:#991b1b;">
-          <?= htmlspecialchars($_GET['error']) ?>
-        </div>
-      <?php endif; ?>
+        <a href="#" data-msg="Official guidelines are provided by the programme coordinator.">Official Guidelines ›</a>
+      </section>
 
       <div class="grid c4">
         <div class="card stat">
-          <i class="blue">▤</i>
+          <i class="blue">♙</i>
           <div>
-            <small>Total</small>
-            <strong><?= (int) ($summary['total'] ?? 0) ?></strong>
-            <small>All offered slots</small>
+            <small>Total Students</small>
+            <strong>18</strong>
+            <small>Active student network</small>
           </div>
         </div>
 
         <div class="card stat">
-          <i class="green">✓</i>
+          <i class="green">▦</i>
           <div>
-            <small>Available</small>
-            <strong><?= (int) ($summary['available'] ?? 0) ?></strong>
-            <small>Open for student booking</small>
+            <small>Upcoming Sessions</small>
+            <strong id="kpiUpcoming">05</strong>
+            <small>Confirmed tutoring sessions</small>
           </div>
         </div>
 
         <div class="card stat">
           <i class="amber">◷</i>
           <div>
-            <small>Booked</small>
-            <strong><?= (int) ($summary['booked'] ?? 0) ?></strong>
-            <small>Reserved tutoring slots</small>
+            <small>Pending Booking Requests</small>
+            <strong id="kpiPending">03</strong>
+            <small>Awaiting your review</small>
           </div>
         </div>
 
         <div class="card stat">
-          <i class="blue">☺</i>
+          <i class="blue">✓</i>
           <div>
-            <small>Completed</small>
-            <strong><?= (int) ($summary['completed'] ?? 0) ?></strong>
-            <small>Finished sessions</small>
+            <small>Completed Sessions</small>
+            <strong>42</strong>
+            <small>Verified sessions</small>
           </div>
         </div>
       </div>
@@ -158,72 +132,254 @@ if ($initials === '') {
       <section class="card">
         <div class="card-h">
           <div>
-            <small class="eyebrow">TUTORING SLOT REGISTER</small>
-            <h2>My Tutoring Slots</h2>
+            <small class="eyebrow">NEEDS YOUR ATTENTION</small>
+            <h2>Pending Booking Requests</h2>
           </div>
-
-          <a href="create_slot.php">+ OFFER A NEW SLOT ›</a>
+          <span class="tag blue" id="pendingBadge">3 pending</span>
         </div>
 
-        <?php if (empty($slots)): ?>
-          <p>You have not offered any slots yet.</p>
-        <?php else: ?>
-          <div class="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Subject</th>
-                  <th>Date</th>
-                  <th>Start time</th>
-                  <th>Status</th>
-                  <th>Bookings</th>
-                  <th>Agenda</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
+        <div class="scroll">
+          <table data-searchable id="pendingTable">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Matric Number</th>
+                <th>Subject Module</th>
+                <th>Requested Date</th>
+                <th>Slot Window</th>
+                <th>Proposed Rate</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-search="siti sarah ca22018 bum1113 elementary mathematics" data-student="Siti Sarah"
+                data-matric="CA22018" data-code="BUM1113" data-subject="Elementary Mathematics" data-date="30 Oct 2026"
+                data-time="10:00 AM - 11:30 AM">
+                <td>
+                  <div class="who">
+                    <span class="pav">SS</span>
+                    <b>Siti Sarah</b>
+                  </div>
+                </td>
+                <td>CA22018</td>
+                <td><b>BUM1113</b><br><small>Elementary Mathematics</small></td>
+                <td>30 Oct 2026</td>
+                <td>10:00 AM - 11:30 AM</td>
+                <td><b>RM 18.00</b></td>
+                <td>
+                  <div class="tbl-actions">
+                    <a class="btn ghost sm" href="bookings.html?id=1">View Details</a>
+                    <button type="button" class="btn ok sm btn-confirm-req">✓ Confirm</button>
+                    <button type="button" class="btn danger sm btn-reject-req">✕ Reject</button>
+                  </div>
+                </td>
+              </tr>
 
-              <tbody>
-                <?php foreach ($slots as $s): ?>
-                  <?php
-                  $statusVal = (string) ($s['status'] ?? '');
-                  $badgeClass = 'ghost';
-                  if ($statusVal === 'Available') {
-                    $badgeClass = 'green';
-                  } elseif ($statusVal === 'Booked') {
-                    $badgeClass = 'amber';
-                  }
-                  ?>
-                  <tr>
-                    <td>
-                      <b><?= htmlspecialchars($s['subject_code'] ?? '') ?></b><br>
-                      <small><?= htmlspecialchars($s['subject_name'] ?? '') ?></small>
-                    </td>
-                    <td><?= htmlspecialchars($s['date'] ?? '') ?></td>
-                    <td><?= htmlspecialchars(substr((string) ($s['time'] ?? ''), 0, 5)) ?></td>
-                    <td>
-                      <span class="tag <?= htmlspecialchars($badgeClass) ?>">
-                        <?= htmlspecialchars($statusVal) ?>
-                      </span>
-                    </td>
-                    <td><?= (int) ($s['bookings'] ?? 0) ?></td>
-                    <td><?= htmlspecialchars($s['agenda'] ?? '') ?></td>
-                    <td>
-                      <?php if ($statusVal === 'Available'): ?>
-                        <form method="post" action="cancel_slot.php" onsubmit="return confirm('Cancel this slot?');">
-                          <input type="hidden" name="slot_id" value="<?= (int) ($s['slot_id'] ?? 0) ?>">
-                          <button type="submit" class="btn ghost">Cancel</button>
-                        </form>
-                      <?php else: ?>
-                        &mdash;
-                      <?php endif; ?>
-                    </td>
-                  </tr>
-                <?php endforeach; ?>
-              </tbody>
-            </table>
-          </div>
-        <?php endif; ?>
+              <tr data-search="ahmad daniel cb21045 bsp1123 physics" data-student="Ahmad Daniel" data-matric="CB21045"
+                data-code="BSP1123" data-subject="Physics" data-date="31 Oct 2026" data-time="10:00 AM - 11:00 AM">
+                <td>
+                  <div class="who">
+                    <span class="pav">AD</span>
+                    <b>Ahmad Daniel</b>
+                  </div>
+                </td>
+                <td>CB21045</td>
+                <td><b>BSP1123</b><br><small>Physics</small></td>
+                <td>31 Oct 2026</td>
+                <td>10:00 AM - 11:00 AM</td>
+                <td><b>RM 18.00</b></td>
+                <td>
+                  <div class="tbl-actions">
+                    <a class="btn ghost sm" href="bookings.html?id=2">View Details</a>
+                    <button type="button" class="btn ok sm btn-confirm-req">✓ Confirm</button>
+                    <button type="button" class="btn danger sm btn-reject-req">✕ Reject</button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr data-search="nur izzati cb21087 bum1223 basic mathematics" data-student="Nur Izzati"
+                data-matric="CB21087" data-code="BUM1223" data-subject="Basic Mathematics" data-date="02 Nov 2026"
+                data-time="04:00 PM - 05:00 PM">
+                <td>
+                  <div class="who">
+                    <span class="pav">NI</span>
+                    <b>Nur Izzati</b>
+                  </div>
+                </td>
+                <td>CB21087</td>
+                <td><b>BUM1223</b><br><small>Basic Mathematics</small></td>
+                <td>02 Nov 2026</td>
+                <td>04:00 PM - 05:00 PM</td>
+                <td><b>RM 18.00</b></td>
+                <td>
+                  <div class="tbl-actions">
+                    <a class="btn ghost sm" href="bookings.html?id=3">View Details</a>
+                    <button type="button" class="btn ok sm btn-confirm-req">✓ Confirm</button>
+                    <button type="button" class="btn danger sm btn-reject-req">✕ Reject</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
+
+      <section class="card">
+        <div class="card-h">
+          <div>
+            <small class="eyebrow">CONFIRMED TIMETABLE</small>
+            <h2>Upcoming Sessions</h2>
+          </div>
+          <a href="schedule.html">MANAGE SCHEDULE ›</a>
+        </div>
+
+        <div class="scroll">
+          <table data-searchable id="upcomingTable">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Subject Module</th>
+                <th>Session Date</th>
+                <th>Time Window</th>
+                <th>Assigned Venue</th>
+                <th>Confirmation Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-search="nurul aina binti ahmad ca22042 bum1113 elementary mathematics">
+                <td><b>Nurul Aina Binti Ahmad</b><br><small>CA22042</small></td>
+                <td><b>BUM1113</b><br><small>Elementary Mathematics</small></td>
+                <td>29 Oct 2026</td>
+                <td>04:00 PM - 05:00 PM</td>
+                <td>UMPSA Library</td>
+                <td><span class="tag green">● Confirmed</span></td>
+              </tr>
+
+              <tr data-search="sofia abdullah cb21061 bum1223 basic mathematics">
+                <td><b>Sofia Abdullah</b><br><small>CB21061</small></td>
+                <td><b>BUM1223</b><br><small>Basic Mathematics</small></td>
+                <td>30 Oct 2026</td>
+                <td>10:00 AM - 11:30 AM</td>
+                <td>UMPSA Library</td>
+                <td><span class="tag green">● Confirmed</span></td>
+              </tr>
+
+              <tr data-search="aina sofea ca22012 bsp1123 physics">
+                <td><b>Aina Sofea</b><br><small>CA22012</small></td>
+                <td><b>BSP1123</b><br><small>Physics</small></td>
+                <td>02 Nov 2026</td>
+                <td>04:00 PM - 05:00 PM</td>
+                <td>UMPSA Library</td>
+                <td><span class="tag green">● Confirmed</span></td>
+              </tr>
+
+              <tr data-search="daniel lee cb22064 bum1113 elementary mathematics">
+                <td><b>Daniel Lee</b><br><small>CB22064</small></td>
+                <td><b>BUM1113</b><br><small>Elementary Mathematics</small></td>
+                <td>04 Nov 2026</td>
+                <td>02:00 PM - 03:30 PM</td>
+                <td>UMPSA Library</td>
+                <td><span class="tag green">● Confirmed</span></td>
+              </tr>
+
+              <tr data-search="priya nair cc21029 bsp1123 physics">
+                <td><b>Priya Nair</b><br><small>CC21029</small></td>
+                <td><b>BSP1123</b><br><small>Physics</small></td>
+                <td>05 Nov 2026</td>
+                <td>04:00 PM - 05:00 PM</td>
+                <td>UMPSA Library</td>
+                <td><span class="tag green">● Confirmed</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="grid c21">
+        <section class="card">
+          <div class="card-h">
+            <div>
+              <small class="eyebrow">TUTOR WORKSPACE</small>
+              <h2>Quick Actions</h2>
+            </div>
+          </div>
+
+          <div class="qa">
+            <a class="qa-item" href="schedule.html">
+              <b>Manage Schedule</b>
+              <small>Review availability and upcoming tutoring slots.</small>
+              <span>Open schedule ›</span>
+            </a>
+            <a class="qa-item" href="profile.html">
+              <b>Manage Tutor Profile</b>
+              <small>Review your academic and tutoring information.</small>
+              <span>Open profile ›</span>
+            </a>
+            <a class="qa-item" href="materials.html">
+              <b>Manage Learning Materials</b>
+              <small>Upload and organise resources for your students.</small>
+              <span>Open materials ›</span>
+            </a>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h">
+            <div>
+              <small class="eyebrow">REAL-TIME AUDIT LOG</small>
+              <h2>Recent Activities</h2>
+            </div>
+            <span class="tag green">● Live</span>
+          </div>
+
+          <ul class="feed">
+            <li>
+              <div>
+                <b>New booking request received</b>
+                <small>Siti Sarah requested Elementary Mathematics for 30 Oct 2026.</small>
+              </div>
+              <small>12m ago</small>
+            </li>
+            <li>
+              <div>
+                <b>Session confirmation completed</b>
+                <small>Physics session with Aina Sofea was confirmed.</small>
+              </div>
+              <small>1h ago</small>
+            </li>
+            <li>
+              <div>
+                <b>Attendance verified</b>
+                <small>Ahmad Daniel's Physics session was completed.</small>
+              </div>
+              <small>Today</small>
+            </li>
+            <li>
+              <div>
+                <b>Learning material uploaded</b>
+                <small>Physics: Mechanics Essentials was added to the repository.</small>
+              </div>
+              <small>Yesterday</small>
+            </li>
+            <li>
+              <div>
+                <b>New student feedback</b>
+                <small>A 5.0 rating was submitted for a tutoring session.</small>
+              </div>
+              <small>Yesterday</small>
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <a class="card guide" href="#" data-msg="Guidelines are provided by the programme coordinator.">
+        <i class="ico blue">📖</i>
+        <div>
+          <b>UMPSA PeerLearn Official Tutor Guidelines</b><br>
+          <small>Review attendance, conduct, booking, and academic support requirements.</small>
+        </div>
+        <span>View Official Guidelines ›</span>
+      </a>
 
       <footer>
         &copy; 2026 PeerLearn · Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA)
@@ -234,6 +390,97 @@ if ($initials === '') {
   <div class="toast" role="status"></div>
 
   <script src="../assets/js/tutor.js" defer></script>
+  <script>
+    (function () {
+      const pendingBody = document.querySelector('#pendingTable tbody');
+      const upcomingBody = document.querySelector('#upcomingTable tbody');
+      const kpiPending = document.getElementById('kpiPending');
+      const kpiUpcoming = document.getElementById('kpiUpcoming');
+      const pendingBadge = document.getElementById('pendingBadge');
+      const searchInput = document.getElementById('tutorSearch');
+
+      function showToast(msg) {
+        const toast = document.querySelector('.toast');
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+
+      function updatePendingCount() {
+        if (!pendingBody) return;
+        const count = pendingBody.querySelectorAll('tr').length;
+        if (kpiPending) kpiPending.textContent = String(count).padStart(2, '0');
+        if (pendingBadge) pendingBadge.textContent = count + ' pending';
+      }
+
+      if (pendingBody) {
+        pendingBody.querySelectorAll('.btn-confirm-req').forEach((btn) => {
+          btn.addEventListener('click', function () {
+            const tr = this.closest('tr');
+            if (!tr) return;
+            const student = tr.dataset.student || 'Student';
+            const matric = tr.dataset.matric || '';
+            const code = tr.dataset.code || '';
+            const subject = tr.dataset.subject || '';
+            const date = tr.dataset.date || '';
+            const time = tr.dataset.time || '';
+
+            if (upcomingBody) {
+              const row = document.createElement('tr');
+              row.innerHTML = `
+                                <td><b>${student}</b><br><small>${matric}</small></td>
+                                <td><b>${code}</b><br><small>${subject}</small></td>
+                                <td>${date}</td>
+                                <td>${time}</td>
+                                <td>UMPSA Library</td>
+                                <td><span class="tag green">● Confirmed</span></td>
+                            `;
+              upcomingBody.prepend(row);
+            }
+
+            if (kpiUpcoming) {
+              const curr = parseInt(kpiUpcoming.textContent || '5', 10) || 5;
+              kpiUpcoming.textContent = String(curr + 1).padStart(2, '0');
+            }
+
+            tr.remove();
+            updatePendingCount();
+            showToast('Booking confirmed for ' + student + '.');
+          });
+        });
+
+        pendingBody.querySelectorAll('.btn-reject-req').forEach((btn) => {
+          btn.addEventListener('click', function () {
+            const tr = this.closest('tr');
+            if (!tr) return;
+            const student = tr.dataset.student || 'Student';
+            if (!confirm('Reject this booking request? The slot will be released.')) return;
+            tr.remove();
+            updatePendingCount();
+            showToast('Booking request rejected.');
+          });
+        });
+      }
+
+      if (searchInput) {
+        searchInput.addEventListener('input', function () {
+          const q = this.value.trim().toLowerCase();
+          document.querySelectorAll('#pendingTable tbody tr, #upcomingTable tbody tr').forEach((tr) => {
+            const haystack = (tr.dataset.search || tr.textContent).toLowerCase();
+            tr.style.display = haystack.includes(q) ? '' : 'none';
+          });
+        });
+      }
+
+      document.querySelectorAll('[data-msg]').forEach((el) => {
+        el.addEventListener('click', function (e) {
+          e.preventDefault();
+          showToast(this.dataset.msg || '');
+        });
+      });
+    })();
+  </script>
 </body>
 
 </html>

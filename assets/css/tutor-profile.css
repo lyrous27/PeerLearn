@@ -1,0 +1,596 @@
+.prof-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.prof-top-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.prof-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid #bbf7d0;
+}
+
+.prof-active-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #16a34a;
+}
+
+.top-right-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.notif-bell {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.notif-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  padding: 0 4px;
+}
+
+.sec-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.sec-hdr-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sec-box-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.sec-hdr h2 {
+  margin: 0;
+  font-size: 18px;
+  color: #0f172a;
+}
+
+.sec-pill {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+/* Section 1: Profile Information */
+.sec1-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.left-avatar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-right: 16px;
+  border-right: 1px solid #f1f5f9;
+}
+
+.big-avatar-frame {
+  width: 100%;
+  aspect-ratio: 1 / 1.05;
+  border-radius: 14px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.big-avatar-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.big-avatar-glyph {
+  width: 68px;
+  height: 68px;
+  border-radius: 999px;
+  border: 3px solid #94a3b8;
+  color: #94a3b8;
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+}
+
+.btn-upload-photo {
+  width: 100%;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.btn-upload-photo:hover {
+  background: #f8fafc;
+}
+
+.photo-hint-txt {
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+
+.tutor-id-tag {
+  display: inline-block;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 7px;
+}
+
+.right-fields-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.two-col-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.field-lbl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.field-lbl input,
+.field-lbl select,
+.field-lbl textarea {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 13px;
+  color: #0f172a;
+  background: #fff;
+  font-family: inherit;
+}
+
+.field-lbl input:focus,
+.field-lbl select:focus,
+.field-lbl textarea:focus {
+  outline: none;
+  border-color: #2563eb;
+}
+
+.field-lbl textarea {
+  min-height: 68px;
+  resize: vertical;
+}
+
+.standing-half {
+  max-width: 460px;
+}
+
+/* Section 2: Subjects Offered */
+.subj-3-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.subj-box-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+}
+
+.subj-box-card.is-active {
+  border-color: #93c5fd;
+}
+
+.subj-top-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.subj-mini-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.active-chk-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1d4ed8;
+  cursor: pointer;
+}
+
+.active-chk-lbl input {
+  accent-color: #1d4ed8;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+.subj-code-txt {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.04em;
+  display: block;
+  margin-bottom: 3px;
+}
+
+.subj-title-txt {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 6px;
+}
+
+.subj-desc-txt {
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.subj-bottom-tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.subj-mini-pill {
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 7px;
+}
+
+/* Section 3: Tutoring Information & Operational Settings */
+.op-4-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.rate-affix-box {
+  display: flex;
+  align-items: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+  height: 38px;
+}
+
+.rate-affix-box span {
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  background: #f8fafc;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid #e2e8f0;
+}
+
+.rate-affix-box span:last-child {
+  border-right: none;
+  border-left: 1px solid #e2e8f0;
+}
+
+.rate-affix-box input {
+  border: none !important;
+  border-radius: 0 !important;
+  width: 100%;
+  height: 100%;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.preview-subhead {
+  margin-bottom: 12px;
+}
+
+.preview-subhead small {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  color: #1d4ed8;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+
+.preview-subhead b {
+  font-size: 13px;
+  color: #0f172a;
+}
+
+.days-6-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.day-slot-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.day-slot-card b {
+  font-size: 12px;
+  color: #0f172a;
+}
+
+.day-slot-card span {
+  font-size: 11px;
+  color: #475569;
+}
+
+.day-avail-txt {
+  font-size: 11px;
+  font-weight: 700;
+  color: #15803d;
+}
+
+.day-unavail-txt {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+/* Section 4: Teaching Gallery Management */
+.gal-upload-strip {
+  border: 1px dashed #cbd5e1;
+  border-radius: 14px;
+  background: #f8fafc;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.4fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.gal-upload-strip b {
+  display: block;
+  font-size: 13px;
+  color: #0f172a;
+}
+
+.gal-upload-strip small {
+  display: block;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.gal-caption-in {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  font-size: 12px;
+  background: #fff;
+  color: #0f172a;
+}
+
+.btn-add-gal-soft {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: none;
+  background: #94a3b8;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-add-gal-soft.ready {
+  background: #1d4ed8;
+}
+
+.gal-3-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.gal-item-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.gal-preview-box {
+  height: 150px;
+  background: #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.gal-preview-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gal-cap-bar {
+  padding: 10px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.gal-cap-bar span {
+  font-size: 12px;
+  color: #334155;
+  font-weight: 500;
+}
+
+.gal-del-x {
+  border: none;
+  background: transparent;
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+/* Bottom Action Bar */
+.prof-bottom-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 1100px) {
+  .sec1-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .left-avatar-col {
+    border-right: none;
+    border-bottom: 1px solid #f1f5f9;
+    padding-right: 0;
+    padding-bottom: 16px;
+  }
+
+  .subj-3-grid,
+  .gal-3-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .op-4-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .days-6-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .gal-upload-strip {
+    grid-template-columns: 1fr;
+  }
+}
