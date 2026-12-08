@@ -1,16 +1,8 @@
 <?php
-/* PeerLearn -- Member 2
- * tutor/setup.php  --  TUTOR SETUP
- *
- * The SDD has no separate tutor table, so "tutor setup" is the step that
- * turns a Student account into a Tutor account (USER_PROFILES.role).
- * After this, the tutor can offer slots in create_slot.php -- that is how
- * they show which subjects they teach.
- */
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/slot_functions.php';
 
-$userId = require_user();
+$userId  = require_user('../login.php');
 $profile = getMyProfile($conn, $userId);
 $error = '';
 $notice = '';
