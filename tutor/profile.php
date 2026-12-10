@@ -36,25 +36,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
             $message = 'Database error: ' . mysqli_error($conn);
             $isError = true;
         }
+
+        // Kemas kini juga jadual tutor jika rekod wujud untuk user_id ini
+        if (!$isError) {
+            $stmtTutorUpd = mysqli_prepare(
+                $conn,
+                "UPDATE tutor
+                 SET full_name = ?, phone = ?
+                 WHERE user_id = ?"
+            );
+            if ($stmtTutorUpd) {
+                mysqli_stmt_bind_param($stmtTutorUpd, 'ssi', $fullName, $phone, $tutorId);
+                if (!mysqli_stmt_execute($stmtTutorUpd)) {
+                    $message = 'Failed to update tutor table: ' . mysqli_stmt_error($stmtUpd);
+                    $isError = true;
+                }
+                mysqli_stmt_close($stmtTutorUpd);
+            }
+        }
     }
 
-    if (!$isError && isset($_FILES['photo'])) {
+    if (!$isError && isset($_FILES['photo']) && ($_FILES['photo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
         $uploadResult = peerlearn_save_tutor_avatar($tutorId, $_FILES['photo'], '../uploads/avatars/');
-        if (!$uploadResult['ok']) {
-            $message = $uploadResult['error'];
+        if ($uploadResult['ok']) {
+            $message = ($message !== '' ? $message . ' ' : '') . 'Photo uploaded successfully.';
+        } else {
+            $message = 'Photo upload failed: ' . $uploadResult['error'];
             $isError = true;
-        } elseif ($message === '') {
-            $message = 'Tutor profile updated successfully.';
         }
+    } elseif (!$isError && $message === '') {
+        $message = 'Tutor profile updated successfully.';
     }
 }
 
 $profile = getMyProfile($conn, $tutorId) ?? [];
 $stmtFull = mysqli_prepare(
     $conn,
-    "SELECT user_id, role, contact_info, full_name, matric_no, faculty, programme, semester, phone
-     FROM user_profiles
-     WHERE user_id = ?
+    "SELECT up.user_id, up.role, up.contact_info, up.full_name, up.matric_no,
+            up.faculty, up.programme, up.semester, up.phone,
+            t.tutor_id, t.tutor_code, t.specialization
+     FROM user_profiles up
+     LEFT JOIN tutor t ON t.user_id = up.user_id
+     WHERE up.user_id = ?
      LIMIT 1"
 );
 if ($stmtFull) {
@@ -68,7 +91,7 @@ if ($stmtFull) {
 }
 
 $tutorName = (string) ($profile['full_name'] ?? ($profile['contact_info'] ?? 'Tutor'));
-$tutorMatric = (string) ($profile['matric_no'] ?? ('ID #' . $tutorId));
+$tutorMatric = (string) ($profile['tutor_code'] ?? ($profile['matric_no'] ?? ('ID #' . $tutorId)));
 $facultyVal = (string) ($profile['faculty'] ?? '');
 $programmeVal = (string) ($profile['programme'] ?? '');
 $phoneVal = (string) ($profile['phone'] ?? '');
@@ -135,13 +158,20 @@ $subjectsList = getSubjects($conn);
 
                 <div class="me">
                     <?php if ($avatarUrl !== null): ?>
-                        <img class="av" src="<?= htmlspecialchars($avatarUrl) ?>" alt="<?= htmlspecialchars($tutorName) ?>" style="object-fit:cover;">
+                        <img class="av" src="<?= htmlspecialchars($avatarUrl) ?>" alt="<?= htmlspecialchars($tutorName) ?>"
+                            style="object-fit:cover;">
                     <?php else: ?>
-                        <span class="av"><?= htmlspecialchars($initials) ?></span>
+                        <span class="av">
+                            <?= htmlspecialchars($initials) ?>
+                        </span>
                     <?php endif; ?>
                     <div>
-                        <b><?= htmlspecialchars($tutorName) ?></b><br>
-                        <small>ID: <?= htmlspecialchars($tutorMatric) ?> · Peer Tutor Active</small>
+                        <b>
+                            <?= htmlspecialchars($tutorName) ?>
+                        </b><br>
+                        <small>ID:
+                            <?= htmlspecialchars($tutorMatric) ?> · Peer Tutor Active
+                        </small>
                     </div>
                 </div>
             </div>
@@ -152,7 +182,8 @@ $subjectsList = getSubjects($conn);
                 <div>
                     <small class="eyebrow">TUTOR ACCOUNT MANAGEMENT</small>
                     <h1>Manage Tutor Profile</h1>
-                    <p>Update and configure your public profile, subject offerings, tutoring rates, and teaching gallery.</p>
+                    <p>Update and configure your public profile, subject offerings, tutoring rates, and teaching
+                        gallery.</p>
                 </div>
 
                 <span class="prof-active-pill">
@@ -162,7 +193,8 @@ $subjectsList = getSubjects($conn);
             </div>
 
             <?php if ($message !== ''): ?>
-                <div class="card" style="padding:12px 16px;margin-bottom:14px;border-left:4px solid <?= $isError ? '#dc2626' : '#16a34a' ?>;">
+                <div class="card"
+                    style="padding:12px 16px;margin-bottom:14px;border-left:4px solid <?= $isError ? '#dc2626' : '#16a34a' ?>;">
                     <?= htmlspecialchars($message) ?>
                 </div>
             <?php endif; ?>
@@ -187,26 +219,29 @@ $subjectsList = getSubjects($conn);
                         <div class="left-avatar-col">
                             <div class="big-avatar-frame" id="bigAvatarFrame">
                                 <?php if ($avatarUrl !== null): ?>
-                                    <img
-                                        src="<?= htmlspecialchars($avatarUrl) ?>"
-                                        alt="<?= htmlspecialchars($tutorName) ?>"
-                                        style="width:100%;height:100%;object-fit:cover;border-radius:inherit;"
-                                    >
+                                    <img src="<?= htmlspecialchars($avatarUrl) ?>" alt="<?= htmlspecialchars($tutorName) ?>"
+                                        style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">
                                 <?php else: ?>
-                                    <div class="big-avatar-glyph"><?= htmlspecialchars($initials) ?></div>
+                                    <div class="big-avatar-glyph">
+                                        <?= htmlspecialchars($initials) ?>
+                                    </div>
                                 <?php endif; ?>
                             </div>
                             <label class="btn-upload-photo" for="photoIn">↑ Upload Photo</label>
-                            <input type="file" id="photoIn" name="photo" accept="image/png,image/jpeg" hidden>
+                            <input type="file" id="photoIn" name="photo"
+                                accept="image/png,image/jpeg,image/jpg,.png,.jpg,.jpeg" hidden>
                             <div class="photo-hint-txt">PNG or JPG · Maximum 5 MB</div>
-                            <span class="tutor-id-tag">ID: <?= htmlspecialchars($tutorMatric) ?></span>
+                            <span class="tutor-id-tag">ID:
+                                <?= htmlspecialchars($tutorMatric) ?>
+                            </span>
                         </div>
 
                         <div class="right-fields-col">
                             <div class="two-col-row">
                                 <label class="field-lbl">
                                     Full Name
-                                    <input type="text" name="full_name" value="<?= htmlspecialchars($tutorName) ?>" required>
+                                    <input type="text" name="full_name" value="<?= htmlspecialchars($tutorName) ?>"
+                                        required>
                                 </label>
                                 <label class="field-lbl">
                                     Faculty
@@ -227,19 +262,28 @@ $subjectsList = getSubjects($conn);
 
                             <label class="field-lbl">
                                 About Me / Tutor Statement
-                                <textarea name="statement">I help students turn challenging concepts into clear, manageable steps through friendly, practical tutoring sessions.</textarea>
+                                <textarea
+                                    name="statement">I help students turn challenging concepts into clear, manageable steps through friendly, practical tutoring sessions.</textarea>
                             </label>
 
                             <label class="field-lbl">
                                 Academic Background
-                                <textarea name="academic_background"><?= htmlspecialchars($programmeVal !== '' ? $programmeVal : 'Undergraduate Programme') ?></textarea>
+                                <textarea
+                                    name="academic_background"><?= htmlspecialchars($programmeVal !== '' ? $programmeVal : 'Undergraduate Programme') ?></textarea>
                             </label>
 
                             <label class="field-lbl">
                                 Relevant Teaching Experience
-                                <textarea name="teaching_experience">Peer tutoring experience supporting students in core coursework and problem-solving sessions.</textarea>
+                                <textarea
+                                    name="teaching_experience">Peer tutoring experience supporting students in core coursework and problem-solving sessions.</textarea>
                             </label>
                         </div>
+                    </div>
+
+                    <div class="sec1-save-bar"
+                        style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid #e5e7eb;">
+                        <button type="reset" class="btn ghost" id="discardChangesBtn">Cancel</button>
+                        <button type="submit" class="btn">✓ Save Changes</button>
                     </div>
                 </section>
 
@@ -253,7 +297,9 @@ $subjectsList = getSubjects($conn);
                                 <h2>Subjects Offered &amp; Specialisations</h2>
                             </div>
                         </div>
-                        <span class="sec-pill" id="subjCountBadge"><?= count($subjectsList) ?> subjects available</span>
+                        <span class="sec-pill" id="subjCountBadge">
+                            <?= count($subjectsList) ?> subjects available
+                        </span>
                     </div>
 
                     <div class="subj-3-grid" id="subjectsGrid">
@@ -266,13 +312,20 @@ $subjectsList = getSubjects($conn);
                                         <div class="subj-top-line">
                                             <span class="subj-mini-ico">📄</span>
                                             <label class="active-chk-lbl">
-                                                <input type="checkbox" name="subjects[]" value="<?= (int) $sub['subject_id'] ?>" checked>
+                                                <input type="checkbox" name="subjects[]" value="<?= (int) $sub['subject_id'] ?>"
+                                                    checked>
                                                 Active offering
                                             </label>
                                         </div>
-                                        <span class="subj-code-txt"><?= htmlspecialchars($sub['subject_code']) ?></span>
-                                        <h3 class="subj-title-txt"><?= htmlspecialchars($sub['subject_name']) ?></h3>
-                                        <p class="subj-desc-txt">Peer tutoring support for <?= htmlspecialchars($sub['subject_name']) ?>.</p>
+                                        <span class="subj-code-txt">
+                                            <?= htmlspecialchars($sub['subject_code']) ?>
+                                        </span>
+                                        <h3 class="subj-title-txt">
+                                            <?= htmlspecialchars($sub['subject_name']) ?>
+                                        </h3>
+                                        <p class="subj-desc-txt">Peer tutoring support for
+                                            <?= htmlspecialchars($sub['subject_name']) ?>.
+                                        </p>
                                     </div>
                                     <div class="subj-bottom-tags">
                                         <span class="subj-mini-pill">Course module</span>
@@ -399,12 +452,6 @@ $subjectsList = getSubjects($conn);
                 </div>
             </section>
 
-            <!-- Bottom Save Bar -->
-            <section class="card prof-bottom-bar">
-                <button type="button" class="btn ghost" id="discardChangesBtn">Cancel / Discard Changes</button>
-                <button type="submit" class="btn" form="profileForm">✓ Save Changes</button>
-            </section>
-
             <footer>
                 &copy; 2026 PeerLearn · Tutor Portal
             </footer>
@@ -413,8 +460,7 @@ $subjectsList = getSubjects($conn);
 
     <div class="toast" role="status"></div>
 
-    <script src="../assets/js/tutor.js" defer></script>
-    <script src="../assets/js/tutor-profile.js" defer></script>
+    <script src="../assets/js/tutor_profile.js" defer></script>
 </body>
 
 </html>
