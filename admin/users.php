@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $contactInfo = trim($_POST['email'] ?? '');
     $roleInput   = strtoupper(trim($_POST['role'] ?? 'STUDENT'));
 
-    if ($roleInput === 'PEER TUTOR' || $roleInput === 'TUTOR') {
+    if ($roleInput === 'TUTOR') {
         $dbRole = 'TUTOR';
     } elseif ($roleInput === 'ADMIN') {
         $dbRole = 'ADMIN';
@@ -22,14 +22,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->bind_param("sssi", $dbRole, $fullName, $contactInfo, $userId);
         $stmt->execute();
         $stmt->close();
-    } elseif ($fullName !== '' && $contactInfo !== '') {
-        $defaultHash = password_hash("PeerLearn123", PASSWORD_DEFAULT);
-        $action = $_POST['action'] ?? 'add';
-        $fullName = trim($_POST['name'] ?? '');
-        $contactInfo = trim($_POST['email'] ?? '');
-        $roleInput = strtoupper(trim($_POST['role'] ?? 'STUDENT'));
-
-        $dbRole = ($roleInput === 'PEER TUTOR' || $roleInput === 'TUTOR') ? 'TUTOR' : (($roleInput === 'ADMIN') ? 'ADMIN' : 'STUDENT');
 
         if ($action === 'add' && $fullName !== '' && $contactInfo !== '') {
             $defaultHash = password_hash("PeerLearn123!", PASSWORD_DEFAULT);
@@ -53,7 +45,6 @@ $sql = "SELECT user_id, role, contact_info, full_name, matric_no, faculty, progr
         FROM user_profiles
         ORDER BY user_id ASC";
 $result = $conn->query($sql);
-
 if ($result) {
     while ($row = $result->fetch_assoc()) {
         $rawRole = strtoupper(trim($row['role'] ?? 'STUDENT'));
@@ -75,9 +66,11 @@ if ($result) {
         $row['rtag'] = $rtag;
         $users[] = $row;
     }
+    $totalUsers = count($users);
+    $studentPercent = $totalUsers > 0 ? round(($studentCount / $totalUsers) * 100, 1) : 0;
+    $tutorPercent = $totalUsers > 0 ? round(($tutorCount / $totalUsers) * 100, 1) : 0;
 }
-$totalUsers = count($users);
-$studentPct = $totalUsers > 0 ? round(($studentCount / $totalUsers) * 100, 1) : 0;
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -113,15 +106,24 @@ $studentPct = $totalUsers > 0 ? round(($studentCount / $totalUsers) * 100, 1) : 
             <div class="grid c4">
                 <div class="card stat">
                     <i class="blue">♙</i>
-                    <div><small>Total Users</small><strong><?= (int)$totalUsers ?></strong><small>System directory</small></div>
+                    <div><small>Total Users</small>
+                        <strong><?php echo (int)$totalUsers; ?></strong>
+                        <small>System directory</small>
+                    </div>
                 </div>
                 <div class="card stat">
                     <i class="green">☺</i>
-                    <div><small>Total Students</small><strong><?= (int)$studentCount ?></strong><small>96.2% of users</small></div>
+                    <div><small>Total Students</small>
+                        <strong><?php echo (int)$studentCount; ?></strong>
+                        <small><?php echo htmlspecialchars((string)$studentPercent, ENT_QUOTES, 'UTF-8'); ?>% of users</small>
+                    </div>
                 </div>
                 <div class="card stat">
                     <i class="amber">✎</i>
-                    <div><small>Total Peer Tutors</small><strong><?= (int)$tutorCount ?></strong><small>PT-2024-001</small></div>
+                    <div><small>Total Peer Tutors</small>
+                        <strong><?php echo (int)$tutorCount; ?></strong>
+                        <small><?php echo htmlspecialchars((string)$tutorPercent, ENT_QUOTES, 'UTF-8'); ?>% of users</small>
+                    </div>
                 </div>
                 <div class="card stat">
                     <i class="blue">✓</i>
@@ -135,7 +137,7 @@ $studentPct = $totalUsers > 0 ? round(($studentCount / $totalUsers) * 100, 1) : 
                         <small class="eyebrow">ACCOUNT DIRECTORY</small>
                         <h2>User Accounts</h2>
                     </div>
-                    <span class="tag blue"><?= (int)$totalUsers ?>registered users</span>
+                    <span class="tag blue"><?= (int)$totalUsers ?> registered users</span>
                 </div>
 
                 <div class="filters">
