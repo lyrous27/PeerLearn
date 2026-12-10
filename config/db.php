@@ -1,7 +1,7 @@
 <?php
 $host = "localhost";
 $user = "root";
-$pass = "root123";
+$pass = "MyNewPassword123";
 $db = "peerlearn_db";
 $port = 3307;
 
