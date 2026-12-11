@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
             if ($stmtTutorUpd) {
                 mysqli_stmt_bind_param($stmtTutorUpd, 'ssi', $fullName, $phone, $tutorId);
                 if (!mysqli_stmt_execute($stmtTutorUpd)) {
-                    $message = 'Failed to update tutor table: ' . mysqli_stmt_error($stmtUpd);
+                    $message = 'Failed to update tutor table: ' . mysqli_stmt_error($stmtTutorUpd);
                     $isError = true;
                 }
                 mysqli_stmt_close($stmtTutorUpd);
@@ -117,6 +117,39 @@ $subjectsList = getSubjects($conn);
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
     <link rel="stylesheet" href="../assets/css/tutor-profile.css">
+    <style>
+        .sec1-edit-btn {
+            background: #ffffff;
+            color: #0f172a;
+            border: 1px solid #dbe4f0;
+            border-radius: 10px;
+            padding: 8px 18px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.2;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .sec1-edit-btn:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+        }
+
+        .sec1-edit-btn[aria-pressed="true"] {
+            background: #f8fafc;
+            border-color: #93c5fd;
+            color: #1d4ed8;
+        }
+
+        [data-edit]:not([readonly]) {
+            background-color: #ffffff;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+        }
+    </style>
 </head>
 
 <body>
@@ -203,7 +236,7 @@ $subjectsList = getSubjects($conn);
                 <input type="hidden" name="action" value="save_profile">
 
                 <!-- SECTION 1 -->
-                <section class="card">
+                <section class="card" id="section1Card">
                     <div class="sec-hdr">
                         <div class="sec-hdr-left">
                             <span class="sec-box-ico">☺</span>
@@ -212,7 +245,8 @@ $subjectsList = getSubjects($conn);
                                 <h2>Profile Information</h2>
                             </div>
                         </div>
-                        <span class="sec-pill">Public tutor profile</span>
+
+                        <button type="button" class="sec1-edit-btn" id="edit" aria-pressed="false">Edit Profile</button>
                     </div>
 
                     <div class="sec1-layout">
@@ -241,49 +275,46 @@ $subjectsList = getSubjects($conn);
                                 <label class="field-lbl">
                                     Full Name
                                     <input type="text" name="full_name" value="<?= htmlspecialchars($tutorName) ?>"
-                                        required>
+                                        readonly data-edit required>
                                 </label>
                                 <label class="field-lbl">
                                     Faculty
-                                    <input type="text" name="faculty" value="<?= htmlspecialchars($facultyVal) ?>">
+                                    <input type="text" name="faculty" value="<?= htmlspecialchars($facultyVal) ?>"
+                                        readonly data-edit>
                                 </label>
                             </div>
 
                             <div class="two-col-row">
                                 <label class="field-lbl">
                                     Course / Programme
-                                    <input type="text" name="programme" value="<?= htmlspecialchars($programmeVal) ?>">
+                                    <input type="text" name="programme" value="<?= htmlspecialchars($programmeVal) ?>"
+                                        readonly data-edit>
                                 </label>
                                 <label class="field-lbl">
                                     Phone Number
-                                    <input type="text" name="phone" value="<?= htmlspecialchars($phoneVal) ?>">
+                                    <input type="text" name="phone" value="<?= htmlspecialchars($phoneVal) ?>" readonly
+                                        data-edit>
                                 </label>
                             </div>
 
                             <label class="field-lbl">
                                 About Me / Tutor Statement
-                                <textarea
-                                    name="statement">I help students turn challenging concepts into clear, manageable steps through friendly, practical tutoring sessions.</textarea>
+                                <textarea name="statement" readonly
+                                    data-edit>I help students turn challenging concepts into clear, manageable steps through friendly, practical tutoring sessions.</textarea>
                             </label>
 
                             <label class="field-lbl">
                                 Academic Background
-                                <textarea
-                                    name="academic_background"><?= htmlspecialchars($programmeVal !== '' ? $programmeVal : 'Undergraduate Programme') ?></textarea>
+                                <textarea name="academic_background" readonly
+                                    data-edit><?= htmlspecialchars($programmeVal !== '' ? $programmeVal : 'Undergraduate Programme') ?></textarea>
                             </label>
 
                             <label class="field-lbl">
                                 Relevant Teaching Experience
-                                <textarea
-                                    name="teaching_experience">Peer tutoring experience supporting students in core coursework and problem-solving sessions.</textarea>
+                                <textarea name="teaching_experience" readonly
+                                    data-edit>Peer tutoring experience supporting students in core coursework and problem-solving sessions.</textarea>
                             </label>
                         </div>
-                    </div>
-
-                    <div class="sec1-save-bar"
-                        style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid #e5e7eb;">
-                        <button type="reset" class="btn ghost" id="discardChangesBtn">Cancel</button>
-                        <button type="submit" class="btn">✓ Save Changes</button>
                     </div>
                 </section>
 
@@ -459,6 +490,45 @@ $subjectsList = getSubjects($conn);
     </div>
 
     <div class="toast" role="status"></div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const editBtn = document.getElementById("edit");
+            const section1 = document.getElementById("section1Card");
+            const form = document.getElementById("profileForm");
+            if (!editBtn || !section1 || !form) return;
+
+            const editableFields = Array.from(section1.querySelectorAll("[data-edit]"));
+            let isEditing = false;
+
+            function setEditMode(editing) {
+                isEditing = editing;
+                editBtn.textContent = editing ? "Done" : "Edit Profile";
+                editBtn.setAttribute("aria-pressed", editing ? "true" : "false");
+
+                editableFields.forEach(function (el) {
+                    el.readOnly = !editing;
+                });
+
+                if (editing && editableFields.length > 0) {
+                    editableFields[0].focus();
+                }
+            }
+
+            editBtn.addEventListener("click", function () {
+                if (!isEditing) {
+                    setEditMode(true);
+                } else {
+                    setEditMode(false);
+                    if (typeof form.requestSubmit === "function") {
+                        form.requestSubmit();
+                    } else {
+                        form.submit();
+                    }
+                }
+            });
+        });
+    </script>
 
     <script src="../assets/js/tutor_profile.js" defer></script>
 </body>

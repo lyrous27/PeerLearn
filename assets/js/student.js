@@ -1,129 +1,99 @@
-// Front end 
-const $ = s => document.querySelector(s);
-const $$ = s => [...document.querySelectorAll(s)];
-let timer;
-function toast(text) {
-  const t = $('.toast');
-  t.textContent = text;
-  t.classList.add('on');
-  clearTimeout(timer);
-  timer = setTimeout(() => t.classList.remove('on'), 3000);
-}
-$('.menu').onclick = () => $('.side').classList.toggle('open');
-$$('[data-msg]').forEach(b => b.onclick = () => toast(b.dataset.msg));
+document.addEventListener("DOMContentLoaded", function () {
+    // 1. Navigation (boleh jalan kt semua pages dlm student)
+    const menuBtn = document.querySelector(".menu");
+    const sideNav = document.querySelector("aside.side");
+    if (menuBtn && sideNav) {
+        menuBtn.addEventListener("click", function () {
+            sideNav.classList.toggle("open");
+        });
+    }
 
-// Dashboard 
-if ($('#memo')) {
-  try { $('#memo').value = localStorage.getItem('memo') || ''; } catch (e) {}
-  $('#saveMemo').onclick = () => {
-    try { localStorage.setItem('memo', $('#memo').value); toast('Memo saved in this browser.'); }
-    catch (e) { toast('Could not save the memo.'); }
-  };
-}
+    // 2. Fungsi toast umum (boleh pkai kt mna pages yang ada .toast)
+    const toastEl = document.querySelector(".toast");
+    let toastTimer = null;
 
-// Available schedule
-if ($('#sessions')) {
-  const rows = $$('#sessions tbody tr');
-  let chosen = rows[0];
-  const update = () => {
-    const d = chosen.dataset, rate = Number($('#budget').value) || 0;
-    $('#sSub').textContent = $('[name=subject]:checked').value;
-    $('#sDate').textContent = d.date;
-    $('#sTime').textContent = d.time;
-    $('#sDur').textContent = d.min + ' minutes';
-    $('#sVen').textContent = d.venue;
-    $('#sRate').textContent = 'RM ' + rate.toFixed(2);
-    $('#sTotal').textContent = 'RM ' + (rate * d.min / 60).toFixed(2);
-    rows.forEach(r => {
-      const on = r === chosen, b = r.querySelector('button');
-      r.classList.toggle('sel', on);
-      b.textContent = on ? '✓ Selected' : 'Select';
-      b.classList.toggle('ghost', !on);
-    });
-  };
-  rows.forEach(r => r.querySelector('button').onclick = () => { chosen = r; update(); });
-  $$('[name=subject]').forEach(i => i.onchange = update);
-  $('#budget').oninput = update;
-  $$('[data-f]').forEach(s => s.onchange = () => {
-    rows.forEach(r => r.hidden = $$('[data-f]').some(f => f.selectedIndex > 0 && r.dataset[f.dataset.f] !== f.value));
-    const visible = rows.filter(r => !r.hidden);
-    $('#count').textContent = visible.length;
-    if (chosen.hidden && visible.length) chosen = visible[0];
-    $('#agree').disabled = !visible.length;
-    if (!visible.length) $('#agree').checked = false;
-    $('#request').disabled = !$('#agree').checked;
-    update();
-  });
-  $('#agree').onchange = e => $('#request').disabled = !e.target.checked;
-  update();
-}
+    function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+            toastEl.classList.remove("show");
+        }, 2800);
+    }
 
-// My bookings
-if ($('#bookings')) {
-  const rows = $$('#bookings tbody tr');
-  let status = 'All';
-  const pick = r => {
-    const d = r.dataset;
-    $('#dId').textContent = d.id;
-    $('#dCourse').textContent = d.course;
-    $('#dDate').textContent = d.date;
-    $('#dTime').textContent = d.time;
-    const tag = $('#dStatus');
-    tag.textContent = d.status;
-    tag.className = 'tag ' + { Confirmed: 'green', Pending: 'amber', Completed: 'blue', Cancelled: 'red' }[d.status];
-    const done = { Pending: 2, Confirmed: 3, Completed: 4, Cancelled: 1 }[d.status];
-    $$('#life span').forEach((s, i) => s.classList.toggle('done', i < done));
-    $('#cancel').disabled = d.status === 'Completed' || d.status === 'Cancelled';
-    rows.forEach(x => {
-      const on = x === r, b = x.querySelector('button');
-      x.classList.toggle('sel', on);
-      b.textContent = on ? 'Viewing' : 'View details';
-      b.classList.toggle('ghost', !on);
-    });
-  };
-  const filter = () => {
-    const q = $('#bSearch').value.toLowerCase(), sub = $('#bSub').value;
-    rows.forEach(r => r.hidden = !(
-      (status === 'All' || r.dataset.status === status) &&
-      (sub === 'All subjects' || r.dataset.code === sub) &&
-      (r.dataset.id + ' ' + r.dataset.course).toLowerCase().includes(q)));
-  };
-  rows.forEach(r => r.querySelector('button').onclick = () => pick(r));
-  $$('[data-s]').forEach(b => b.onclick = () => {
-    status = b.dataset.s;
-    $$('[data-s]').forEach(x => x.classList.toggle('on', x === b));
-    filter();
-  });
-  $('#bSearch').oninput = $('#bSub').onchange = filter;
-  pick(rows[0]);
-}
+    // 3. Profil student (only jalan if profile ada) 
+    const editBtn = document.getElementById("edit");
+    const section1 = document.getElementById("section1Card");
+    const form = document.getElementById("profileForm");
+    const photoInput = document.getElementById("profilePhotoInput");
+    const uploadPhotoBtn = document.getElementById("uploadPhotoBtn");
+    const photoPreview = document.getElementById("studentPhotoPreview");
+    const noPhotoLabel = document.getElementById("noPhotoLabel");
+    const photoFileName = document.getElementById("photoFileName");
 
-// Attendance
-$$('[data-tab]').forEach(b => b.onclick = () => {
-  $$('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
-  $('#att').hidden = b.dataset.tab !== 'att';
-  $('#mat').hidden = b.dataset.tab !== 'mat';
+    if (editBtn && section1 && form) {
+        const editableFields = Array.from(section1.querySelectorAll("[data-edit]"));
+        let isEditing = false;
+
+        function setEditMode(editing) {
+            isEditing = editing;
+            editBtn.textContent = editing ? "Done" : "Edit Profile";
+            editBtn.setAttribute("aria-pressed", editing ? "true" : "false");
+
+            editableFields.forEach(function (el) {
+                el.readOnly = !editing;
+            });
+
+            if (uploadPhotoBtn) {
+                uploadPhotoBtn.classList.toggle("is-active", editing);
+            }
+
+            if (editing && editableFields.length > 0) {
+                editableFields[0].focus();
+            }
+        }
+
+        if (photoInput) {
+            photoInput.addEventListener("change", function () {
+                const file = photoInput.files && photoInput.files[0];
+                if (!file) return;
+
+                if (photoFileName) {
+                    photoFileName.textContent = file.name;
+                }
+                if (photoPreview) {
+                    photoPreview.src = URL.createObjectURL(file);
+                    photoPreview.style.display = "block";
+                }
+                if (noPhotoLabel) {
+                    noPhotoLabel.style.display = "none";
+                }
+
+                showToast("Uploading photo...");
+                if (typeof form.requestSubmit === "function") {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            });
+        }
+
+        if (toastEl && toastEl.dataset.saved === "1") {
+            showToast("Profile updated successfully.");
+        }
+
+        editBtn.addEventListener("click", function () {
+            if (!isEditing) {
+                setEditMode(true);
+            } else {
+                setEditMode(false);
+                if (typeof form.requestSubmit === "function") {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            }
+        });
+    }
 });
-if ($('#in')) {
-  $('#in').onclick = () => {
-    $('#in').disabled = true;
-    $('#out').disabled = false;
-    $('#attStatus').textContent = 'Checked In';
-    $$('#attSteps span')[1].classList.add('done');
-  };
-  $('#out').onclick = () => {
-    $('#out').disabled = true;
-    $('#attStatus').textContent = 'Waiting for tutor verification';
-    $$('#attSteps span')[2].classList.add('done');
-  };
-}
-
-// Profile
-if ($('#edit')) {
-  $('#edit').onclick = () => {
-    const editing = $('#edit').textContent === 'Edit Profile';
-    $$('[data-edit]').forEach(i => i.readOnly = !editing);
-    $('#edit').textContent = editing ? 'Done' : 'Edit Profile';
-    if (!editing) toast('changes are not saved.');
-  };
-}

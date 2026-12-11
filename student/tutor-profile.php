@@ -1,11 +1,126 @@
+<?php
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/slot_functions.php';
+require_once __DIR__ . '/../includes/avatar_helper.php';
 
+// Ambil maklumat pelajar yang login (if seession student active)
+$studentName = 'Student';
+$studentMatric = '';
+$studentInitials = 'ST';
+
+if (isset($_SESSION['user_id'])) {
+    $studentProfile = getMyProfile($conn, (int) $_SESSION['user_id']);
+    if ($studentProfile) {
+        $studentName = (string) ($studentProfile['full_name'] ?? ($studentProfile['contact_info'] ?? 'Student'));
+        $studentMatric = (string) ($studentProfile['matric_no'] ?? '');
+        $sParts = preg_split('/\s+/', trim($studentName)) ?: ['ST'];
+        $studentInitials = strtoupper(
+            substr($sParts[0], 0, 1) .
+            (count($sParts) > 1 ? substr($sParts[count($sParts) - 1], 0, 1) : '')
+        );
+    }
+}
+
+// Kenal pasti tutor melalui ?tutor_id= atau ?user_id=, atau ambil tutor pertama yang ada
+$reqTutorId = isset($_GET['tutor_id']) ? (int) $_GET['tutor_id'] : 0;
+$reqUserId = isset($_GET['user_id']) ? (int) $_GET['user_id'] : 0;
+
+$tutorData = null;
+
+if ($reqTutorId > 0) {
+    $stmt = mysqli_prepare(
+        $conn,
+        "SELECT t.tutor_id, t.user_id, t.tutor_code,
+                COALESCE(NULLIF(t.full_name, ''), up.full_name, t.contact_info) AS full_name,
+                COALESCE(NULLIF(t.phone, ''), up.phone) AS phone,
+                t.specialization, t.contact_info,
+                up.faculty, up.programme, up.semester, up.matric_no
+         FROM tutor t
+         LEFT JOIN user_profiles up ON up.user_id = t.user_id
+         WHERE t.tutor_id = ?
+         LIMIT 1"
+    );
+    if ($stmt) {
+        mysqli_stmt_bind_param($stmt, 'i', $reqTutorId);
+        mysqli_stmt_execute($stmt);
+        $tutorData = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+        mysqli_stmt_close($stmt);
+    }
+} elseif ($reqUserId > 0) {
+    $stmt = mysqli_prepare(
+        $conn,
+        "SELECT t.tutor_id, up.user_id, t.tutor_code,
+                COALESCE(NULLIF(t.full_name, ''), up.full_name, up.contact_info) AS full_name,
+                COALESCE(NULLIF(t.phone, ''), up.phone) AS phone,
+                t.specialization, COALESCE(t.contact_info, up.contact_info) AS contact_info,
+                up.faculty, up.programme, up.semester, up.matric_no
+         FROM user_profiles up
+         LEFT JOIN tutor t ON t.user_id = up.user_id
+         WHERE up.user_id = ?
+         LIMIT 1"
+    );
+    if ($stmt) {
+        mysqli_stmt_bind_param($stmt, 'i', $reqUserId);
+        mysqli_stmt_execute($stmt);
+        $tutorData = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+        mysqli_stmt_close($stmt);
+    }
+} else {
+    $resDefault = mysqli_query(
+        $conn,
+        "SELECT t.tutor_id, t.user_id, t.tutor_code,
+                COALESCE(NULLIF(t.full_name, ''), up.full_name, t.contact_info) AS full_name,
+                COALESCE(NULLIF(t.phone, ''), up.phone) AS phone,
+                t.specialization, t.contact_info,
+                up.faculty, up.programme, up.semester, up.matric_no
+         FROM tutor t
+         LEFT JOIN user_profiles up ON up.user_id = t.user_id
+         ORDER BY t.tutor_id ASC
+         LIMIT 1"
+    );
+    if ($resDefault) {
+        $tutorData = mysqli_fetch_assoc($resDefault);
+        mysqli_free_result($resDefault);
+    }
+}
+
+$tutorRowId = (int) ($tutorData['tutor_id'] ?? 0);
+$tutorUserId = (int) ($tutorData['user_id'] ?? 0);
+$tutorName = (string) ($tutorData['full_name'] ?? 'Peer Tutor');
+$nameWords = preg_split('/\s+/', trim($tutorName)) ?: [];
+$tutorFirstName = $nameWords[0] ?? ($tutorName !== '' ? $tutorName : 'Peer Tutor');
+$tutorFaculty = trim((string) ($tutorData['faculty'] ?? ''));
+$tutorProgramme = trim((string) ($tutorData['programme'] ?? ''));
+$tutorPhone = trim((string) ($tutorData['phone'] ?? ''));
+$tutorSpec = trim((string) ($tutorData['specialization'] ?? ''));
+$tutorCode = trim((string) ($tutorData['tutor_code'] ?? ($tutorData['matric_no'] ?? '')));
+
+$subtitleParts = ['Peer Tutor'];
+if ($tutorFaculty !== '') {
+    $subtitleParts[] = $tutorFaculty;
+} elseif ($tutorSpec !== '') {
+    $subtitleParts[] = $tutorSpec;
+}
+if ($tutorCode !== '') {
+    $subtitleParts[] = 'ID: ' . $tutorCode;
+}
+$tutorSubtitle = implode(' · ', $subtitleParts);
+
+$tutorAvatarUrl = $tutorUserId > 0 ? peerlearn_get_avatar_url($tutorUserId, '../uploads/avatars/') : null;
+$subjectsList = getSubjects($conn);
+?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Meet Your Peer Tutor</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <title>Meet Your Peer Tutor |
+        <?= htmlspecialchars($tutorName) ?>
+    </title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
 </head>
 
@@ -19,13 +134,13 @@
         <small>STUDENT NAVIGATION</small>
 
         <nav>
-            <a href="dashboard.php" class="active"><i>▦</i>Dashboard</a>
-            <a href="tutor-profile.php" class=""><i>♙</i>Tutor Profile</a>
-            <a href="schedule.php" class=""><i>◷</i>Available Schedule</a>
-            <a href="bookings.php" class=""><i>▤</i>My Bookings</a>
-            <a href="attendance.php" class=""><i>▯</i>Attendance &amp; Learning Materials</a>
-            <a href="feedback.php" class=""><i>✎</i>Feedback</a>
-            <a href="profile.php" class=""><i>☺</i>My Profile</a>
+            <a href="dashboard.php"><i>▦</i>Dashboard</a>
+            <a href="tutor-profile.php" class="active"><i>♙</i>Tutor Profile</a>
+            <a href="schedule.php"><i>◷</i>Available Schedule</a>
+            <a href="bookings.php"><i>▤</i>My Bookings</a>
+            <a href="attendance.php"><i>▯</i>Attendance &amp; Learning Materials</a>
+            <a href="feedback.php"><i>✎</i>Feedback</a>
+            <a href="profile.php"><i>☺</i>My Profile</a>
         </nav>
 
         <div class="help-box">
@@ -42,10 +157,16 @@
             <input type="search" placeholder="Search tutors, subjects, or bookings...">
 
             <div class="me">
-                <span class="av">AD</span>
+                <span class="av">
+                    <?= htmlspecialchars($studentInitials) ?>
+                </span>
                 <div>
-                    <b>Ahmad Daniel</b><br>
-                    <small>Student · CB21045</small>
+                    <b>
+                        <?= htmlspecialchars($studentName) ?>
+                    </b><br>
+                    <small>Student
+                        <?= $studentMatric !== '' ? ' · ' . htmlspecialchars($studentMatric) : '' ?>
+                    </small>
                 </div>
             </div>
         </header>
@@ -62,63 +183,82 @@
             </div>
 
             <section class="card tutor">
-                <div class="photo">
-                    ♙<br>
-                    <span class=>✓ Verified tutor</span>
+                <div class="photo"
+                    style="position:relative;overflow:hidden;padding:0;min-height:220px;display:flex;align-items:center;justify-content:center;">
+                    <?php if ($tutorAvatarUrl !== null): ?>
+                        <img src="<?= htmlspecialchars($tutorAvatarUrl) ?>" alt="<?= htmlspecialchars($tutorName) ?>"
+                            style="width:100%;height:100%;object-fit:cover;display:block;">
+                        <span
+                            style="position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.72);color:#fff;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap;">
+                            ✓ Verified tutor
+                        </span>
+                    <?php else: ?>
+                        <div style="padding:18px;text-align:center;">
+                            <span style="font-size:36px;">♙</span><br>
+                            <span style="font-size:13px;font-weight:600;">✓ Verified tutor</span>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <div>
                     <small class="eyebrow">TUTOR PROFILE INFORMATION</small>
                     <span class="tag amber right">★ 4.9 tutor rating</span>
-                    <h2 class="big">Muhammad Faris Bin Hasbullah</h2>
-                    <small>Peer Tutor · Centre for Mathematical Sciences</small>
+                    <h2 class="big">
+                        <?= htmlspecialchars($tutorName) ?>
+                    </h2>
+                    <small>
+                        <?= htmlspecialchars($tutorSubtitle) ?>
+                    </small>
                     <hr>
 
                     <div class="grid c2">
                         <div class="box">
                             <b>Academic Background</b><br>
-                            Bachelor of Applied Science (Honours), Year 3<br>
-                            <small>Universiti Malaysia Pahang Al-Sultan Abdullah</small>
+                            <?= htmlspecialchars($tutorProgramme !== '' ? $tutorProgramme : 'Undergraduate Programme') ?><br>
+                            <small>
+                                <?= htmlspecialchars($tutorFaculty !== '' ? $tutorFaculty : 'Universiti Malaysia Pahang Al-Sultan Abdullah') ?>
+                            </small>
                         </div>
 
                         <div class="box">
-                            <b>Relevant Teaching Experience</b><br>
-                            2 years of peer tutoring experience<br>
-                            <small>120+ hours of small group and one-to-one guidance</small>
+                            <b>Contact &amp; Teaching Focus</b><br>
+                            <?= htmlspecialchars($tutorSpec !== '' ? $tutorSpec : 'Peer tutoring & coursework guidance') ?><br>
+                            <small>
+                                <?= $tutorPhone !== '' ? 'Phone: ' . htmlspecialchars($tutorPhone) : '120+ hours of small group and one-to-one guidance' ?>
+                            </small>
                         </div>
                     </div>
 
                     <h3>About Me</h3>
-                    <p>I enjoy helping students turn challenging concepts into clear, manageable steps. My sessions are friendly and practical, with examples tailored to each student's pace and learning goals.</p>
+                    <p>I enjoy helping students turn challenging concepts into clear, manageable steps. My sessions are
+                        friendly and practical, with examples tailored to each student's pace and learning goals.</p>
                 </div>
             </section>
 
             <h2>Subjects Offered</h2>
 
             <div class="grid c3">
-                <div class="card">
-                    <span class="tag blue">BUM1113</span>
-                    <h3>Elementary Mathematics</h3>
-                    <p>Strengthen essential mathematical concepts through guided practice.</p>
-                    <hr>
-                    <small>✓ Foundation level</small>
-                </div>
-
-                <div class="card">
-                    <span class="tag blue">BUM1223</span>
-                    <h3>Basic Mathematics</h3>
-                    <p>Build confidence in core algebra, functions, and problem-solving techniques.</p>
-                    <hr>
-                    <small>✓ Foundation level</small>
-                </div>
-
-                <div class="card">
-                    <span class="tag blue">BSP1123</span>
-                    <h3>Physics</h3>
-                    <p>Understand mechanics, forces, and foundational physics principles.</p>
-                    <hr>
-                    <small>✓ Foundation level</small>
-                </div>
+                <?php if (empty($subjectsList)): ?>
+                    <div class="card">
+                        <p>No subjects listed at the moment.</p>
+                    </div>
+                <?php else: ?>
+                    <?php foreach ($subjectsList as $sub): ?>
+                        <div class="card">
+                            <span class="tag blue">
+                                <?= htmlspecialchars($sub['subject_code']) ?>
+                            </span>
+                            <h3>
+                                <?= htmlspecialchars($sub['subject_name']) ?>
+                            </h3>
+                            <p>Guided peer tutoring and problem-solving support for
+                                <?= htmlspecialchars($sub['subject_name']) ?>.
+                            </p>
+                            <hr>
+                            <small>✓ Course module</small>
+                        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </div>
 
             <h2>Tutoring Information &amp; Arrangement</h2>
@@ -128,7 +268,7 @@
                     <i class="blue">▤</i>
                     <div>
                         <small>Preferred Hourly Rate</small>
-                        <strong>RM 25 / hour</strong>
+                        <strong>RM 18 / hour</strong>
                         <small>Affordable peer learning support</small>
                     </div>
                 </div>
@@ -146,8 +286,8 @@
                     <i class="green">♙</i>
                     <div>
                         <small>Tutoring Venue</small>
-                        <strong>UMPSA Library</strong>
-                        <small>Discussion rooms or online</small>
+                        <strong>Library Discussion Room</strong>
+                        <small>In person &amp; online</small>
                     </div>
                 </div>
             </div>
@@ -163,7 +303,7 @@
                 </div>
 
                 <div class="week">
-                    <div class="">
+                    <div>
                         <small>Monday</small>
                         <b>4:00 – 6:00 PM</b>
                         <small>Available</small>
@@ -175,25 +315,25 @@
                         <small>Unavailable</small>
                     </div>
 
-                    <div class="">
+                    <div>
                         <small>Wednesday</small>
                         <b>2:00 – 5:00 PM</b>
                         <small>Available</small>
                     </div>
 
-                    <div class="">
+                    <div>
                         <small>Thursday</small>
                         <b>4:00 – 6:00 PM</b>
                         <small>Available</small>
                     </div>
 
-                    <div class="">
+                    <div>
                         <small>Friday</small>
                         <b>10:00 AM – 12:00 PM</b>
                         <small>Available</small>
                     </div>
 
-                    <div class="">
+                    <div>
                         <small>Weekend</small>
                         <b>By arrangement</b>
                         <small>Available</small>
@@ -233,10 +373,13 @@
                         <h2>Ready to Arrange a Session?</h2>
                     </div>
 
-                    <a class="btn" href="schedule.php">View Available Sessions ›</a>
+                    <a class="btn" href="schedule.php<?= $tutorRowId > 0 ? '?tutor_id=' . $tutorRowId : '' ?>">View
+                        Available Sessions ›</a>
                 </div>
 
-                <p>Review Muhammad Faris's weekly availability and find a time that works for you.</p>
+                <p>Review
+                    <?= htmlspecialchars($tutorFirstName) ?>'s weekly availability and find a time that works for you.
+                </p>
             </section>
 
             <footer>
@@ -249,4 +392,5 @@
 
     <script src="../assets/js/student.js"></script>
 </body>
+
 </html>
