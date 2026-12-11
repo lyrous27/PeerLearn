@@ -1,9 +1,52 @@
+<?php
+session_start();
+require_once __DIR__ . '/config/db.php';
+
+$error = "";
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $email = trim($_POST['user'] ?? '');
+    $password = ($_POST['password'] ?? '');
+
+    if ($email === '' || $password === '') {
+        $error = "Please enter your email and password.";
+    } else {
+        $stmt = $conn->prepare("SELECT user_id, role, contact_info, password_hash FROM user_profiles WHERE contact_info = ? OR matric_no = ?");
+        $stmt->bind_param("ss", $email, $email);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $user = $result->fetch_assoc();
+        $stmt->close();
+
+        if ($user && password_verify($password, $user['password_hash'])) {
+            $_SESSION['user_id'] = $user['user_id'];
+            $_SESSION['role'] = $user['role'];
+            $_SESSION['contact_info'] = $user['contact_info'];
+
+            $role = strtoupper(trim($user['role'] ?? 'STUDENT'));
+            if ($role === 'ADMIN') {
+                header("Location: admin/dashboard.php");
+            } else if ($role === 'TUTOR') {
+                header("Location: tutor/dashboard.php");
+            } else {
+                header("Location: student/dashboard.php");
+            }
+            exit();
+        } else {
+            $error = "Please  try again. The email/matric number or password is incorrect.";
+        }
+    }
+}
+?>
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Login</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 
@@ -36,13 +79,15 @@
                 <div class="eyebrow">STUDENT PORTAL</div>
                 <h1>Welcome back</h1>
                 <p class="sub">Log in to continue your learning journey.</p>
-
+                <?php if ($error !== ""): ?>
+                    <div class="msg"><?= htmlspecialchars($error) ?></div>
+                <?php endif; ?>
                 <div class="group">
                     <label class="field" for="user">Student email or matric number</label>
                     <div class="input">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="3" y="5" width="18" height="14" rx="2"/>
-                            <path d="m3 7 9 6 9-6"/>
+                            <rect x="3" y="5" width="18" height="14" rx="2" />
+                            <path d="m3 7 9 6 9-6" />
                         </svg>
                         <input id="user" name="user" type="text" placeholder="e.g. nomatric@student.umpsa.edu.my" required>
                     </div>
@@ -53,14 +98,14 @@
                     <label class="field" for="pass">Password</label>
                     <div class="input">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="5" y="11" width="14" height="10" rx="2"/>
-                            <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                            <rect x="5" y="11" width="14" height="10" rx="2" />
+                            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
                         </svg>
                         <input id="pass" name="password" type="password" placeholder="Enter your password" required>
                         <button type="button" class="eye" aria-label="Show or hide password">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>
-                                <circle cx="12" cy="12" r="3"/>
+                                <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
+                                <circle cx="12" cy="12" r="3" />
                             </svg>
                         </button>
                     </div>
@@ -94,4 +139,5 @@
 
     <script src="assets/js/script.js"></script>
 </body>
+
 </html>

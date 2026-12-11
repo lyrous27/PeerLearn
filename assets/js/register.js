@@ -27,5 +27,6 @@ form.onsubmit = e => {
   e.preventDefault(); 
   if (!check()) return;
   if (current < 2) return show(current + 1);
+  form.submit()
 };
 show(0);

@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Available Schedule</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
 </head>
 
@@ -17,13 +18,13 @@
         <small>STUDENT NAVIGATION</small>
 
         <nav>
-            <a href="dashboard.html" class=""><i></i>Dashboard</a>
-            <a href="tutor-profile.html" class=""><i></i>Tutor Profile</a>
-            <a href="schedule.html" class="active"><i></i>Available Schedule</a>
-            <a href="bookings.html" class=""><i></i>My Bookings</a>
-            <a href="attendance.html" class=""><i></i>Attendance &amp; Learning Materials</a>
-            <a href="feedback.html" class=""><i></i>Feedback</a>
-            <a href="profile.html" class=""><i></i>My Profile</a>
+            <a href="dashboard.php" class="active"><i>▦</i>Dashboard</a>
+            <a href="tutor-profile.php" class=""><i>♙</i>Tutor Profile</a>
+            <a href="schedule.php" class=""><i>◷</i>Available Schedule</a>
+            <a href="bookings.php" class=""><i>▤</i>My Bookings</a>
+            <a href="attendance.php" class=""><i>▯</i>Attendance &amp; Learning Materials</a>
+            <a href="feedback.php" class=""><i>✎</i>Feedback</a>
+            <a href="profile.php" class=""><i>☺</i>My Profile</a>
         </nav>
 
         <div class="help-box">
