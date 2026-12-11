@@ -8,6 +8,21 @@ if (!isset($_SESSION['user_id'])) {
     header("Location: ../login.php");
     exit();
 }
+
+$profile = [];
+if (!empty($_SESSION['user_id'])) {
+    $studentUserId = (int) $_SESSION['user_id'];
+    $profStmt = $conn->prepare("SELECT user_id, role, contact_info, full_name, matric_no, faculty, programme, semester, phone, profile_photo FROM user_profiles WHERE user_id = ? LIMIT 1");
+    if ($profStmt) {
+        $profStmt->bind_param("i", $studentUserId);
+        $profStmt->execute();
+        $profRes = $profStmt->get_result();
+        if ($profRes && $profRow = $profRes->fetch_assoc()) {
+            $profile = $profRow;
+        }
+        $profStmt->close();
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -120,7 +135,7 @@ if (!isset($_SESSION['user_id'])) {
                         <h2>Weekly Schedule Preview</h2>
                     </div>
 
-                    <span class="tag blue">Semester 0 · 2026/2027</span>
+                    <span class="tag blue">Semester <?= htmlspecialchars($profile['semester'] ?? '1') ?> &middot; 2026/2027</span>
                 </div>
 
                 <div class="week">
