@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($email === '' || $password === '') {
         $error = "Please enter your email and password.";
     } else {
-        $stmt = $conn->prepare("SELECT user_id, role, contact_info, password_hash FROM user_profiles WHERE contact_info = ? OR matric_no = ?");
+        $stmt = $conn->prepare("SELECT user_id, role, contact_info, password_hash, status FROM user_profiles WHERE contact_info = ? OR matric_no = ?");
         $stmt->bind_param("ss", $email, $email);
         $stmt->execute();
         $result = $stmt->get_result();
@@ -19,19 +19,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->close();
 
         if ($user && password_verify($password, $user['password_hash'])) {
-            $_SESSION['user_id'] = $user['user_id'];
-            $_SESSION['role'] = $user['role'];
-            $_SESSION['contact_info'] = $user['contact_info'];
-
-            $role = strtoupper(trim($user['role'] ?? 'STUDENT'));
-            if ($role === 'ADMIN') {
-                header("Location: admin/dashboard.php");
-            } else if ($role === 'TUTOR') {
-                header("Location: tutor/dashboard.php");
+            $status = trim((string)($user['status'] ?? 'Active'));
+            if (strcasecmp($status, 'Active') !== 0) {
+                $error = "Your account is inactive. Please contact an administrator.";
             } else {
-                header("Location: student/dashboard.php");
+                $_SESSION['user_id'] = $user['user_id'];
+                $_SESSION['role'] = $user['role'];
+                $_SESSION['contact_info'] = $user['contact_info'];
+
+                $role = strtoupper(trim($user['role'] ?? 'STUDENT'));
+                if ($role === 'ADMIN') {
+                    header("Location: admin/dashboard.php");
+                } else if ($role === 'TUTOR') {
+                    header("Location: tutor/dashboard.php");
+                } else {
+                    header("Location: student/dashboard.php");
+                }
+                exit();
             }
-            exit();
         } else {
             $error = "Please  try again. The email/matric number or password is incorrect.";
         }
