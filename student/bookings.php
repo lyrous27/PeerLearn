@@ -1,11 +1,24 @@
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . '/../config/db.php';
 
+if (!isset($_SESSION['user_id'])) {
+    header("Location: ../login.php");
+    exit();
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | My Bookings</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
 </head>
 
@@ -18,13 +31,13 @@
         <small>STUDENT NAVIGATION</small>
 
         <nav>
-            <a href="dashboard.php" class="active"><i>▦</i>Dashboard</a>
-            <a href="tutor-profile.php" class=""><i>♙</i>Tutor Profile</a>
-            <a href="schedule.php" class=""><i>◷</i>Available Schedule</a>
-            <a href="bookings.php" class=""><i>▤</i>My Bookings</a>
-            <a href="attendance.php" class=""><i>▯</i>Attendance &amp; Learning Materials</a>
-            <a href="feedback.php" class=""><i>✎</i>Feedback</a>
-            <a href="profile.php" class=""><i>☺</i>My Profile</a>
+            <a href="dashboard.php"><i>▦</i>Dashboard</a>
+            <a href="tutor-profile.php"><i>♙</i>Tutor Profile</a>
+            <a href="schedule.php"><i>◷</i>Available Schedule</a>
+            <a href="bookings.php" class="active"><i>▤</i>My Bookings</a>
+            <a href="attendance.php"><i>▯</i>Attendance &amp; Learning Materials</a>
+            <a href="feedback.php"><i>✎</i>Feedback</a>
+            <a href="profile.php"><i>☺</i>My Profile</a>
         </nav>
 
         <div class="help-box">
@@ -36,19 +49,7 @@
     </aside>
 
     <div class="wrap">
-        <header class="top">
-            <button class="menu" type="button" aria-label="Menu">☰</button>
-
-            <input type="search" placeholder="Search tutors, subjects, or bookings...">
-
-            <div class="me">
-                <span class="av">AD</span>
-                <div>
-                    <b>Ahmad Daniel</b><br>
-                    <small>Student · CB21045</small>
-                </div>
-            </div>
-        </header>
+        <?php require_once __DIR__ . '/../includes/student_header.php'; ?>
 
         <main>
             <div class="title">
@@ -169,14 +170,9 @@
                             </thead>
 
                             <tbody>
-                                <tr
-                                    data-id="PL-2026-014"
-                                    data-course="BSP1123 · Physics"
-                                    data-code="BSP1123"
-                                    data-date="24 Oct 2026 · Saturday"
-                                    data-time="10:00 AM – 11:30 AM · 90 minutes"
-                                    data-status="Confirmed"
-                                >
+                                <tr data-id="PL-2026-014" data-course="BSP1123 · Physics" data-code="BSP1123"
+                                    data-date="24 Oct 2026 · Saturday" data-time="10:00 AM – 11:30 AM · 90 minutes"
+                                    data-status="Confirmed">
                                     <td><b>PL-2026-014</b></td>
                                     <td><b>BSP1123</b><br><small>Physics</small></td>
                                     <td>24 Oct 2026<br><small>Saturday</small></td>
@@ -187,14 +183,9 @@
                                     </td>
                                 </tr>
 
-                                <tr
-                                    data-id="PL-2026-013"
-                                    data-course="BUM1113 · Elementary Mathematics"
-                                    data-code="BUM1113"
-                                    data-date="23 Oct 2026 · Friday"
-                                    data-time="10:00 AM – 11:30 AM · 90 minutes"
-                                    data-status="Pending"
-                                >
+                                <tr data-id="PL-2026-013" data-course="BUM1113 · Elementary Mathematics"
+                                    data-code="BUM1113" data-date="23 Oct 2026 · Friday"
+                                    data-time="10:00 AM – 11:30 AM · 90 minutes" data-status="Pending">
                                     <td><b>PL-2026-013</b></td>
                                     <td><b>BUM1113</b><br><small>Elementary Mathematics</small></td>
                                     <td>23 Oct 2026<br><small>Friday</small></td>
@@ -205,14 +196,9 @@
                                     </td>
                                 </tr>
 
-                                <tr
-                                    data-id="PL-2026-012"
-                                    data-course="BUM1223 · Basic Mathematics"
-                                    data-code="BUM1223"
-                                    data-date="22 Oct 2026 · Thursday"
-                                    data-time="4:00 PM – 5:00 PM · 60 minutes"
-                                    data-status="Confirmed"
-                                >
+                                <tr data-id="PL-2026-012" data-course="BUM1223 · Basic Mathematics" data-code="BUM1223"
+                                    data-date="22 Oct 2026 · Thursday" data-time="4:00 PM – 5:00 PM · 60 minutes"
+                                    data-status="Confirmed">
                                     <td><b>PL-2026-012</b></td>
                                     <td><b>BUM1223</b><br><small>Basic Mathematics</small></td>
                                     <td>22 Oct 2026<br><small>Thursday</small></td>
@@ -223,14 +209,9 @@
                                     </td>
                                 </tr>
 
-                                <tr
-                                    data-id="PL-2026-011"
-                                    data-course="BUM1113 · Elementary Mathematics"
-                                    data-code="BUM1113"
-                                    data-date="21 Oct 2026 · Wednesday"
-                                    data-time="2:00 PM – 3:30 PM · 90 minutes"
-                                    data-status="Completed"
-                                >
+                                <tr data-id="PL-2026-011" data-course="BUM1113 · Elementary Mathematics"
+                                    data-code="BUM1113" data-date="21 Oct 2026 · Wednesday"
+                                    data-time="2:00 PM – 3:30 PM · 90 minutes" data-status="Completed">
                                     <td><b>PL-2026-011</b></td>
                                     <td><b>BUM1113</b><br><small>Elementary Mathematics</small></td>
                                     <td>21 Oct 2026<br><small>Wednesday</small></td>
@@ -241,14 +222,9 @@
                                     </td>
                                 </tr>
 
-                                <tr
-                                    data-id="PL-2026-010"
-                                    data-course="BSP1123 · Physics"
-                                    data-code="BSP1123"
-                                    data-date="19 Oct 2026 · Monday"
-                                    data-time="4:00 PM – 5:00 PM · 60 minutes"
-                                    data-status="Completed"
-                                >
+                                <tr data-id="PL-2026-010" data-course="BSP1123 · Physics" data-code="BSP1123"
+                                    data-date="19 Oct 2026 · Monday" data-time="4:00 PM – 5:00 PM · 60 minutes"
+                                    data-status="Completed">
                                     <td><b>PL-2026-010</b></td>
                                     <td><b>BSP1123</b><br><small>Physics</small></td>
                                     <td>19 Oct 2026<br><small>Monday</small></td>
@@ -259,14 +235,9 @@
                                     </td>
                                 </tr>
 
-                                <tr
-                                    data-id="PL-2026-009"
-                                    data-course="BUM1223 · Basic Mathematics"
-                                    data-code="BUM1223"
-                                    data-date="15 Oct 2026 · Thursday"
-                                    data-time="4:00 PM – 5:00 PM · 60 minutes"
-                                    data-status="Cancelled"
-                                >
+                                <tr data-id="PL-2026-009" data-course="BUM1223 · Basic Mathematics" data-code="BUM1223"
+                                    data-date="15 Oct 2026 · Thursday" data-time="4:00 PM – 5:00 PM · 60 minutes"
+                                    data-status="Cancelled">
                                     <td><b>PL-2026-009</b></td>
                                     <td><b>BUM1223</b><br><small>Basic Mathematics</small></td>
                                     <td>15 Oct 2026<br><small>Thursday</small></td>
@@ -329,10 +300,11 @@
                         <span>Booking confirmed</span>
                         <span>Session completed</span>
                     </div>
- 
+
                     <div class="notice">
                         <b>Cancellation Policy Notice</b><br>
-                        Cancellation requests must be submitted at least 2 days before the session and are subject to tutor approval.
+                        Cancellation requests must be submitted at least 2 days before the session and are subject to
+                        tutor approval.
                     </div>
 
                     <button type="button" class="btn danger wide" id="cancel">
@@ -340,10 +312,7 @@
                     </button>
 
                     <div class="grid c2">
-                        <button
-                            type="button"
-                            class="btn ghost"
-                        >
+                        <button type="button" class="btn ghost">
                             Download Slip
                         </button>
 
@@ -364,4 +333,5 @@
 
     <script src="../assets/js/student.js"></script>
 </body>
+
 </html>

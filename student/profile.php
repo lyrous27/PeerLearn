@@ -60,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $uploadDir = __DIR__ . '/../uploads/avatars/';
                 if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0777, true);
+                    mkdir($uploadDir, 0755, true);
                 }
 
                 $newFileName = 'user_' . $userId . '_' . time() . '.' . $ext;
@@ -161,7 +161,6 @@ $studentEmail = (string) ($profile['contact_info'] ?? '');
 $studentFaculty = (string) ($profile['faculty'] ?? '');
 $studentProgramme = (string) ($profile['programme'] ?? '');
 $studentPhone = trim((string) ($profile['phone'] ?? ''));
-$initials = strtoupper(substr($studentName, 0, 2));
 
 $rawSemester = trim((string) ($profile['semester'] ?? ''));
 if ($rawSemester === '') {
@@ -272,13 +271,13 @@ $avatarUrl = !empty($profile['profile_photo'])
         <small>STUDENT NAVIGATION</small>
 
         <nav>
-            <a href="dashboard.html"><i></i>Dashboard</a>
-            <a href="tutor-profile.html"><i></i>Tutor Profile</a>
-            <a href="schedule.php"><i></i>Available Schedule</a>
-            <a href="bookings.html"><i></i>My Bookings</a>
-            <a href="attendance.html"><i></i>Attendance &amp; Learning Materials</a>
-            <a href="feedback.html"><i></i>Feedback</a>
-            <a href="profile.php" class="active"><i></i>My Profile</a>
+            <a href="dashboard.php"><i>▦</i>Dashboard</a>
+            <a href="tutor-profile.php"><i>♙</i>Tutor Profile</a>
+            <a href="schedule.php"><i>◷</i>Available Schedule</a>
+            <a href="bookings.php"><i>▤</i>My Bookings</a>
+            <a href="attendance.php"><i>▯</i>Attendance &amp; Learning Materials</a>
+            <a href="feedback.php"><i>✎</i>Feedback</a>
+            <a href="profile.php" class="active"><i>☺</i>My Profile</a>
         </nav>
 
         <div class="help-box">
@@ -290,36 +289,7 @@ $avatarUrl = !empty($profile['profile_photo'])
     </aside>
 
     <div class="wrap">
-        <header class="top">
-            <button class="menu" type="button" aria-label="Menu">☰</button>
-
-            <input type="search" placeholder="Search tutors, subjects, or bookings...">
-
-            <div class="me">
-                <?php if ($avatarUrl !== null): ?>
-                    <img id="headerAvatarImg" class="av" src="<?= htmlspecialchars($avatarUrl) ?>"
-                        alt="<?= htmlspecialchars($studentName) ?>" style="object-fit: cover;">
-                    <span id="headerAvatarFallback" class="av" style="display: none;">
-                        <?= htmlspecialchars($initials) ?>
-                    </span>
-                <?php else: ?>
-                    <img id="headerAvatarImg" class="av" src="" alt="<?= htmlspecialchars($studentName) ?>"
-                        style="object-fit: cover; display: none;">
-                    <span id="headerAvatarFallback" class="av">
-                        <?= htmlspecialchars($initials) ?>
-                    </span>
-                <?php endif; ?>
-                <div>
-                    <b>
-                        <?= htmlspecialchars($studentName) ?>
-                    </b><br>
-                    <small>
-                        <?= htmlspecialchars(ucfirst(strtolower($profile['role'] ?? 'Student'))) ?> &bull;
-                        <?= htmlspecialchars($studentMatric) ?>
-                    </small>
-                </div>
-            </div>
-        </header>
+        <?php require_once __DIR__ . '/../includes/student_header.php'; ?>
 
         <main>
             <div class="title">

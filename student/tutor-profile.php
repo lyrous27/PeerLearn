@@ -1,25 +1,10 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/slot_functions.php';
 require_once __DIR__ . '/../includes/avatar_helper.php';
-
-// Ambil maklumat pelajar yang login (if seession student active)
-$studentName = 'Student';
-$studentMatric = '';
-$studentInitials = 'ST';
-
-if (isset($_SESSION['user_id'])) {
-    $studentProfile = getMyProfile($conn, (int) $_SESSION['user_id']);
-    if ($studentProfile) {
-        $studentName = (string) ($studentProfile['full_name'] ?? ($studentProfile['contact_info'] ?? 'Student'));
-        $studentMatric = (string) ($studentProfile['matric_no'] ?? '');
-        $sParts = preg_split('/\s+/', trim($studentName)) ?: ['ST'];
-        $studentInitials = strtoupper(
-            substr($sParts[0], 0, 1) .
-            (count($sParts) > 1 ? substr($sParts[count($sParts) - 1], 0, 1) : '')
-        );
-    }
-}
 
 // Kenal pasti tutor melalui ?tutor_id= atau ?user_id=, atau ambil tutor pertama yang ada
 $reqTutorId = isset($_GET['tutor_id']) ? (int) $_GET['tutor_id'] : 0;
@@ -50,7 +35,7 @@ if ($reqTutorId > 0) {
     $stmt = mysqli_prepare(
         $conn,
         "SELECT t.tutor_id, up.user_id, t.tutor_code,
-                COALESCE(NULLIF(t.full_name, ''), up.full_name, up.contact_info) AS full_name,
+                COALESCE(NULLIF(t.full_name, ''), up.full_name, t.contact_info) AS full_name,
                 COALESCE(NULLIF(t.phone, ''), up.phone) AS phone,
                 t.specialization, COALESCE(t.contact_info, up.contact_info) AS contact_info,
                 up.faculty, up.programme, up.semester, up.matric_no
@@ -152,24 +137,7 @@ $subjectsList = getSubjects($conn);
     </aside>
 
     <div class="wrap">
-        <header class="top">
-            <button class="menu" type="button" aria-label="Menu">☰</button>
-            <input type="search" placeholder="Search tutors, subjects, or bookings...">
-
-            <div class="me">
-                <span class="av">
-                    <?= htmlspecialchars($studentInitials) ?>
-                </span>
-                <div>
-                    <b>
-                        <?= htmlspecialchars($studentName) ?>
-                    </b><br>
-                    <small>Student
-                        <?= $studentMatric !== '' ? ' · ' . htmlspecialchars($studentMatric) : '' ?>
-                    </small>
-                </div>
-            </div>
-        </header>
+        <?php require_once __DIR__ . '/../includes/student_header.php'; ?>
 
         <main>
             <div class="title">

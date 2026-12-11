@@ -6,9 +6,7 @@ if (!isset($_SESSION['user_id'])) {
     header("Location: ../login.php");
     exit();
 }
-
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -16,7 +14,9 @@ if (!isset($_SESSION['user_id'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Welcome back, Ahmad</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
 </head>
 
@@ -47,19 +47,7 @@ if (!isset($_SESSION['user_id'])) {
     </aside>
 
     <div class="wrap">
-        <header class="top">
-            <button class="menu" type="button" aria-label="Menu">☰</button>
-
-            <input type="search" placeholder="Search tutors, subjects, or bookings...">
-
-            <div class="me">
-                <span class="av">AD</span>
-                <div>
-                    <b>Ahmad Daniel</b><br>
-                    <small>Student · CB21045</small>
-                </div>
-            </div>
-        </header>
+        <?php require_once __DIR__ . '/../includes/student_header.php'; ?>
 
         <main>
             <div class="title">

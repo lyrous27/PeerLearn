@@ -1,11 +1,24 @@
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . '/../config/db.php';
 
+if (!isset($_SESSION['user_id'])) {
+    header("Location: ../login.php");
+    exit();
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Feedback</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
 </head>
 
@@ -18,13 +31,13 @@
         <small>STUDENT NAVIGATION</small>
 
         <nav>
-            <a href="dashboard.php" class="active"><i>▦</i>Dashboard</a>
-            <a href="tutor-profile.php" class=""><i>♙</i>Tutor Profile</a>
-            <a href="schedule.php" class=""><i>◷</i>Available Schedule</a>
-            <a href="bookings.php" class=""><i>▤</i>My Bookings</a>
-            <a href="attendance.php" class=""><i>▯</i>Attendance &amp; Learning Materials</a>
-            <a href="feedback.php" class=""><i>✎</i>Feedback</a>
-            <a href="profile.php" class=""><i>☺</i>My Profile</a>
+            <a href="dashboard.php"><i>▦</i>Dashboard</a>
+            <a href="tutor-profile.php"><i>♙</i>Tutor Profile</a>
+            <a href="schedule.php"><i>◷</i>Available Schedule</a>
+            <a href="bookings.php"><i>▤</i>My Bookings</a>
+            <a href="attendance.php"><i>▯</i>Attendance &amp; Learning Materials</a>
+            <a href="feedback.php" class="active"><i>✎</i>Feedback</a>
+            <a href="profile.php"><i>☺</i>My Profile</a>
         </nav>
 
         <div class="help-box">
@@ -36,19 +49,7 @@
     </aside>
 
     <div class="wrap">
-        <header class="top">
-            <button class="menu" type="button" aria-label="Menu">☰</button>
-
-            <input type="search" placeholder="Search tutors, subjects, or bookings...">
-
-            <div class="me">
-                <span class="av">AD</span>
-                <div>
-                    <b>Ahmad Daniel</b><br>
-                    <small>Student · CB21045</small>
-                </div>
-            </div>
-        </header>
+        <?php require_once __DIR__ . '/../includes/student_header.php'; ?>
 
         <main>
             <div class="title">
@@ -176,7 +177,8 @@
                             <span id="chars">0</span>/500 characters
                         </small>
 
-                        <textarea id="comment" name="comment" maxlength="500" placeholder="Share what worked well or suggest improvements..."></textarea>
+                        <textarea id="comment" name="comment" maxlength="500"
+                            placeholder="Share what worked well or suggest improvements..."></textarea>
                     </label>
 
                     <div class="notice blue">
@@ -218,7 +220,8 @@
                                 <td>★ 5.0 / 5.0</td>
                                 <td>26 Oct 2026</td>
                                 <td>
-                                    <button type="button" class="btn ghost" data-msg="BSP1123 · Physics: rated ★ 5.0 / 5.0">
+                                    <button type="button" class="btn ghost"
+                                        data-msg="BSP1123 · Physics: rated ★ 5.0 / 5.0">
                                         View Details
                                     </button>
                                 </td>
@@ -230,7 +233,8 @@
                                 <td>★ 4.0 / 5.0</td>
                                 <td>23 Oct 2026</td>
                                 <td>
-                                    <button type="button" class="btn ghost" data-msg="BUM1223 · Basic Mathematics: rated ★ 4.0 / 5.0">
+                                    <button type="button" class="btn ghost"
+                                        data-msg="BUM1223 · Basic Mathematics: rated ★ 4.0 / 5.0">
                                         View Details
                                     </button>
                                 </td>
@@ -242,7 +246,8 @@
                                 <td>★ 4.0 / 5.0</td>
                                 <td>20 Oct 2026</td>
                                 <td>
-                                    <button type="button" class="btn ghost" data-msg="BUM1113 · Elementary Mathematics: rated ★ 4.0 / 5.0">
+                                    <button type="button" class="btn ghost"
+                                        data-msg="BUM1113 · Elementary Mathematics: rated ★ 4.0 / 5.0">
                                         View Details
                                     </button>
                                 </td>
@@ -262,4 +267,5 @@
 
     <script src="../assets/js/student.js"></script>
 </body>
+
 </html>

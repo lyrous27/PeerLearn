@@ -1,10 +1,24 @@
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . '/../config/db.php';
+
+if (!isset($_SESSION['user_id'])) {
+    header("Location: ../login.php");
+    exit();
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Attendance &amp; Learning Materials</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
 </head>
 
@@ -15,15 +29,15 @@
         </div>
 
         <small>STUDENT NAVIGATION</small>
-        
+
         <nav>
-            <a href="dashboard.php" class="active"><i>▦</i>Dashboard</a>
-            <a href="tutor-profile.php" class=""><i>♙</i>Tutor Profile</a>
-            <a href="schedule.php" class=""><i>◷</i>Available Schedule</a>
-            <a href="bookings.php" class=""><i>▤</i>My Bookings</a>
-            <a href="attendance.php" class=""><i>▯</i>Attendance &amp; Learning Materials</a>
-            <a href="feedback.php" class=""><i>✎</i>Feedback</a>
-            <a href="profile.php" class=""><i>☺</i>My Profile</a>
+            <a href="dashboard.php"><i>▦</i>Dashboard</a>
+            <a href="tutor-profile.php"><i>♙</i>Tutor Profile</a>
+            <a href="schedule.php"><i>◷</i>Available Schedule</a>
+            <a href="bookings.php"><i>▤</i>My Bookings</a>
+            <a href="attendance.php" class="active"><i>▯</i>Attendance &amp; Learning Materials</a>
+            <a href="feedback.php"><i>✎</i>Feedback</a>
+            <a href="profile.php"><i>☺</i>My Profile</a>
         </nav>
 
         <div class="help-box">
@@ -35,18 +49,7 @@
     </aside>
 
     <div class="wrap">
-        <header class="top">
-            <button class="menu" type="button" aria-label="Menu">☰</button>
-            <input type="search" placeholder="Search tutors, subjects, or bookings...">
-
-            <div class="me">
-                <span class="av">AD</span>
-                <div>
-                    <b>Ahmad Daniel</b><br>
-                    <small>Student · CB21045</small>
-                </div>
-            </div>
-        </header>
+        <?php require_once __DIR__ . '/../includes/student_header.php'; ?>
 
         <main>
             <div class="title">
@@ -204,7 +207,8 @@
                                 <b>Algebra revision notes.pdf</b><br>
                                 <small>BUM1113 · Elementary Mathematics</small>
                             </div>
-                            <button type="button" class="btn ghost" data-msg="Sample file only. Downloads need the backend.">
+                            <button type="button" class="btn ghost"
+                                data-msg="Sample file only. Downloads need the backend.">
                                 Download
                             </button>
                         </li>
@@ -214,7 +218,8 @@
                                 <b>Functions practice set.pdf</b><br>
                                 <small>BUM1223 · Basic Mathematics</small>
                             </div>
-                            <button type="button" class="btn ghost" data-msg="Sample file only. Downloads need the backend.">
+                            <button type="button" class="btn ghost"
+                                data-msg="Sample file only. Downloads need the backend.">
                                 Download
                             </button>
                         </li>
@@ -224,7 +229,8 @@
                                 <b>Forces and motion slides.pptx</b><br>
                                 <small>BSP1123 · Physics</small>
                             </div>
-                            <button type="button" class="btn ghost" data-msg="Sample file only. Downloads need the backend.">
+                            <button type="button" class="btn ghost"
+                                data-msg="Sample file only. Downloads need the backend.">
                                 Download
                             </button>
                         </li>
@@ -242,4 +248,5 @@
 
     <script src="../assets/js/student.js"></script>
 </body>
+
 </html>

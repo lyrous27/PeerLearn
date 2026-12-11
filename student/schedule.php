@@ -1,11 +1,24 @@
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . '/../config/db.php';
 
+if (!isset($_SESSION['user_id'])) {
+    header("Location: ../login.php");
+    exit();
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Available Schedule</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
 </head>
 
@@ -18,13 +31,13 @@
         <small>STUDENT NAVIGATION</small>
 
         <nav>
-            <a href="dashboard.php" class="active"><i>▦</i>Dashboard</a>
-            <a href="tutor-profile.php" class=""><i>♙</i>Tutor Profile</a>
-            <a href="schedule.php" class=""><i>◷</i>Available Schedule</a>
-            <a href="bookings.php" class=""><i>▤</i>My Bookings</a>
-            <a href="attendance.php" class=""><i>▯</i>Attendance &amp; Learning Materials</a>
-            <a href="feedback.php" class=""><i>✎</i>Feedback</a>
-            <a href="profile.php" class=""><i>☺</i>My Profile</a>
+            <a href="dashboard.php"><i>▦</i>Dashboard</a>
+            <a href="tutor-profile.php"><i>♙</i>Tutor Profile</a>
+            <a href="schedule.php" class="active"><i>◷</i>Available Schedule</a>
+            <a href="bookings.php"><i>▤</i>My Bookings</a>
+            <a href="attendance.php"><i>▯</i>Attendance &amp; Learning Materials</a>
+            <a href="feedback.php"><i>✎</i>Feedback</a>
+            <a href="profile.php"><i>☺</i>My Profile</a>
         </nav>
 
         <div class="help-box">
@@ -32,22 +45,11 @@
             Visit student support
         </div>
 
-        <a class="logout" href="../login.html">⇥ Log out</a>
+        <a class="logout" href="../login.php">⇥ Log out</a>
     </aside>
 
     <div class="wrap">
-        <header class="top">
-            <button class="menu" type="button" aria-label="Menu">☰</button>
-            <input type="search" placeholder="Search tutors, subjects, or bookings...">
-
-            <div class="me">
-                <span class="av">AD</span>
-                <div>
-                    <b>Ahmad Daniel</b><br>
-                    <small>Student · CB21045</small>
-                </div>
-            </div>
-        </header>
+        <?php require_once __DIR__ . '/../includes/student_header.php'; ?>
 
         <main>
             <div class="title">
@@ -207,7 +209,8 @@
                         </thead>
 
                         <tbody>
-                            <tr data-date="19 Oct 2026" data-day="Monday" data-time="4:00 PM – 5:00 PM" data-min="60" data-venue="UMPSA Library" data-format="In person">
+                            <tr data-date="19 Oct 2026" data-day="Monday" data-time="4:00 PM – 5:00 PM" data-min="60"
+                                data-venue="UMPSA Library" data-format="In person">
                                 <td><b>19 Oct 2026</b></td>
                                 <td>Monday</td>
                                 <td>4:00 PM – 5:00 PM</td>
@@ -217,7 +220,8 @@
                                 <td><button type="button" class="btn ghost pickrow">Select</button></td>
                             </tr>
 
-                            <tr data-date="21 Oct 2026" data-day="Wednesday" data-time="2:00 PM – 3:30 PM" data-min="90" data-venue="UMPSA Library" data-format="In person">
+                            <tr data-date="21 Oct 2026" data-day="Wednesday" data-time="2:00 PM – 3:30 PM" data-min="90"
+                                data-venue="UMPSA Library" data-format="In person">
                                 <td><b>21 Oct 2026</b></td>
                                 <td>Wednesday</td>
                                 <td>2:00 PM – 3:30 PM</td>
@@ -227,7 +231,8 @@
                                 <td><button type="button" class="btn ghost pickrow">Select</button></td>
                             </tr>
 
-                            <tr data-date="22 Oct 2026" data-day="Thursday" data-time="4:00 PM – 5:00 PM" data-min="60" data-venue="UMPSA Library" data-format="In person">
+                            <tr data-date="22 Oct 2026" data-day="Thursday" data-time="4:00 PM – 5:00 PM" data-min="60"
+                                data-venue="UMPSA Library" data-format="In person">
                                 <td><b>22 Oct 2026</b></td>
                                 <td>Thursday</td>
                                 <td>4:00 PM – 5:00 PM</td>
@@ -237,7 +242,8 @@
                                 <td><button type="button" class="btn ghost pickrow">Select</button></td>
                             </tr>
 
-                            <tr data-date="23 Oct 2026" data-day="Friday" data-time="10:00 AM – 11:30 AM" data-min="90" data-venue="Online" data-format="Online">
+                            <tr data-date="23 Oct 2026" data-day="Friday" data-time="10:00 AM – 11:30 AM" data-min="90"
+                                data-venue="Online" data-format="Online">
                                 <td><b>23 Oct 2026</b></td>
                                 <td>Friday</td>
                                 <td>10:00 AM – 11:30 AM</td>
@@ -272,7 +278,8 @@
 
                     <label>
                         Learning Topic / Questions for Tutor (Optional)
-                        <textarea name="topic" placeholder="Example: I need help understanding algebraic functions..."></textarea>
+                        <textarea name="topic"
+                            placeholder="Example: I need help understanding algebraic functions..."></textarea>
                     </label>
                 </section>
 
@@ -327,7 +334,8 @@
 
                     <label class="check">
                         <input type="checkbox" id="agree">
-                        I confirm that the booking details are correct and understand that this request remains pending until the tutor confirms it.
+                        I confirm that the booking details are correct and understand that this request remains pending
+                        until the tutor confirms it.
                     </label>
 
                     <button type="button" class="btn wide" id="request" disabled>Request Booking</button>
@@ -335,7 +343,7 @@
             </div>
 
             <footer>
-              &copy; 2026 PeerLearn · Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA)
+                &copy; 2026 PeerLearn · Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA)
             </footer>
         </main>
     </div>
@@ -344,4 +352,5 @@
 
     <script src="../assets/js/student.js"></script>
 </body>
+
 </html>
