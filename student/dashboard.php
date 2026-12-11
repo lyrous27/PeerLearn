@@ -6,6 +6,25 @@ if (!isset($_SESSION['user_id'])) {
     header("Location: ../login.php");
     exit();
 }
+
+$userId = (int) $_SESSION['user_id'];
+$stmt = $conn->prepare("SELECT user_id, role, contact_info, full_name, matric_no, faculty, programme, semester, phone, profile_photo FROM user_profiles WHERE user_id = ? LIMIT 1");
+$stmt->bind_param("i", $userId);
+$stmt->execute();
+$result = $stmt->get_result();
+$profile = $result->fetch_assoc();
+$stmt->close();
+
+$subjects = [];
+$subjStmt = $conn->prepare("SELECT subject_id, subject_code, subject_name FROM subject WHERE status = 'Active' ORDER BY subject_name ASC");
+if ($subjStmt) {
+    $subjStmt->execute();
+    $subjRes = $subjStmt->get_result();
+    while ($row = $subjRes->fetch_assoc()) {
+        $subjects[] = $row;
+    }
+    $subjStmt->close();
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -53,11 +72,11 @@ if (!isset($_SESSION['user_id'])) {
             <div class="title">
                 <div>
                     <small class="eyebrow">STUDENT PORTAL</small>
-                    <h1>Welcome back, Ahmad</h1>
+                    <h1>Welcome back, <?= htmlspecialchars(explode(' ', trim($profile['full_name'] ?? 'Student'))[0]) ?></h1>
                     <p>Continue your learning journey and make today count.</p>
                 </div>
 
-                <span class="chip">Semester 0, 2026/2027</span>
+                <span class="chip">Semester <?= htmlspecialchars($profile['semester'] ?? '1') ?>, 2026/2027</span>
             </div>
 
             <div class="grid c3">
@@ -102,10 +121,13 @@ if (!isset($_SESSION['user_id'])) {
                 <div class="filters">
                     <label>
                         Subject area
-                        <select>
-                            <option>Basic Mathematics</option>
-                            <option>Elementary Mathematics</option>
-                            <option>Physics</option>
+                        <select name="subject_id">
+                            <option value="">All Subjects</option>
+                            <?php foreach ($subjects as $subj): ?>
+                                <option value="<?= (int) $subj['subject_id'] ?>">
+                                    <?= htmlspecialchars($subj['subject_name']) ?>
+                                </option>
+                            <?php endforeach; ?>
                         </select>
                     </label>
 
