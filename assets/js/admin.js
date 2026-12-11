@@ -18,23 +18,29 @@ function showToast(msg) {
 
 // (Dashboard, Users, Reports)
 const defaultMetrics = {
-  users: 133,
-  students: 128,
-  tutors: 1,
-  admins: 4,
+  users: 0,
+  students: 0,
+  tutors: 0,
+  admins: 0,
   bookings: 48,
 };
 
-function getMetrics() {
+function getMetrics(){
+  let base = {...defaultMetrics};
+
   try {
-    return Object.assign(
-      {},
-      defaultMetrics,
-      JSON.parse(localStorage.getItem("pl_admin_metrics") || "{}"),
-    );
-  } catch (e) {
-    return { ...defaultMetrics };
+    const saved = JSON.parse(localStorage.getItem("pl_admin_metrics") || "{}");
+    base = Object.assign({}, base, saved);
+  }catch (e){}
+
+  const dbMetrics = window.DB_USER_MATRICS || window.DB_USER_METRICS;
+  if (dbMetrics){
+    if (dbMetrics.users !== undefined) base.users = Number(dbMetrics.users);
+    if (dbMetrics.students !== undefined) base.students = Number(dbMetrics.students);
+    if (dbMetrics.tutors !== undefined) base.tutors = Number(dbMetrics.tutors);
+    if (dbMetrics.admins !== undefined) base.admins = Number(dbMetrics.admins);
   }
+  return base;
 }
 
 function saveMetrics(m) {
@@ -198,18 +204,35 @@ if ($("#usersTable")) {
         ]);
       };
     }
-    if (editBtn) {
+  if (editBtn) {
       editBtn.onclick = () => {
         editingUserRow = tr;
-        const modal = $("#userModal");
-        modal.querySelector("h2").textContent =
-          `Edit User (${tr.cells[0].innerText.trim()})`;
-        modal.querySelector('input[name="name"]').value = tr.cells[1]
-          .querySelector("b")
-          .innerText.trim();
-        modal.querySelector('input[name="email"]').value =
-          tr.cells[2].innerText.trim();
-        modal.querySelector('select[name="role"]').value = tr.dataset.role;
+        const modal = $("#editUserModal");
+        if (!modal) return;
+
+const addModal = $("#userModal");
+if (addModal){
+    addModal.classList.remove("open");
+    addModal.style.display = "none";
+  }
+
+
+        modal.querySelector("h3").textContent =`Edit User (${tr.cells[0].innerText.trim()})`;
+        modal.querySelector('input[name="edit_full_name"]').value = tr.cells[1].querySelector("b").innerText.trim();
+        modal.querySelector('input[name="edit_email"]').value = tr.cells[2].innerText.trim();
+
+        const idInput = modal.querySelector('input[name="edit_user_id');
+        if (idInput){
+          idInput.value = tr.dataset.id || "";
+        }
+
+        const isActive = (tr.dataset.status || "Active").toLowerCase() === "active";
+        const toggle = modal.querySelector('input[type="checkbox"]');
+        const statusText = modal.querySelector("span[id$='StatusText'], span[id$='AccessText']");
+        if (toggle) toggle.checked = isActive;
+        if (statusText) statusText.textContent = isActive ? "Active" : "Inactive";
+
+        modal.style.display = "flex";
         modal.classList.add("open");
       };
     }
@@ -222,6 +245,15 @@ if ($("#usersTable")) {
     addBtn.onclick = () => {
       editingUserRow = null;
       const modal = $("#userModal");
+
+      const editModal = $("#editUserModal");
+      if(editModal) {
+        editModal.classList.remove("open");
+        editModal.style.display = "none";
+      }
+
+      modal.style.display = "flex";
+
       modal.querySelector("h2").textContent = "Add New User Account";
       modal.querySelector("form").reset();
       modal.classList.add("open");
@@ -350,4 +382,11 @@ function exportCSV() {
   document.body.removeChild(a);
   showToast("CSV report downloaded.");
 }
+}
+
+function syncAccessLabel() {
+    if (!statusToggle || !statusText) return;
+    const isActive = statusToggle.checked;
+    statusText.textContent = isActive ? 'Active' : 'Inactive';
+    statusText.style.color = isActive ? '#16a34a' : '#dc2626';
 }

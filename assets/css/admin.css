@@ -416,6 +416,7 @@ tr.sel {
   background: rgba(13, 45, 88, 0.45);
   place-items: center;
   z-index: 20;
+  padding: 16px;
 }
 .modal.open {
   display: grid;
