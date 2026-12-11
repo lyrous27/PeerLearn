@@ -128,7 +128,6 @@
 
     if (profileForm) {
         profileForm.addEventListener('submit', function (e) {
-            e.preventDefault();
             showToast('Tutor profile changes saved.');
         });
     }
