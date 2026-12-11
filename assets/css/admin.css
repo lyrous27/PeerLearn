@@ -413,6 +413,7 @@ tr.sel {
   display: none;
   position: fixed;
   inset: 0;
+  padding: 16px;
   background: rgba(13, 45, 88, 0.45);
   place-items: center;
   z-index: 20;
