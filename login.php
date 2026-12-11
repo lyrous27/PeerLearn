@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($email === '' || $password === '') {
         $error = "Please enter your email and password.";
     } else {
-        $stmt = $conn->prepare("SELECT user_id, role, contact_info, password_hash, status FROM user_profiles WHERE contact_info = ? OR matric_no = ?");
+        $stmt = $conn->prepare("SELECT user_id, role, contact_info, password_hash FROM user_profiles WHERE contact_info = ? OR matric_no = ? LIMIT 1");
         $stmt->bind_param("ss", $email, $email);
         $stmt->execute();
         $result = $stmt->get_result();
@@ -19,26 +19,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->close();
 
         if ($user && password_verify($password, $user['password_hash'])) {
-            $status = trim((string)($user['status'] ?? 'Active'));
-            if (strcasecmp($status, 'Active') !== 0) {
-                $error = "Your account is inactive. Please contact an administrator.";
-            } else {
-                $_SESSION['user_id'] = $user['user_id'];
-                $_SESSION['role'] = $user['role'];
-                $_SESSION['contact_info'] = $user['contact_info'];
+            $_SESSION['user_id'] = $user['user_id'];
+            $_SESSION['role'] = $user['role'];
+            $_SESSION['contact_info'] = $user['contact_info'];
 
-                $role = strtoupper(trim($user['role'] ?? 'STUDENT'));
-                if ($role === 'ADMIN') {
-                    header("Location: admin/dashboard.php");
-                } else if ($role === 'TUTOR') {
-                    header("Location: tutor/dashboard.php");
-                } else {
-                    header("Location: student/dashboard.php");
-                }
-                exit();
+            $role = strtoupper(trim($user['role'] ?? 'STUDENT'));
+            if ($role === 'ADMIN') {
+                header("Location: admin/dashboard.php");
+            } else if ($role === 'TUTOR') {
+                header("Location: tutor/dashboard.php");
+            } else {
+                header("Location: student/dashboard.php");
             }
+            exit();
         } else {
-            $error = "Please  try again. The email/matric number or password is incorrect.";
+            $error = "Please try again. The email/matric number or password is incorrect.";
         }
     }
 }
@@ -51,7 +46,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Login</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 
@@ -85,7 +82,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <h1>Welcome back</h1>
                 <p class="sub">Log in to continue your learning journey.</p>
                 <?php if ($error !== ""): ?>
-                    <div class="msg"><?= htmlspecialchars($error) ?></div>
+                    <div class="msg">
+                        <?= htmlspecialchars($error) ?>
+                    </div>
                 <?php endif; ?>
                 <div class="group">
                     <label class="field" for="user">Student email or matric number</label>
@@ -94,7 +93,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <rect x="3" y="5" width="18" height="14" rx="2" />
                             <path d="m3 7 9 6 9-6" />
                         </svg>
-                        <input id="user" name="user" type="text" placeholder="e.g. nomatric@student.umpsa.edu.my" required>
+                        <input id="user" name="user" type="text" placeholder="e.g. nomatric@student.umpsa.edu.my"
+                            required>
                     </div>
                     <p class="hint">Use your registered student email.</p>
                 </div>
