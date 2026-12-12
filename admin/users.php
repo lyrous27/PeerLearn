@@ -275,10 +275,10 @@ unset($_SESSION['add_user_error'], $_SESSION['reopen_add_modal']);
                                 $rowStatus = $u['status'] ?? 'Active';
                                 $statusTag = strtolower($rowStatus) === 'inactive' ? 'red' : 'green';
                                 $uid = (int)($u['user_id'] ?? 0);
-                                $matric = trim((string)($su['matric_no'] ?? ''));
-                                $tutorCode = trim((string)($su['tutor_code'] ?? ''));
-                                $staffId = trim((string)($su['staff_id'] ?? ''));
-                                $roleUpper = strtoupper(trim($su['role'] ?? ''));
+                                $matric = trim((string)($u['matric_no'] ?? ''));
+                                $tutorCode = trim((string)($u['tutor_code'] ?? ''));
+                                $staffId = trim((string)($u['staff_id'] ?? ''));
+                                $roleUpper = strtoupper(trim($u['role'] ?? ''));
 
                                 if (($roleUpper === 'TUTOR' || $roleUpper === 'PEER TUTOR') && $tutorCode !== '') {
                                     $userCode = $tutorCode;
