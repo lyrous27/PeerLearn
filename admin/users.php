@@ -391,7 +391,7 @@ unset($_SESSION['add_user_error'], $_SESSION['reopen_add_modal']);
         </div>
     </div>
 
-    <div id="editUserModal" class="modal-backdrop" style="display:none;">
+    <div id="editUserModal" class="modal modal-backdrop" style="display:none;">
         <div class="modal-card">
             <h3>Edit User</h3>
             <form method="POST" action="users.php" id="editUserForm">
