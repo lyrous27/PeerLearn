@@ -207,7 +207,7 @@ $totalSubjects = count($subjects);
                 <label>Subject Name<input type="text" name="name" id="subName" placeholder="e.g. Programming Techniques" required></label>
                 <label>Description<textarea name="desc" id="subDesc" placeholder="Syllabus overview..."></textarea></label>
                 <div class="actions">
-                    <button type="button" class="btn ghost" onclick="closeSubModal">Cancel</button>
+                    <button type="button" class="btn ghost" onclick="closeSubModal()">Cancel</button>
                     <button type="submit" class="btn">Save Subject</button>
                 </div>
             </form>
