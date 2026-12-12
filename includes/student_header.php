@@ -46,7 +46,7 @@ $headerMatric = trim((string) ($headerUser['matric_no'] ?? ''));
 $nameParts = preg_split('/\s+/', $headerName);
 $headerInitials = strtoupper(
     substr($nameParts[0] ?? 'S', 0, 1) .
-    (isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : substr($nameParts[0] ?? 'T', 1, 1))
+        (isset($nameParts[1]) ? substr($nameParts[1], 0, 1) : substr($nameParts[0] ?? 'T', 1, 1))
 );
 
 $headerAvatarUrl = !empty($headerUser['profile_photo'])
@@ -56,7 +56,9 @@ $headerAvatarUrl = !empty($headerUser['profile_photo'])
 <header class="top">
     <button class="menu" type="button" aria-label="Menu">☰</button>
 
-    <input type="search" placeholder="Search tutors, subjects, or bookings...">
+    <?php if (empty($hideHeaderSearch)): ?>
+        <input type="search" placeholder="Search tutors, subjects, or bookings...">
+    <?php endif; ?>
 
     <div class="me">
         <?php if ($headerAvatarUrl !== null): ?>
