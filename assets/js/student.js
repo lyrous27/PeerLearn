@@ -52,6 +52,14 @@ document.addEventListener("DOMContentLoaded", function () {
             if (editing && editableFields.length > 0) {
                 editableFields[0].focus();
             }
+
+            editBtn.addEventListener("click", function () {
+            if (isEditing) {
+                form.submit();
+            } else {
+                setEditMode(true);
+            }
+            });
         }
 
         if (photoInput) {
