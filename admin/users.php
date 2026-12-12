@@ -586,7 +586,7 @@ unset($_SESSION['add_user_error'], $_SESSION['reopen_add_modal']);
 
         document.addEventListener("DOMContentLoaded", toggleRoleFields);
 
-        document.querySelector("#userModal from")?.addEventListener("submit", function(e) {
+        document.querySelector("#userModal form")?.addEventListener("submit", function(e) {
             const action = document.getElementById("userFormAction")?.value || "add";
             const pass = document.getElementById("userPassword")?.value || "";
             confirmPass = document.getElementById("userConfirmPassword")?.value || "";
