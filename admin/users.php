@@ -384,7 +384,7 @@ unset($_SESSION['add_user_error'], $_SESSION['reopen_add_modal']);
 
                         <div class="actions">
                             <button type="button" class="btn ghost" onclick="closeAddModal()">Cancel</button>
-                            <button type="sumbit" class="btn">Save User</button>
+                            <button type="submit" class="btn">Save User</button>
                         </div>
 
             </form>
