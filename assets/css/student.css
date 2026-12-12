@@ -127,7 +127,7 @@ hr {
   padding: 0 24px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   position: sticky;
   top: 0;
@@ -138,6 +138,8 @@ hr {
   margin: 0;
 }
 .me {
+  margin-left:auto;
+  flex-shrink: 0;
   display: flex;
   gap: 8px;
   align-items: center;
