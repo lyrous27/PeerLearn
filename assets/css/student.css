@@ -524,6 +524,16 @@ figcaption {
 .pick b {
   display: block;
 }
+.pick > span {
+  display: block;
+  flex: 1;
+}
+.pick > span small:last-child {
+display: block ;
+margin-top: 4px;
+font-size: 12px;
+line-height: 14px;
+}
 .check {
   font-weight: 400;
 }
