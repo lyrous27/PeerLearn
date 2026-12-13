@@ -132,6 +132,46 @@ if ($listStmt) {
     }
     $listStmt->close();
 }
+
+$metricCapacityTotal = 0;
+$metricCapacityAvail = 0;
+$metricEngagement    = 0;
+$metricConstraints   = 0;
+
+$tutorFilterId = (int) ($_SESSION['tutor_id'] ?? $_SESSION['user_id'] ?? 0);
+$metricSql = "SELECT `status` FROM `subject_timeslots`";
+if ($tutorFilterId > 0) {
+    $metricSql .= " WHERE `tutor_id` = " . $tutorFilterId;
+}
+
+$metricRes = $conn->query($metricSql);
+if ($metricRes) {
+    while ($mRow = $metricRes->fetch_assoc()) {
+        $metricCapacityTotal++;
+        $st = strtoupper(trim((string) ($mRow['status'] ?? '')));
+        if ($st === 'AVAILABLE') {
+            $metricCapacityAvail++;
+        } elseif (in_array($st, ['BOOKED', 'CONFIRMED', 'RESERVED'], true)) {
+            $metricEngagement++;
+        } elseif (in_array($st, ['UNAVAILABLE', 'BLOCKED', 'BLACKOUT', 'CLOSED'], true)) {
+            $metricConstraints++;
+        }
+    }
+    $metricRes->free();
+}
+$avatarUrl = $avatarUrl ?? null;
+
+$rawTutorName = trim((string) ($tutorName ?? ($fullName ?? ($tutorRow['full_name'] ?? ($user['full_name'] ?? 'MUHAMMAD FARIS BIN HASBULLAH')))));
+$nameParts    = preg_split('/\s+/', $rawTutorName) ?: ['Muhammad', 'Faris'];
+$tutorName    = strtoupper($rawTutorName);
+
+$initials     = $initials ?? strtoupper(
+    substr($nameParts[0] ?? 'M', 0, 1) .
+        substr($nameParts[1] ?? ($nameParts[0] ?? 'F'), 0, 1)
+);
+
+$dbTutorId    = trim((string) ($tutorId ?? ($tutorRow['tutor_id'] ?? ($user['tutor_id'] ?? '2'))));
+$tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matricNo ?? 'ID#2'));
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -144,7 +184,71 @@ if ($listStmt) {
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
+    <style>
+        .grid.c3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+            width: 100%;
+            align-items: stretch;
+        }
+
+        .grid.c3>.card {
+            height: 100%;
+            margin: 0;
+            box-sizing: border-box;
+            min-width: 0;
+        }
+    </style>
 </head>
+
+<script>
+    (function() {
+        let draggedSlotId = null;
+
+        document.addEventListener('dragstart', function(e) {
+            const item = e.target.closest('[data-slot-id]');
+            if (!item) return;
+            draggedSlotId = item.getAttribute('data-slot-id');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', draggedSlotId);
+            item.classList.add('dragging');
+        });
+
+        document.addEventListener('dragend', function(e) {
+            const item = e.target.closest('[data-slot-id]');
+            if (item) item.classList.remove('dragging');
+            document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            draggedSlotId = null;
+        });
+
+        document.addEventListener('dragover', function(e) {
+            const target = e.target.closest('[data-day-date], [data-slot-id]');
+            if (!target || !draggedSlotId) return;
+            e.preventDefault();
+            target.classList.add('drag-over');
+        });
+
+        document.addEventListener('dragleave', function(e) {
+            const target = e.target.closest('[data-day-date], [data-slot-id]');
+            if (target) target.classList.remove('drag-over');
+        });
+
+        document.addEventListener('drop', function(e) {
+            const dropZone = e.target.closest('[data-day-date]');
+            const slotId = draggedSlotId || e.dataTransfer.getData('text/plain');
+            document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            if (!dropZone || !slotId) return;
+            e.preventDefault();
+
+            const newDate = dropZone.getAttribute('data-day-date');
+            const draggedEl = document.querySelector('[data-slot-id="' + slotId + '"]');
+            if (draggedEl) {
+                dropZone.appendChild(draggedEl);
+            }
+        });
+    })();
+</script>
 
 <body>
     <aside class="side">
@@ -172,37 +276,92 @@ if ($listStmt) {
     </aside>
 
     <div class="wrap">
-        <header class="top">
-            <button class="menu" type="button" aria-label="Menu">☰</button>
-
-            <input type="search" id="tutorSearch" placeholder="Search subjects, dates, or status...">
-
-            <div class="me">
-                <span class="av">
-                    <?= htmlspecialchars($initials) ?>
-                </span>
-                <div>
-                    <b>
-                        <?= htmlspecialchars($fullName) ?>
-                    </b><br>
-                    <small>Tutor ·
-                        <?= htmlspecialchars($matricNo) ?>
-                    </small>
-                </div>
+        <header class="top" style="display:flex; align-items:center; justify-content:space_between; gap:16px; width:100%">
+            <div style="display:flex; align-items:center; gap:12px; flex:1; min-width:0;">
+                <button class="menu" type="button" aria-label="Menu">☰</button>
+                <input type="search" id="tutorSearch" placeholder="Search subjects, dates, or status...">
             </div>
+            <div style="display:flex; align-items:center; gap:14px; flex-shrink:0;">
+                <div class="top-right-tools" style="display:flex; align-items:center;">
+                    <button type="button" class="notif-bell" id="notifBell" aria-label="Notifications">
+                        🔔
+                        <span class="notif-count">3</span>
+                    </button>
+
+                    <div class="me">
+                        <?php if ($avatarUrl !== null): ?>
+                            <img class="av" src="<?= htmlspecialchars($avatarUrl) ?>" alt="<?= htmlspecialchars($tutorName) ?>"
+                                style="object-fit:cover;">
+                        <?php else: ?>
+                            <span class="av">
+                                <?= htmlspecialchars($initials) ?>
+                            </span>
+                        <?php endif; ?>
+                        <div>
+                            <b>
+                                <?= htmlspecialchars($tutorName) ?>
+                            </b><br>
+                            <small>ID:
+                                <?= htmlspecialchars($tutorMatric) ?> · Peer Tutor Active
+                            </small>
+                        </div>
+                    </div>
         </header>
 
         <main>
-            <div class="title">
-                <div>
-                    <small class="eyebrow">TUTOR PORTAL</small>
-                    <h1>Manage Schedule</h1>
-                    <p>Create new tutoring slots and manage your scheduled teaching sessions.</p>
+            <div style="margin-bottom: 16px;">
+                <small class="eyebrow">TUTOR PORTAL</small>
+                <h1 style="margin: 2px 0 4px;">Manage Schedule</h1>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; width:100%;">
+                    <p style="margin:0;">Create new tutoring slots and manage your scheduled teaching sessions.</p>
+
+                    <?php
+                    $rawName = trim((string) ($fullName ?? ($tutorRow['full_name'] ?? ($user['full_name'] ?? 'Tutor'))));
+                    $nameParts = preg_split('/\s+/', $rawName) ?: ['Tutor'];
+                    $shortName = ucwords(strtolower(implode(' ', array_slice($nameParts, 0, 2))));
+
+                    $dbTutorId = trim((string) ($tutorId ?? ($tutorRow['tutor_id'] ?? ($user['tutor_id'] ?? '2'))));
+                    $formattedTutorId = $dbTutorId !== '' ? 'ID#' . $dbTutorId : '';
+                    ?>
+                    <div style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; background:#ecfdf5; border:1px solid #a7f3d0; font-size:11px; line-height:1.15; color:#166534; white-space:nowrap; flex-shrink:0; margin-left:auto;">
+                        <span aria-hidden="true" style="width:6px; height:6px; border-radius:999px; background:#16a34a; display:inline-block; flex-shrink:0;"></span>
+                        <span><?= htmlspecialchars($shortName !== '' ? $shortName : 'Tutor') ?></span>
+                        <?php if ($formattedTutorId !== ''): ?>
+                            <span style="color:#4ade80;">·</span>
+                            <span style="font-weight:600; color:#14532d;"><?= htmlspecialchars($formattedTutorId) ?></span>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid c3" style="margin: 16px 0 20px;">
+                <div class="card" style="display:flex; align-items:flex-start; gap:14px;">
+                    <div aria-hidden="true" style="width:44px; height:44px; border-radius:12px; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;">📅</div>
+                    <div>
+                        <small class="eyebrow">METRIC 01 · CAPACITY</small>
+                        <h2 style="margin: 4px 0; font-size:28px; line-height:1.1;"><?= str_pad((string) $metricCapacityTotal, 2, '0', STR_PAD_LEFT) ?></h2>
+                        <small>Total Slots · <?= (int) $metricCapacityAvail ?> available</small>
+                    </div>
                 </div>
 
-                <span class="chip blue">
-                    <?= count($slots) ?> Slots
-                </span>
+                <div class="card" style="display:flex; align-items:flex-start; gap:14px;">
+                    <div aria-hidden="true" style="width:44px; height:44px; border-radius:12px; background:#ecfdf5; color:#059669; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;">✅</div>
+                    <div>
+                        <small class="eyebrow">METRIC 02 · ENGAGEMENT</small>
+                        <h2 style="margin: 4px 0; font-size:28px; line-height:1.1;"><?= str_pad((string) $metricEngagement, 2, '0', STR_PAD_LEFT) ?></h2>
+                        <small>Upcoming Sessions · Confirmed bookings</small>
+                    </div>
+                </div>
+
+                <div class="card" style="display:flex; align-items:flex-start; gap:14px;">
+                    <div aria-hidden="true" style="width:44px; height:44px; border-radius:12px; background:#fffbeb; color:#d97706; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;">⏱️</div>
+                    <div>
+                        <small class="eyebrow">METRIC 03 · CONSTRAINTS</small>
+                        <h2 style="margin: 4px 0; font-size:28px; line-height:1.1;"><?= str_pad((string) $metricConstraints, 2, '0', STR_PAD_LEFT) ?></h2>
+                        <small>Unavailable Slots · Blackout periods</small>
+                    </div>
+                </div>
             </div>
 
             <?php if ($message !== ''): ?>
@@ -214,8 +373,53 @@ if ($listStmt) {
                     <?= htmlspecialchars($error) ?>
                 </div>
             <?php endif; ?>
+            <aside class="card" style="width:100%; box-sizing:border-box; margin:0 0 20px 0;">
+                <div class="card-h" style="display:flex !important; flex-direction:row !important; align-items:center !important; justify-content:flex-start !important; gap:12px !important;">
+                    <span aria-hidden="true" style="width:38px; height:38px; border-radius:10px; background:#eff6ff; color:#2563eb; display:inline-flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; margin:0 !important;">
+                        📅
+                    </span>
+                    <div style="display:flex; flex-direction:column; align-items:flex-start; text-align:left; margin:0 !important; margin-left:0 !important;">
+                        <small class="eyebrow" style="display:block; text-align:left; margin:0 !important;">CREATE A TUTORING SLOT</small>
+                        <h2 style="margin:2px 0 0 0 !important; text-align:left;">Add New Schedule</h2>
+                    </div>
+                </div>
 
-            <div class="grid c21">
+                <form method="post" action="schedule.php">
+                    <input type="hidden" name="action" value="add_slot">
+
+                    <label>
+                        Subject
+                        <select name="subject_id" required>
+                            <option value="">-- Select Subject --</option>
+                            <?php foreach ($subjects as $subj): ?>
+                                <option value="<?= (int) $subj['subject_id'] ?>">
+                                    <?= htmlspecialchars(trim(($subj['subject_code'] ?? '') . ' - ' . ($subj['subject_name'] ?? ''))) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </label>
+
+                    <label>
+                        Date
+                        <input type="date" name="date" required>
+                    </label>
+
+                    <label>
+                        Time
+                        <input type="time" name="time" required>
+                    </label>
+
+                    <label>
+                        Agenda (Optional)
+                        <input type="text" name="agenda" placeholder="e.g. Algebra & Equations Revision">
+                    </label>
+
+                    <div class="actions">
+                        <button type="submit" class="btn wide">+ Add Slot</button>
+                    </div>
+                </form>
+            </aside>
+            <div style="width:100%;">
                 <section class="card">
                     <div class="card-h">
                         <div>
@@ -291,50 +495,6 @@ if ($listStmt) {
                         </div>
                     <?php endif; ?>
                 </section>
-
-                <aside class="card">
-                    <div class="card-h">
-                        <div>
-                            <small class="eyebrow">NEW SLOT</small>
-                            <h2>Offer a New Slot</h2>
-                        </div>
-                    </div>
-
-                    <form method="post" action="schedule.php">
-                        <input type="hidden" name="action" value="add_slot">
-
-                        <label>
-                            Subject
-                            <select name="subject_id" required>
-                                <option value="">-- Select Subject --</option>
-                                <?php foreach ($subjects as $subj): ?>
-                                    <option value="<?= (int) $subj['subject_id'] ?>">
-                                        <?= htmlspecialchars(trim(($subj['subject_code'] ?? '') . ' - ' . ($subj['subject_name'] ?? ''))) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </label>
-
-                        <label>
-                            Date
-                            <input type="date" name="date" required>
-                        </label>
-
-                        <label>
-                            Time
-                            <input type="time" name="time" required>
-                        </label>
-
-                        <label>
-                            Agenda (Optional)
-                            <input type="text" name="agenda" placeholder="e.g. Algebra & Equations Revision">
-                        </label>
-
-                        <div class="actions">
-                            <button type="submit" class="btn wide">+ Add Slot</button>
-                        </div>
-                    </form>
-                </aside>
             </div>
 
             <footer>
