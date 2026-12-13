@@ -23,6 +23,55 @@ if (!empty($_SESSION['user_id'])) {
         $profStmt->close();
     }
 }
+
+$availableSlots = [];
+$slotSql = "SELECT s.*, sub.subject_code, sub.subject_name, sub.description, up.full_name AS tutor_name
+            FROM subject_timeslots s
+            LEFT JOIN subject sub ON sub.subject_id = s.subject_id
+            LEFT JOIN user_profiles up ON up.user_id = s.tutor_id
+            WHERE UPPER(s.`status`) = 'AVAILABLE'
+            ORDER BY s.`date` ASC, s.`time` ASC";
+$slotRes = $conn->query($slotSql);
+if ($slotRes) {
+    while ($slotRow = $slotRes->fetch_assoc()) {
+        $availableSlots[] = $slotRow;
+    }
+    $slotRes->free();
+}
+
+$primaryTutorName = 'Muhammad Faris Bin Hasbullah';
+foreach ($availableSlots as $slotRow) {
+    if (!empty($slotRow['tutor_name'])) {
+        $primaryTutorName = (string) $slotRow['tutor_name'];
+        break;
+    }
+}
+
+$slotSubjets = [];
+foreach ($availableSlots as $slotRow) {
+    $sid = (int) ($slotRow['subject_id'] ?? 0);
+    if ($sid > 0 && !isset($slotSubjects[$sid])) {
+        $slotSubjects[$sid] = [
+            'subject_id'   => $sid,
+            'subject_code' => (string) ($slotRow['subject_code'] ?? ''),
+            'subject_name' => (string) ($slotRow['subject_name'] ?? ('Subject #' . $sid)),
+            'description'  => (string) ($slotRow['description'] ?? ''),
+        ];
+    }
+}
+
+$allSubjects = [];
+$subjSql = "SELECT subject_id, subject_code, subject_name, description
+            FROM subject
+            WHERE UPPER(COALESCE(`status`, 'ACTIVE')) = 'ACTIVE'
+            ORDER BY subject_id ASC";
+$subjRes = $conn->query($subjSql);
+if ($subjRes) {
+    while ($subjRow = $subjRes->fetch_assoc()) {
+        $allSubjects[] = $subjRow;
+    }
+    $subjRes->free();
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -74,19 +123,18 @@ if (!empty($_SESSION['user_id'])) {
                     <p>Select a subject, choose an available session, and submit your booking request.</p>
                 </div>
 
-                <span class="chip">● <span id="count">4</span> sessions available</span>
+                <span class="chip">● <span id="count"><?= count($availableSlots) ?></span> sessions available</span>
             </div>
 
             <section class="card">
                 <div class="card-h">
                     <div>
                         <small class="eyebrow">ASSIGNED PEER TUTOR INFORMATION</small>
-                        <h2>Muhammad Faris Bin Hasbullah</h2>
+                        <h2><strong><?= htmlspecialchars($primaryTutorName) ?></strong></h2>
                     </div>
 
                     <span class="tag green">✓ Verified tutor</span>
                 </div>
-
                 <p>Bachelor of Applied Science (Honours), Year 3 · Centre for Mathematical Sciences</p>
             </section>
 
@@ -99,32 +147,28 @@ if (!empty($_SESSION['user_id'])) {
                 </div>
 
                 <div class="grid c3">
-                    <label class="pick">
-                        <input type="radio" name="subject" value="BUM1113 · Elementary Mathematics" checked>
-                        <span>
-                            <small>BUM1113</small>
-                            <b>Elementary Mathematics</b>
-                            <small>Strengthen essential mathematical concepts through guided practice.</small>
-                        </span>
-                    </label>
-
-                    <label class="pick">
-                        <input type="radio" name="subject" value="BUM1223 · Basic Mathematics">
-                        <span>
-                            <small>BUM1223</small>
-                            <b>Basic Mathematics</b>
-                            <small>Build confidence in core algebra, functions, and problem-solving techniques.</small>
-                        </span>
-                    </label>
-
-                    <label class="pick">
-                        <input type="radio" name="subject" value="BSP1123 · Physics">
-                        <span>
-                            <small>BSP1123</small>
-                            <b>Physics</b>
-                            <small>Understand mechanics, forces, and foundational physics principles.</small>
-                        </span>
-                    </label>
+                    <?php if (empty($allSubjects)): ?>
+                        <p>No subjects have available slots right now.</p>
+                    <?php else: ?>
+                        <?php $firstSubj = true; ?>
+                        <?php foreach ($allSubjects as $subj): ?>
+                            <?php
+                            $radioVal = trim(($subj['subject_code'] ?? '') . '.' . ($subj['subject_name'] ?? ''));
+                            $descText = (string) ($subj['description'] ?? '');
+                            ?>
+                            <label class="pick">
+                                <input type="radio" name="subject" data-subject-id="<?= (int) $subj['subject_id'] ?>" value="<?= htmlspecialchars($radioVal) ?>" <?= $firstSubj ? 'checked' : '' ?>>
+                                <span>
+                                    <small><?= htmlspecialchars(($subj['subject_code'] ?? '') !== '' ? $subj['subject_code'] : 'SUBJECT') ?></small>
+                                    <b><?= htmlspecialchars($subj['subject_name']) ?></b>
+                                    <?php if ($descText !== ''): ?>
+                                        <small class="subj-desc"><?= htmlspecialchars($descText) ?></small>
+                                    <?php endif; ?>
+                                </span>
+                            </label>
+                            <?php $firstSubj = false; ?>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </div>
             </section>
 
