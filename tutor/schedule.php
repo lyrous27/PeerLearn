@@ -63,26 +63,37 @@ if ($subjRes) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_slot') {
     $subjectId = (int) ($_POST['subject_id'] ?? 0);
     $date = trim((string) ($_POST['date'] ?? ''));
-    $time = trim((string) ($_POST['time'] ?? ''));
+    $startTime = trim((string) ($_POST['start_time'] ?? ($_POST['time'] ?? '')));
+    $endTime = trim((string) ($_POST['end_time'] ?? ''));
+    $venue = trim((string) ($_POST['venue'] ?? ''));
+    $statusIn = trim((string) ($_POST['status'] ?? 'Available'));
     $agenda = trim((string) ($_POST['agenda'] ?? ''));
 
-    if ($subjectId <= 0 || $date === '' || $time === '') {
-        $error = 'Please select a subject, date, and time.';
+    if ($subjectId <= 0 || $date === '' || $startTime === '') {
+        $error = 'Please select a subject, date, and start time.';
     } else {
-        if (strlen($time) === 5) {
-            $time .= ':00';
+        if (strlen($startTime) === 5) {
+            $startTime .= ':00';
         }
-        $status = 'Available';
+
+        $status = in_array($statusIn, ['Available', 'Unavailable'], true) ? $statusIn : 'Available';
+
+        $endTimeVal = null;
+        if ($endTime !== '') {
+            $endTimeVal = (strlen($endTime) === 5) ? ($endTime . ':00') : $endTime;
+        }
+
+        $venueVal = ($venue !== '') ? $venue : null;
         $agendaVal = ($agenda !== '') ? $agenda : null;
 
         $insStmt = $conn->prepare(
-            "INSERT INTO subject_timeslots (tutor_id, subject_id, `date`, `time`, `status`, agenda)
-             VALUES (?, ?, ?, ?, ?, ?)"
+            "INSERT INTO subject_timeslots (tutor_id, subject_id, `date`, `time`, `end_time`, `status`,venue, agenda)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
         );
         if (!$insStmt) {
             $error = 'Unable to prepare slot creation: ' . $conn->error;
         } else {
-            $insStmt->bind_param("iissss", $tutorId, $subjectId, $date, $time, $status, $agendaVal);
+            $insStmt->bind_param("iissssss", $tutorId, $subjectId, $date, $startTime, $endTimeVal, $status, $venueVal, $agendaVal);
             if ($insStmt->execute()) {
                 $message = 'New tutoring slot added.';
             } else {
@@ -94,21 +105,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_s
 }
 
 // Padam slot jika masih Available
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete_slot') {
+// status between Available and Unavailable
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle_slot_status') {
     $slotId = (int) ($_POST['slot_id'] ?? 0);
-    if ($slotId > 0) {
-        $delStmt = $conn->prepare(
-            "DELETE FROM subject_timeslots
-             WHERE slot_id = ? AND tutor_id = ? AND UPPER(`status`) = 'AVAILABLE'"
+    $newStatus = trim((string) ($_POST['new_status'] ?? ''));
+    if ($slotId > 0 && in_array($newStatus, ['Available', 'Unavailable'], true)) {
+        $toggleStmt = $conn->prepare(
+            "UPDATE subject_timeslots
+             SET `status` = ?
+             WHERE slot_id = ? AND tutor_id = ? AND UPPER(`status`) IN ('AVAILABLE', 'UNAVAILABLE')"
         );
-        if ($delStmt) {
-            $delStmt->bind_param("ii", $slotId, $tutorId);
-            if ($delStmt->execute() && $delStmt->affected_rows > 0) {
-                $message = 'Available slot removed.';
+        if ($toggleStmt) {
+            $toggleStmt->bind_param("sii", $newStatus, $slotId, $tutorId);
+            if ($toggleStmt->execute() && $toggleStmt->affected_rows > 0) {
+                $message = "Slot marked as {$newStatus}.";
             } else {
-                $error = 'Only Available slots belonging to you can be deleted.';
+                $error = "Unable to update slot status (booked or completed slots cannot be changed).";
             }
-            $delStmt->close();
+            $toggleStmt->close();
+        } else {
+            $error = "Unable to prepare status update: " . $conn->error;
         }
     }
 }
@@ -116,8 +132,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
 // Senarai semua slot milik tutor
 $slots = [];
 $listStmt = $conn->prepare(
-    "SELECT s.slot_id, s.`date`, s.`time`, s.`status`, s.agenda, s.material_file,
-            sub.subject_code, sub.subject_name
+    "SELECT s.slot_id, s.`date`, s.`time`, s.end_time, s.`status`, s.venue, s.agenda, s.material_file,
+            sub.subject_id, sub.subject_code, sub.subject_name
      FROM subject_timeslots s
      LEFT JOIN subject sub ON sub.subject_id = s.subject_id
      WHERE s.tutor_id = ?
@@ -131,6 +147,19 @@ if ($listStmt) {
         $slots[] = $row;
     }
     $listStmt->close();
+}
+
+$filterStatus = trim((string) ($_GET['filter_status'] ?? ''));
+$filterSubject = trim((string) ($_GET['filter_subject'] ?? ''));
+
+$subjectOptions = [];
+foreach ($slots as $sRow) {
+    $sId = (string) ($sRow['subject_id'] ?? '');
+    $sCode = trim((string) ($sRow['subject_code'] ?? ''));
+    $sName = trim((string) ($sRow['subject_name'] ?? ''));
+    if ($sId !== '' && !isset($subjectOptions[$sId]) && ($sCode !== '' || $sName !== '')) {
+        $subjectOptions[$sId] = trim($sCode . ($sCode !== '' && $sName !== '' ? ' - ' : '') . $sName);
+    }
 }
 
 $metricCapacityTotal = 0;
@@ -198,6 +227,277 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
             margin: 0;
             box-sizing: border-box;
             min-width: 0;
+        }
+
+        .slot-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px 18px;
+            align-items: end;
+            width: 100%;
+        }
+
+        .slot-field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin: 0;
+            width: 100%;
+            min-width: 0;
+        }
+
+        .slot-field input,
+        .slot-field select {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            height: 44px;
+            padding: 0 12px;
+            font-size: 14px;
+            line-height: 44px;
+            box-sizing: border-box;
+            margin: 0;
+        }
+
+        .slot-spacer {
+            display: block;
+        }
+
+        .slot-agenda-mid {
+            grid-column: 2;
+        }
+
+        .slot-form-actions {
+            grid-column: 3;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 12px;
+            margin-top: 0;
+            width: 100%;
+        }
+
+        .slot-form-actions .btn {
+            width: auto;
+            flex: 0 0 auto;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 900px) {
+            .slot-grid-3 {
+                grid-template-columns: 1fr;
+            }
+
+            .slot-spacer {
+                display: none;
+            }
+
+            .slot-agenda-mid,
+            .slot-form-actions {
+                grid-column: auto;
+            }
+
+            .slot-form-actions {
+                justify-content: flex-end;
+                margin-top: 8px;
+            }
+        }
+
+        .tutor-sched-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: auto;
+        }
+
+        .tutor-sched-table th,
+        .tutor-sched-table td {
+            padding: 12px 14px;
+            vertical-align: middle;
+        }
+
+        .tutor-sched-table th:nth-child(5),
+        .tutor-sched-table td:nth-child(5) {
+            text-align: left;
+            white-space: nowrap;
+            width: 120px;
+        }
+
+        .tutor-sched-table th:nth-child(6),
+        .tutor-sched-table td:nth-child(6) {
+            text-align: right;
+            white-space: nowrap;
+            width: 110px;
+        }
+
+        .tutor-sched-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .tutor-sched-table th,
+        .tutor-sched-table td {
+            padding: 12px 14px;
+            vertical-align: middle;
+        }
+
+        /* Allow long Agenda text to wrap onto new lines cleanly */
+        .tutor-sched-table th:nth-child(5),
+        .tutor-sched-table td:nth-child(5) {
+            max-width: 240px;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            line-height: 1.45;
+        }
+
+        /* Keep Status column compact and right under STATUS header */
+        .tutor-sched-table th:nth-child(6),
+        .tutor-sched-table td:nth-child(6) {
+            width: 120px;
+            white-space: nowrap;
+            text-align: left;
+        }
+
+        /* Keep Action column right under ACTION header */
+        .tutor-sched-table td:nth-child(7) .tutor-sched-table td:nth-child(7) {
+            width: 110px;
+            white-space: nowrap;
+            text-align: right;
+        }
+
+        .bm-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .bm-backdrop.is-open {
+            display: flex;
+        }
+
+        .bm-card {
+            background: #fff;
+            width: 100%;
+            max-width: 540px;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+            position: relative;
+        }
+
+        .bm-close {
+            position: absolute;
+            top: 18px;
+            right: 20px;
+            background: none;
+            border: none;
+            font-size: 22px;
+            color: #64748b;
+            cursor: pointer;
+        }
+
+        .bm-eyebrow {
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            color: #2563eb;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+
+        .bm-subject {
+            margin: 0 0 18px;
+            font-size: 22px;
+            color: #0f172a;
+        }
+
+        .bm-student-box {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-bottom: 14px;
+        }
+
+        .bm-initials {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: #e2e8f0;
+            color: #334155;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        .bm-student-label {
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        .bm-student-line {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .bm-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .bm-info-box {
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 14px 16px;
+        }
+
+        .bm-info-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: #94a3b8;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .bm-info-value {
+            font-size: 15px;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .bm-done-btn {
+            width: 100%;
+            padding: 12px 16px;
+            border: none;
+            border-radius: 10px;
+            background: #1d4ed8;
+            color: #fff;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .view-booking-btn,
+        .btn.danger {
+            min-width: 112px;
+            padding: 6px 14px;
+            font-size: 13px;
+            line-height: 1.2;
+            text-align: center;
+            white-space: nowrap;
+            box-sizing: border-box;
         }
     </style>
 </head>
@@ -387,111 +687,246 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                 <form method="post" action="schedule.php">
                     <input type="hidden" name="action" value="add_slot">
 
-                    <label>
-                        Subject
-                        <select name="subject_id" required>
-                            <option value="">-- Select Subject --</option>
-                            <?php foreach ($subjects as $subj): ?>
-                                <option value="<?= (int) $subj['subject_id'] ?>">
-                                    <?= htmlspecialchars(trim(($subj['subject_code'] ?? '') . ' - ' . ($subj['subject_name'] ?? ''))) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </label>
+                    <div class="slot-grid-3">
+                        <label class="slot-field">
+                            <span?>Select Subject </span>
+                                <select name="subject_id" required>
+                                    <option value="">-- Select Subject --</option>
+                                    <?php foreach ($subjects as $subj): ?>
+                                        <option value="<?= (int) $subj['subject_id'] ?>">
+                                            <?= htmlspecialchars(trim(($subj['subject_code'] ?? '') . ' - ' . ($subj['subject_name'] ?? ''))) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                        </label>
 
-                    <label>
-                        Date
-                        <input type="date" name="date" required>
-                    </label>
+                        <label>
+                            Date
+                            <input type="date" name="date" required>
+                        </label>
 
-                    <label>
-                        Time
-                        <input type="time" name="time" required>
-                    </label>
+                        <label>
+                            Start Time
+                            <input type="time" name="start_time" required>
+                        </label>
 
-                    <label>
-                        Agenda (Optional)
-                        <input type="text" name="agenda" placeholder="e.g. Algebra & Equations Revision">
-                    </label>
+                        <label>
+                            End Time
+                            <input type="time" name="end_time" required>
+                        </label>
 
-                    <div class="actions">
-                        <button type="submit" class="btn wide">+ Add Slot</button>
-                    </div>
+                        <label>
+                            Venue / Location
+                            <input type="text" name="venue" placeholder="e.g. UMPSA Library Disccussion Room 1" required>
+                        </label>
+
+                        <label>
+                            Initial Slot Availability
+                            <select name="status">
+                                <option value="Available" selected>Available</option>
+                                <option value="Unavailable">Unavailable</option>
+                            </select>
+                        </label>
+
+                        <div class="slot-field slot-spacer" aria-hidden="true"></div>
+                        <lable class="slot-field slot-agenda-mid">
+                            <span>Agenda (optional)
+                                <input type="text" name="agenda" placeholder="e.g. Algebra & Equations Revision">
+                        </lable>
+
+                        <div class="slot-form-actions slot-action-right">
+                            <button type="reset" class="btn ghost">Reset Form</button>
+                            <button type="submit" class="btn wide">+ Add Slot</button>
+                        </div>
                 </form>
             </aside>
             <div style="width:100%;">
                 <section class="card">
-                    <div class="card-h">
+                    <?php
+                    $filteredSlotCount = 0;
+                    foreach ($slots as $cntSlot) {
+                        if (($filterStatus ?? '') !== '' && strtoupper(trim((string) ($cntSlot['status'] ?? ''))) !== strtoupper($filterStatus)) {
+                            continue;
+                        }
+                        if (($filterSubject ?? '') !== '' && (string) ($cntSlot['subject_id'] ?? '') !== (string) $filterSubject) {
+                            continue;
+                        }
+                        $filteredSlotCount++;
+                    }
+                    ?>
+                    <div class="card-h" style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
                         <div>
-                            <small class="eyebrow">SCHEDULED SLOTS</small>
-                            <h2>My Tutoring Schedule</h2>
+                            <small class="eyebrow">SLOT ADMINISTRATION</small>
+                            <h2><strong>Existing Schedule Management</strong></h2>
                         </div>
+                        <span style="display:inline-flex; align-items:center; padding:6px 12px; border-radius:999px; background:#f3f4f6; color:#374151; font-size:13px; font-weight:600; white-space:nowrap;">
+                            <?= (int) $filteredSlotCount ?> <?= (int) $filteredSlotCount === 1 ? 'slot' : 'slots' ?>
+                        </span>
                     </div>
-
                     <?php if (empty($slots)): ?>
                         <p>No tutoring slots scheduled yet. Use the form on the right to offer a slot.</p>
                     <?php else: ?>
+
+                        <form method="get" action="schedule.php" id="scheduleFilterForm" style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:14px 0 18px;">
+                            <div>
+                                <label for="filterStatus" style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Status</label>
+                                <select name="filter_status" id="filterStatus" onchange="this.form.submit()" style="width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:8px; background:#fff;">
+                                    <option value="" <?= ($filterStatus ?? '') === '' ? 'selected' : '' ?>>All statuses</option>
+                                    <option value="AVAILABLE" <?= strtoupper($filterStatus ?? '') === 'AVAILABLE' ? 'selected' : '' ?>>Available</option>
+                                    <option value="BOOKED" <?= strtoupper($filterStatus ?? '') === 'BOOKED' ? 'selected' : '' ?>>Booked</option>
+                                    <option value="UNAVAILABLE" <?= strtoupper($filterStatus ?? '') === 'UNAVAILABLE' ? 'selected' : '' ?>>Unavailable</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="filterSubject" style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Subject</label>
+                                <select name="filter_subject" id="filterSubject" onchange="this.form.submit()" style="width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:8px; background:#fff;">
+                                    <option value="" <?= ($filterSubject ?? '') === '' ? 'selected' : '' ?>>All subjects</option>
+                                    <?php foreach (($subjectOptions ?? []) as $optId => $optLabel): ?>
+                                        <option value="<?= htmlspecialchars((string) $optId) ?>" <?= (string) ($filterSubject ?? '') === (string) $optId ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($optLabel) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </form>
                         <div class="scroll">
                             <table>
-                                <thead>
-                                    <tr>
-                                        <th>Subject</th>
-                                        <th>Date</th>
-                                        <th>Time</th>
-                                        <th>Agenda</th>
-                                        <th>Status</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php foreach ($slots as $slot): ?>
-                                        <?php
-                                        $st = (string) ($slot['status'] ?? 'Available');
-                                        $stUpper = strtoupper($st);
-                                        $badge = 'ghost';
-                                        if ($stUpper === 'AVAILABLE') {
-                                            $badge = 'green';
-                                        } elseif ($stUpper === 'BOOKED') {
-                                            $badge = 'amber';
-                                        } elseif ($stUpper === 'COMPLETED') {
-                                            $badge = 'blue';
-                                        }
-                                        $subjLabel = trim(($slot['subject_code'] ?? '') . ' ' . ($slot['subject_name'] ?? ''));
-                                        ?>
+                                <table class="tutor-sched-table">
+                                    <thead>
                                         <tr>
-                                            <td><b>
-                                                    <?= htmlspecialchars($subjLabel !== '' ? $subjLabel : 'Subject #' . (int) $slot['slot_id']) ?>
-                                                </b></td>
-                                            <td>
-                                                <?= htmlspecialchars((string) ($slot['date'] ?? '')) ?>
-                                            </td>
-                                            <td>
-                                                <?= htmlspecialchars(substr((string) ($slot['time'] ?? ''), 0, 5)) ?>
-                                            </td>
-                                            <td>
-                                                <?= htmlspecialchars((string) (($slot['agenda'] ?? '') !== '' ? $slot['agenda'] : '-')) ?>
-                                            </td>
-                                            <td>
-                                                <span class="tag <?= htmlspecialchars($badge) ?>">
-                                                    <?= htmlspecialchars($st) ?>
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <?php if ($stUpper === 'AVAILABLE'): ?>
-                                                    <form method="post" action="schedule.php" style="display:inline;"
-                                                        onsubmit="return confirm('Delete this available slot?');">
-                                                        <input type="hidden" name="action" value="delete_slot">
-                                                        <input type="hidden" name="slot_id" value="<?= (int) $slot['slot_id'] ?>">
-                                                        <button type="submit" class="btn danger">Delete</button>
-                                                    </form>
-                                                <?php else: ?>
-                                                    <small>Locked</small>
-                                                <?php endif; ?>
-                                            </td>
+                                            <th>Subject</th>
+                                            <th>Date</th>
+                                            <th>START / END TIME</th>
+                                            <th>Venue</th>
+                                            <th>Agenda</th>
+                                            <th>Status</th>
+                                            <th>Action</th>
                                         </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($slots as $slot): ?>
+                                            <?php
+                                            if ($filterStatus !== '' && strtoupper(trim((string) ($slot['status'] ?? ''))) !== strtoupper($filterStatus)) {
+                                                continue;
+                                            }
+                                            if ($filterSubject !== '' && (string) ($slot['subject_id'] ?? '') !== (string) $filterSubject) {
+                                                continue;
+                                            }
+                                            $st = (string) ($slot['status'] ?? 'Available');
+                                            $stUpper = strtoupper($st);
+                                            $badge = 'ghost';
+                                            if ($stUpper === 'AVAILABLE') {
+                                                $badge = 'green';
+                                            } elseif ($stUpper === 'BOOKED') {
+                                                $badge = 'amber';
+                                            } elseif ($stUpper === 'COMPLETED') {
+                                                $badge = 'blue';
+                                            }
+                                            $subjCode = trim((string) ($slot['subject_code'] ?? ''));
+                                            $subjName = trim((string) ($slot['subject_name'] ?? ''));
+                                            $subjLabel = trim($subjCode . ' ' . $subjName);
+                                            ?>
+                                            <?php
+                                            $startRaw  = trim((string) ($slot['time'] ?? ''));
+                                            $startTs   = $startRaw !== '' ? strtotime($startRaw) : false;
+                                            $startText = $startTs ? date('g:i A', $startTs) : ($startRaw !== '' ? substr($startRaw, 0, 5) : '-');
+
+                                            $endRaw    = trim((string) ($slot['end_time'] ?? ''));
+                                            if ($endRaw === '' && preg_match('/End:\s*([^|\)]+)/i', (string) ($slot['agenda'] ?? ''), $mEnd)) {
+                                                $endRaw = trim($mEnd[1]);
+                                            }
+                                            $endTs     = $endRaw !== '' ? strtotime($endRaw) : false;
+                                            $endText   = $endTs ? date('g:i A', $endTs) : ($endRaw !== '' ? substr($endRaw, 0, 5) : '-');
+
+                                            $startEndDisplay = ($endText !== '-') ? ($startText . ' - ' . $endText) : $startText;
+                                            ?>
+                                            <?php
+                                            $rawVenueText = trim((string) ($slot['venue'] ?? ''));
+                                            $rawAgendaText = (string) ($slot['agenda'] ?? '');
+                                            $venueDisplay = $rawVenueText !== '' ? $rawVenueText : '-';
+
+                                            if ($venueDisplay === '-' && preg_match('/Venue:\s*([^\r\n]+)/i', $rawAgendaText, $mVenue)) {
+                                                $venueDisplay = trim($mVenue[1]);
+                                            }
+
+                                            $agendaTextOnly = preg_replace('/\s*\|\s*Venue:\s*[^\)\r\n]+/i', '', $rawAgendaText);
+                                            $agendaTextOnly = preg_replace('/\(?End:\s*[^|\)\r\n]+\s*\|?\s*/i', '', (string) $agendaTextOnly);
+                                            $agendaTextOnly = trim((string) $agendaTextOnly, " \t\n\r\0\x0B()");
+                                            ?>
+                                            <tr>
+                                                <td>
+                                                    <?php if ($subjCode !== '' || $subjName !== ''): ?>
+                                                        <b><?= htmlspecialchars($subjCode !== '' ? $subjCode : ('Subject #' . (int) $slot['slot_id'])) ?></b>
+                                                        <?php if ($subjName !== ''): ?>
+                                                            <div style="font-size:13px; color:#555; margin-top:2px;"><?= htmlspecialchars($subjName) ?></div>
+                                                        <?php endif; ?>
+                                                    <?php else: ?>
+                                                        <b><?= htmlspecialchars('Subject #' . (int) $slot['slot_id']) ?></b>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td><?= htmlspecialchars((string) ($slot['date'] ?? '')) ?></td>
+                                                <td><?= htmlspecialchars((string) ($startEndDisplay ?? '-')) ?></td>
+                                                <td><?= htmlspecialchars((string) ($venueDisplay ?? '-')) ?></td>
+                                                <td><?= htmlspecialchars($agendaTextOnly !== '' ? $agendaTextOnly : '-') ?></td>
+                                                <td>
+                                                    <span class="tag <?= htmlspecialchars($badge) ?>">
+                                                        <?= htmlspecialchars($st) ?>
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
+                                                        <?php if ($stUpper === 'BOOKED'): ?>
+                                                            <button
+                                                                type="button"
+                                                                class="btn view-booking-btn"
+                                                                data-subject="<?= htmlspecialchars($subjLabel !== '' ? $subjLabel : 'Subject #' . (int) $slot['slot_id']) ?>"
+                                                                data-student="<?= htmlspecialchars((string) ($slot['student_name'] ?? 'Student')) ?>"
+                                                                data-student-id="<?= htmlspecialchars((string) ($slot['student_code'] ?? '')) ?>"
+                                                                data-date="<?= htmlspecialchars((string) ($slot['date'] ?? '')) ?>"
+                                                                data-time="<?= htmlspecialchars((string) ($startEndDisplay ?? '')) ?>"
+                                                                data-venue="<?= htmlspecialchars($venueDisplay !== '-' ? $venueDisplay : 'TBA') ?>"
+                                                                data-tutor="<?= htmlspecialchars((string) ($tutorName ?? '')) ?>">
+                                                                View Booking
+                                                            </button>
+                                                        <?php endif; ?>
+
+                                                        <?php if (in_array($stUpper, ['AVAILABLE', 'UNAVAILABLE'], true)): ?>
+                                                            <?php
+                                                            $nextStatus = ($stUpper === 'AVAILABLE') ? 'Unavailable' : 'Available';
+                                                            $toggleLabel = ($stUpper === 'AVAILABLE') ? 'Mark Unavailable' : 'Mark Available';
+                                                            ?>
+                                                            <form method="post" action="schedule.php" style="margin:0;">
+                                                                <input type="hidden" name="action" value="toggle_slot_status">
+                                                                <input type="hidden" name="slot_id" value="<?= (int) $slot['slot_id'] ?>">
+                                                                <input type="hidden" name="new_status" value="<?= htmlspecialchars($nextStatus) ?>">
+                                                                <button
+                                                                    type="submit"
+                                                                    style="background:#fffdf5; color:#b45309; border:1px solid #facc15; border-radius:8px; padding:6px 12px; font-size:13px; font-weight:600; width:138px; text-align:center; cursor:pointer;">
+                                                                    <?= htmlspecialchars($toggleLabel) ?>
+                                                                </button>
+                                                            </form>
+                                                        <?php endif; ?>
+
+                                                        <?php if ($stUpper === 'AVAILABLE'): ?>
+                                                            <form method="post" action="schedule.php" style="display:inline;" onsubmit="return confirm('Delete this available slot?');">
+                                                                <input type="hidden" name="action" value="delete_slot">
+                                                                <input type="hidden" name="slot_id" value="<?= (int) $slot['slot_id'] ?>">
+                                                                <button type="submit" class="btn danger">Delete</button>
+                                                            </form>
+                                                        <?php else: ?>
+                                                            <form method="post" action="schedule.php" style="display:inline;" onsubmit="return confirm('Delete this unavailable slot?');">
+                                                                <input type="hidden" name="action" value="delete_slot">
+                                                                <input type="hidden" name="slot_id" value="<?= (int) $slot['slot_id'] ?>">
+                                                                <button type="submit" class="btn danger">Delete</button>
+                                                            </form>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
                         </div>
                     <?php endif; ?>
                 </section>
@@ -506,6 +941,84 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
     <div class="toast" role="status"></div>
 
     <script src="../assets/js/tutor.js" defer></script>
+    <div id="bookingModal" class="bm-backdrop" aria-hidden="true">
+        <div class="bm-card">
+            <button type="button" id="closeBookingModalX" class="bm-close" aria-label="Close">×</button>
+
+            <div class="bm-eyebrow">CONFIRMED SLOT BOOKING</div>
+            <h3 id="bmSubject" class="bm-subject"></h3>
+
+            <div class="bm-student-box">
+                <div id="bmInitials" class="bm-initials"></div>
+                <div>
+                    <div class="bm-student-label">Student</div>
+                    <div id="bmStudentLine" class="bm-student-line"></div>
+                </div>
+            </div>
+
+            <div class="bm-grid">
+                <div class="bm-info-box">
+                    <div class="bm-info-label">DATE</div>
+                    <div id="bmDate" class="bm-info-value"></div>
+                </div>
+                <div class="bm-info-box">
+                    <div class="bm-info-label">TIME</div>
+                    <div id="bmTime" class="bm-info-value"></div>
+                </div>
+                <div class="bm-info-box">
+                    <div class="bm-info-label">VENUE</div>
+                    <div id="bmVenue" class="bm-info-value"></div>
+                </div>
+                <div class="bm-info-box">
+                    <div class="bm-info-label">TUTOR</div>
+                    <div id="bmTutor" class="bm-info-value"></div>
+                </div>
+            </div>
+
+            <button type="button" id="bmDoneBtn" class="bm-done-btn">Done</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const modal = document.getElementById('bookingModal');
+            const closeX = document.getElementById('closeBookingModalX');
+            const doneBtn = document.getElementById('bmDoneBtn');
+
+            function getInitials(name) {
+                const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+                if (!parts.length) return 'ST';
+                return ((parts[0][0] || '') + (parts[parts.length - 1][0] || '')).toUpperCase();
+            }
+
+            document.querySelectorAll('.view-booking-btn').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    const studentName = btn.dataset.student || 'Student';
+                    const studentId = btn.dataset.studentId || '';
+                    document.getElementById('bmSubject').textContent = btn.dataset.subject || '';
+                    document.getElementById('bmInitials').textContent = getInitials(studentName);
+                    document.getElementById('bmStudentLine').textContent = studentId ? (studentName + ' · ' + studentId) : studentName;
+                    document.getElementById('bmDate').textContent = btn.dataset.date || '';
+                    document.getElementById('bmTime').textContent = btn.dataset.time || '';
+                    document.getElementById('bmVenue').textContent = btn.dataset.venue || '';
+                    document.getElementById('bmTutor').textContent = btn.dataset.tutor || '';
+                    modal.classList.add('is-open');
+                });
+            });
+
+            function closeModal() {
+                modal.classList.remove('is-open');
+            }
+
+            if (closeX) closeX.addEventListener('click', closeModal);
+            if (doneBtn) doneBtn.addEventListener('click', closeModal);
+            if (modal) {
+                modal.addEventListener('click', function(e) {
+                    if (e.target === modal) closeModal();
+                });
+            }
+        });
+    </script>
 </body>
 
 </html>
