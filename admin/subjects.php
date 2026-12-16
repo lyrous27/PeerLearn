@@ -8,6 +8,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action == 'delete') {
         $id = (int)($_POST['subject_id'] ?? 0);
         if ($id > 0) {
+            $delSlots = $conn->prepare("DELETE FROM subject_timeslots WHERE subject_id = ?");
+            $delSlots->bind_param("i", $id);
+            $delSlots->execute();
+            $delSlots->close();
+
             $stmt = $conn->prepare("DELETE FROM subject WHERE subject_id = ?");
             $stmt->bind_param("i", $id);
             $stmt->execute();
@@ -91,6 +96,27 @@ $totalSubjects = count($subjects);
     <title>PeerLearn | Subject Management</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin.css">
+
+    // for the making the edit part center
+    <style>
+        .modal.open,
+        #subModal.open {
+            position: fixed !important;
+            inset: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            z-index: 9999 !important;
+        }
+
+        .modal .modal-card,
+        #subModal .modal-card {
+            margin: 0 auto !important;
+            max-width: 520px !important;
+            width: calc(100% - 32px) !important;
+        }
+    </style>
+
 </head>
 
 <body>
@@ -160,6 +186,8 @@ $totalSubjects = count($subjects);
                                 <th>Actions</th>
                             </tr>
                         </thead>
+
+                        <!--  managing the view, edit and delete button to make it function !-->
                         <tbody>
                             <?php foreach ($subjects as $s): ?>
                                 <tr data-status="<?= $s['status'] ?>">
@@ -244,8 +272,62 @@ $totalSubjects = count($subjects);
         }
 
         function closeSubModal() {
-            document.getElementById('subModal').classList.remove('open');
+            const modal = document.getElementById('subModal');
+            if (!modal) return;
+            modal.classList.remove('open');
+            modal.style.display = 'none';
         }
+
+        document.addEventListener("click", (e) => {
+            const viewBtn = e.target.closest("#subsTable tbody tr td button.btn.ghost");
+            const editBtn = e.target.closest("#subsTable tbody tr td button.btn:not(.ghost):not(.danger)");
+
+            if (viewBtn) {
+                const tr = viewBtn.closest("tr");
+                const cells = tr ? tr.querySelectorAll("td") : [];
+                if (typeof openViewModal === "function" && cells.length >= 5) {
+                    openViewModal(
+                        `Subject Details (${cells[1].innerText.trim()})`,
+                        [
+                            ["Subject Code", cells[1].innerText.trim()],
+                            ["Subject Name", cells[2].querySelector("b")?.innerText.trim() || cells[2].innerText.trim()],
+                            ["Assigned Tutor", "Muhammad Faris Bin Hasbullah (PT-2024-001)"],
+                            ["Status", tr.dataset.status || cells[4].innerText.trim()],
+                            ["Syllabus Overview", cells[3].innerText.trim()],
+                        ]
+                    );
+                }
+                return;
+            }
+
+            if (editBtn) {
+                const tr = editBtn.closest("tr");
+                const cells = tr ? tr.querySelectorAll("td") : [];
+                const modal = document.getElementById("subModal");
+                if (!modal || !tr || cells.length < 4) return;
+
+                const actionInput = document.getElementById("subAction");
+                const idInput = document.getElementById("subId");
+                const rowId = editBtn.dataset.id || tr.querySelector('input[name="subject_id"]')?.value || "";
+
+                if (actionInput) actionInput.value = "edit";
+                if (idInput) idInput.value = rowId;
+
+                const h2 = modal.querySelector("h2");
+                if (h2) h2.textContent = `Edit Subject (${cells[1].innerText.trim()})`;
+
+                const codeEl = modal.querySelector('input[name="code"]');
+                const nameEl = modal.querySelector('input[name="name"]');
+                const descEl = modal.querySelector('textarea[name="desc"]');
+
+                if (codeEl) codeEl.value = editBtn.dataset.code || cells[1].innerText.trim();
+                if (nameEl) nameEl.value = editBtn.dataset.name || (cells[2].querySelector("b")?.innerText.trim() || "");
+                if (descEl) descEl.value = editBtn.dataset.desc || cells[3].innerText.trim();
+
+                modal.style.display = "flex";
+                modal.classList.add("open");
+            }
+        });
     </script>
     <script src="../assets/js/admin.js"></script>
 </body>
