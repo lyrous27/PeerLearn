@@ -3,10 +3,32 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/slot_functions.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: ../login.php");
     exit();
+}
+
+$bookingError = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_booking'])) {
+    $studentIdPost = (int) $_SESSION['user_id'];
+    $slotIdPost    = (int) ($_POST['slot_id'] ?? 0);
+    $budgetPost    = (float) ($_POST['budget'] ?? 25);
+    $topicPost     = trim((string) ($_POST['topic'] ?? ''));
+
+    if ($budgetPost <= 0) {
+        $bookingError = 'Please enter a valid proposed budget greater than RM 0.';
+    } else {
+        $res = createBooking($conn, $studentIdPost, $slotIdPost);
+
+        if (!empty($res['ok'])) {
+            header('Location: bookings.php?booked=' . (int) $res['booking_id']);
+            exit;
+        }
+        $bookingError = $res['error'] ?? 'Could not complete your booking.';
+    }
 }
 
 $profile = [];
@@ -377,90 +399,102 @@ foreach ($daysOrder as $dayLabel) {
                 </div>
             </section>
 
-            <div class="grid c21">
-                <section class="card">
-                    <div class="card-h">
-                        <div>
-                            <small class="eyebrow">STEP 3</small>
-                            <h2>Tutoring Rate &amp; Booking Details</h2>
+            <?php if (!empty($bookingError)): ?>
+                <div class="alert error" role="alert">
+                    <?= htmlspecialchars($bookingError, ENT_QUOTES, 'UTF-8') ?>
+                </div>
+            <?php endif; ?>
+
+            <form method="POST" action="" id="bookingForm">
+                <input type="hidden" name="tutor_id" id="tutorId" value="<?= (int)$tutorId ?>">
+                <input type="hidden" name="subject_id" id="subjectId" value="">
+                <input type="hidden" name="slot_id" id="slotId" value="">
+                <input type="hidden" name="duration_min" id="durationMin" value="0">
+                <div class="grid c21">
+                    <section class="card">
+                        <div class="card-h">
+                            <div>
+                                <small class="eyebrow">STEP 3</small>
+                                <h2>Tutoring Rate &amp; Booking Details</h2>
+                            </div>
                         </div>
-                    </div>
 
-                    <div class="box">
-                        <small>Tutor's Preferred Hourly Rate</small><br>
-                        <b>RM 25.00</b> per hour
-                    </div>
-
-                    <label>
-                        Student's Proposed Budget (RM / hour)
-                        <input type="number" id="budget" name="budget" value="25" min="0">
-                    </label>
-
-                    <label>
-                        Learning Topic / Questions for Tutor (Optional)
-                        <textarea name="topic"
-                            placeholder="Example: I need help understanding algebraic functions..."></textarea>
-                    </label>
-                </section>
-
-                <section class="card">
-                    <div class="card-h">
-                        <div>
-                            <small class="eyebrow">STEP 4</small>
-                            <h2>Review Booking Details</h2>
+                        <div class="box">
+                            <small>Tutor's Preferred Hourly Rate</small><br>
+                            <b>RM 20.00</b> per hour
                         </div>
-                    </div>
 
-                    <ul class="list">
-                        <li>
-                            <small>Selected Subject</small>
-                            <b id="sSub">-</b>
-                        </li>
+                        <label>
+                            Student's Proposed Budget (RM / hour)
+                            <input type="number" id="budget" name="budget" value="10" min="0.50" step="0.50" required>
+                        </label>
 
-                        <li>
-                            <small>Assigned Tutor</small>
-                            <b id="sTut">Muhammad Faris Bin Hasbullah</b>
-                        </li>
+                        <label>
+                            Learning Topic / Questions for Tutor (Optional)
+                            <textarea name="topic"
+                                placeholder="Example: I need help understanding algebraic functions..."></textarea>
+                        </label>
+                    </section>
 
-                        <li>
-                            <small>Selected Date</small>
-                            <b id="sDate">-</b>
-                        </li>
+                    <section class="card">
+                        <div class="card-h">
+                            <div>
+                                <small class="eyebrow">STEP 4</small>
+                                <h2>Review Booking Details</h2>
+                            </div>
+                        </div>
 
-                        <li>
-                            <small>Selected Time</small>
-                            <b id="sTime">-</b>
-                        </li>
+                        <ul class="list">
+                            <li>
+                                <small>Selected Subject</small>
+                                <b id="sSub">-</b>
+                            </li>
 
-                        <li>
-                            <small>Duration</small>
-                            <b id="sDur">-</b>
-                        </li>
+                            <li>
+                                <small>Assigned Tutor</small>
+                                <b id="sTut">Muhammad Faris Bin Hasbullah</b>
+                            </li>
 
-                        <li>
-                            <small>Session Venue</small>
-                            <b id="sVen">-</b>
-                        </li>
+                            <li>
+                                <small>Selected Date</small>
+                                <b id="sDate">-</b>
+                            </li>
 
-                        <li>
-                            <small>Proposed Hourly Rate</small>
-                            <b id="sRate">-</b>
-                        </li>
-                    </ul>
+                            <li>
+                                <small>Selected Time</small>
+                                <b id="sTime">-</b>
+                            </li>
 
-                    <div class="box total">
-                        Proposed Total <b id="sTotal">RM 0.00</b>
-                    </div>
+                            <li>
+                                <small>Duration</small>
+                                <b id="sDur">-</b>
+                            </li>
 
-                    <label class="check">
-                        <input type="checkbox" id="agree">
-                        I confirm that the booking details are correct and understand that this request remains pending
-                        until the tutor confirms it.
-                    </label>
+                            <li>
+                                <small>Session Venue</small>
+                                <b id="sVen">-</b>
+                            </li>
 
-                    <button type="button" class="btn wide" id="request" disabled>Request Booking</button>
-                </section>
-            </div>
+                            <li>
+                                <small>Proposed Hourly Rate</small>
+                                <b id="sRate">-</b>
+                            </li>
+                        </ul>
+
+                        <div class="box total">
+                            Proposed Total <b id="sTotal">RM 0.00</b>
+                        </div>
+
+                        <label class="check">
+                            <input type="checkbox" id="agree">
+                            I confirm that the booking details are correct and understand that this request remains pending
+                            until the tutor confirms it.
+                        </label>
+
+                        <button type="submit" class="btn wide" name="request_booking" id="request" disabled>Request Booking</button>
+                    </section>
+                </div>
+            </form>
 
             <footer>
                 &copy; 2026 PeerLearn · Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA)
@@ -562,10 +596,84 @@ foreach ($daysOrder as $dayLabel) {
                     e.target.matches('select[data-f="format"]')
                 ) {
                     applyFilters();
+                    const checkedSub = document.querySelector('input[name="subject"]:checked');
+                    const subHidden = document.getElementById('subjectId');
+                    if (subHidden) subHidden.value = getSelectedSubjectId() || '';
+                    if (checkedSub) {
+                        const subEl = document.getElementById('sSub');
+                        if (subEl) subEl.textContent = checkedSub.dataset.label || checkedSub.value || '-';
+                    }
+                    stUpdateSummary();
                 }
             });
 
             applyFilters();
+            let stSelectedMin = 0;
+
+            function stUpdateSummary() {
+                const rateInput = document.getElementById('budget');
+                const rate = rateInput ? (parseFloat(rateInput.value) || 0) : 0;
+
+                const slotInput = document.getElementById('slotId');
+                const hasSlot = slotInput && slotInput.value !== '';
+                const hasSubject = getSelectedSubjectId() > 0;
+                const agreed = document.getElementById('agree')?.checked || false;
+
+                const rateEl = document.getElementById('sRate');
+                if (rateEl) {
+                    rateEl.textContent = rate > 0 ? `RM ${rate.toFixed(2)} / hour` : '-';
+                }
+
+                const total = hasSlot ? rate * (stSelectedMin / 60) : 0;
+                const totalEl = document.getElementById('sTotal');
+                if (totalEl) {
+                    totalEl.textContent = `RM ${total.toFixed(2)}`;
+                }
+
+                const reqBtn = document.getElementById('request');
+                if (reqBtn) {
+                    reqBtn.disabled = !(hasSubject && hasSlot && rate > 0 && agreed);
+                }
+            }
+
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('.pickrow, button[data-slot-id], tr[data-slot-id] button');
+                const row = btn ? btn.closest('tr') : e.target.closest('tbody tr[data-slot-id]');
+                if (!row) return;
+
+                stSelectedMin = parseInt(row.dataset.min || row.dataset.duration || '0', 10) || 0;
+
+                const slotHidden = document.getElementById('slotId');
+                const durHidden = document.getElementById('durationMin');
+                const subHidden = document.getElementById('subjectId');
+
+                if (slotHidden) slotHidden.value = row.dataset.slotId || '';
+                if (durHidden) durHidden.value = stSelectedMin;
+                if (subHidden) subHidden.value = getSelectedSubjectId() || row.dataset.subjectId || '';
+
+                const setTxt = (id, val) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = val || '-';
+                };
+
+                const checkedSub = document.querySelector('input[name="subject"]:checked');
+                if (checkedSub) {
+                    setTxt('sSub', checkedSub.dataset.label || checkedSub.value || row.dataset.subjectId);
+                }
+
+                setTxt('sDate', row.dataset.date);
+                setTxt('sTime', row.dataset.time);
+                setTxt('sDur', stSelectedMin ? `${stSelectedMin} minutes` : '-');
+                setTxt('sVen', row.dataset.venue);
+
+                tableRows.forEach(r => r.classList.remove('is-selected'));
+                row.classList.add('is-selected');
+
+                stUpdateSummary();
+            });
+
+            document.getElementById('budget')?.addEventListener('input', stUpdateSummary);
+            document.getElementById('agree')?.addEventListener('change', stUpdateSummary);
         })();
     </script>
 </body>
