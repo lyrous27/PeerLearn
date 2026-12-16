@@ -72,6 +72,57 @@ if ($subjRes) {
     }
     $subjRes->free();
 }
+
+$slotsByDay = [];
+foreach ($availableSlots as $slotRow) {
+    $ts = strtotime((string) ($slotRow['date'] ?? ''));
+    if (!$ts) {
+        continue;
+    }
+
+    $dayName = date('l', $ts);
+    $bucket = in_array($dayName, ['Saturday', 'Sunday'], true) ? 'Weekend' : $dayName;
+
+    $startStr = !empty($slotRow['time']) ? date('g:i A', strtotime((string) $slotRow['time'])) : '';
+    $endStr   = !empty($slotRow['end_time']) ? date('g:i A', strtotime((string) $slotRow['end_time'])) : '';
+    $timeRange = ($startStr && $endStr) ? ($startStr . ' – ' . $endStr) : ($startStr ?: 'Scheduled');
+
+    $slotsByDay[$bucket][] = [
+        'subject_id' => (int) ($slotRow['subject_id'] ?? 0),
+        'time_range' => $timeRange,
+        'status'     => (string) ($slotRow['status'] ?? 'Available'),
+    ];
+}
+
+$daysOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Weekend'];
+$weeklyPreview = [];
+
+foreach ($daysOrder as $dayLabel) {
+    $entries = $slotsByDay[$dayLabel] ?? [];
+    $avail = array_values(array_filter(
+        $entries,
+        fn($entry) => strcasecmp((string) ($entry['status'] ?? ''), 'Available') === 0
+    ));
+
+    if (!empty($avail)) {
+        $label = count($avail) > 1
+            ? ($avail[0]['time_range'] . ' (+' . (count($avail) - 1) . ')')
+            : $avail[0]['time_range'];
+
+        $weeklyPreview[$dayLabel] = [
+            'off'    => false,
+            'label'  => $label,
+            'status' => 'Available',
+        ];
+    } else {
+        $weeklyPreview[$dayLabel] = [
+            'off'    => true,
+            'label'  => 'Not available',
+            'status' => 'Unavailable',
+        ];
+    }
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -183,76 +234,80 @@ if ($subjRes) {
                 </div>
 
                 <div class="week">
-                    <div class="">
-                        <small>Monday</small>
-                        <b>4:00 – 6:00 PM</b>
-                        <small>Available</small>
-                    </div>
-
-                    <div class="off">
-                        <small>Tuesday</small>
-                        <b>Not available</b>
-                        <small>Unavailable</small>
-                    </div>
-
-                    <div class="">
-                        <small>Wednesday</small>
-                        <b>2:00 – 5:00 PM</b>
-                        <small>Available</small>
-                    </div>
-
-                    <div class="">
-                        <small>Thursday</small>
-                        <b>4:00 – 6:00 PM</b>
-                        <small>Available</small>
-                    </div>
-
-                    <div class="">
-                        <small>Friday</small>
-                        <b>10:00 AM – 12:00 PM</b>
-                        <small>Available</small>
-                    </div>
-
-                    <div class="">
-                        <small>Weekend</small>
-                        <b>By arrangement</b>
-                        <small>Available</small>
-                    </div>
+                    <?php foreach ($weeklyPreview as $dayLabel => $info): ?>
+                        <div class="<?= $info['off'] ? 'off' : '' ?>">
+                            <small><?= htmlspecialchars($dayLabel) ?></small>
+                            <b><?= htmlspecialchars($info['label']) ?></b>
+                            <small><?= htmlspecialchars($info['status']) ?></small>
+                        </div>
+                    <?php endforeach; ?>
                 </div>
+
+                <!-- the dropdown for date and and day automatically key in from database !-->
+                <?php
+                $filterDates = [];
+                $filterDays  = [];
+                $dayOrderMap = [
+                    'Monday'    => 1,
+                    'Tuesday'   => 2,
+                    'Wednesday' => 3,
+                    'Thursday'  => 4,
+                    'Friday'    => 5,
+                    'Saturday'  => 6,
+                    'Sunday'    => 7,
+                ];
+
+                foreach ($availableSlots ?? [] as $slotItem) {
+                    $rawD = (string)($slotItem['date'] ?? '');
+                    $tsD  = $rawD !== '' ? strtotime($rawD) : false;
+                    if ($tsD) {
+                        $formattedD = date('d M Y', $tsD);
+                        $filterDates[$tsD] = $formattedD;
+
+                        $dayName = date('l', $tsD);
+                        $filterDays[$dayName] = $dayOrderMap[$dayName] ?? 99;
+                    }
+                }
+                ksort($filterDates);
+                asort($filterDays);
+                ?>
 
                 <div class="filters">
                     <label>
                         Date
                         <select data-f="date">
-                            <option>All dates</option>
-                            <option>19 Oct 2026</option>
-                            <option>21 Oct 2026</option>
-                            <option>22 Oct 2026</option>
-                            <option>23 Oct 2026</option>
+                            <option value="">All dates</option>
+                            <?php foreach ($filterDates as $formattedD): ?>
+                                <option value="<?= htmlspecialchars($formattedD, ENT_QUOTES, 'UTF-8') ?>">
+                                    <?= htmlspecialchars($formattedD, ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
                         </select>
                     </label>
 
                     <label>
                         Day
                         <select data-f="day">
-                            <option>All days</option>
-                            <option>Monday</option>
-                            <option>Wednesday</option>
-                            <option>Thursday</option>
-                            <option>Friday</option>
+                            <option value="">All days</option>
+                            <?php foreach (array_keys($filterDays) as $dayName): ?>
+                                <option value="<?= htmlspecialchars($dayName, ENT_QUOTES, 'UTF-8') ?>">
+                                    <?= htmlspecialchars($dayName, ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
                         </select>
                     </label>
 
                     <label>
                         Session format
                         <select data-f="format">
-                            <option>All formats</option>
-                            <option>In person</option>
-                            <option>Online</option>
+                            <option value="">All formats</option>
+                            <option value="In person">In person</option>
+                            <option value="Online">Online</option>
                         </select>
                     </label>
                 </div>
 
+                <!-- for the outcome data of available and unvailable schedule !-->
                 <div class="scroll">
                     <table id="sessions">
                         <thead>
@@ -268,49 +323,55 @@ if ($subjRes) {
                         </thead>
 
                         <tbody>
-                            <tr data-date="19 Oct 2026" data-day="Monday" data-time="4:00 PM – 5:00 PM" data-min="60"
-                                data-venue="UMPSA Library" data-format="In person">
-                                <td><b>19 Oct 2026</b></td>
-                                <td>Monday</td>
-                                <td>4:00 PM – 5:00 PM</td>
-                                <td>60 minutes</td>
-                                <td>UMPSA Library</td>
-                                <td><span class="tag green">Available</span></td>
-                                <td><button type="button" class="btn ghost pickrow">Select</button></td>
-                            </tr>
+                            <?php if (!empty($availableSlots)): ?>
+                                <?php foreach ($availableSlots as $slot): ?>
+                                    <?php
+                                    $rawDate   = (string)($slot['date'] ?? '');
+                                    $tsDate    = $rawDate !== '' ? strtotime($rawDate) : false;
+                                    $dateLabel = $tsDate ? date('d M Y', $tsDate) : htmlspecialchars($rawDate, ENT_QUOTES, 'UTF-8');
+                                    $dayLabel  = $tsDate ? date('l', $tsDate) : '';
 
-                            <tr data-date="21 Oct 2026" data-day="Wednesday" data-time="2:00 PM – 3:30 PM" data-min="90"
-                                data-venue="UMPSA Library" data-format="In person">
-                                <td><b>21 Oct 2026</b></td>
-                                <td>Wednesday</td>
-                                <td>2:00 PM – 3:30 PM</td>
-                                <td>90 minutes</td>
-                                <td>UMPSA Library</td>
-                                <td><span class="tag green">Available</span></td>
-                                <td><button type="button" class="btn ghost pickrow">Select</button></td>
-                            </tr>
+                                    $startFmt  = !empty($slot['time']) ? date('g:i A', strtotime((string)$slot['time'])) : '';
+                                    $endFmt    = !empty($slot['end_time']) ? date('g:i A', strtotime((string)$slot['end_time'])) : '';
+                                    $timeLabel = ($startFmt && $endFmt) ? ($startFmt . ' – ' . $endFmt) : $startFmt;
 
-                            <tr data-date="22 Oct 2026" data-day="Thursday" data-time="4:00 PM – 5:00 PM" data-min="60"
-                                data-venue="UMPSA Library" data-format="In person">
-                                <td><b>22 Oct 2026</b></td>
-                                <td>Thursday</td>
-                                <td>4:00 PM – 5:00 PM</td>
-                                <td>60 minutes</td>
-                                <td>UMPSA Library</td>
-                                <td><span class="tag green">Available</span></td>
-                                <td><button type="button" class="btn ghost pickrow">Select</button></td>
-                            </tr>
+                                    $durationMin = 0;
+                                    if ($tsDate && !empty($slot['time']) && !empty($slot['end_time'])) {
+                                        $tStart = strtotime($rawDate . ' ' . $slot['time']);
+                                        $tEnd   = strtotime($rawDate . ' ' . $slot['end_time']);
+                                        if ($tEnd > $tStart) {
+                                            $durationMin = (int)round(($tEnd - $tStart) / 60);
+                                        }
+                                    }
 
-                            <tr data-date="23 Oct 2026" data-day="Friday" data-time="10:00 AM – 11:30 AM" data-min="90"
-                                data-venue="Online" data-format="Online">
-                                <td><b>23 Oct 2026</b></td>
-                                <td>Friday</td>
-                                <td>10:00 AM – 11:30 AM</td>
-                                <td>90 minutes</td>
-                                <td>Online</td>
-                                <td><span class="tag green">Available</span></td>
-                                <td><button type="button" class="btn ghost pickrow">Select</button></td>
-                            </tr>
+                                    $venue    = trim((string)($slot['venue'] ?? ''));
+                                    $format   = (stripos($venue, 'online') !== false) ? 'Online' : 'In person';
+                                    $status   = trim((string)($slot['status'] ?? 'Available'));
+                                    $tagClass = (strcasecmp($status, 'Available') === 0) ? 'green' : 'amber';
+                                    ?>
+                                    <tr data-slot-id="<?= (int)($slot['slot_id'] ?? 0) ?>"
+                                        data-tutor-id="<?= (int)($slot['tutor_id'] ?? 0) ?>"
+                                        data-subject-id="<?= (int)($slot['subject_id'] ?? 0) ?>"
+                                        data-date="<?= htmlspecialchars($dateLabel, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-day="<?= htmlspecialchars($dayLabel, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-time="<?= htmlspecialchars($timeLabel, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-min="<?= $durationMin ?>"
+                                        data-venue="<?= htmlspecialchars($venue, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-format="<?= htmlspecialchars($format, ENT_QUOTES, 'UTF-8') ?>">
+                                        <td><b><?= htmlspecialchars($dateLabel, ENT_QUOTES, 'UTF-8') ?></b></td>
+                                        <td><?= htmlspecialchars($dayLabel, ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= htmlspecialchars($timeLabel, ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><?= $durationMin > 0 ? $durationMin . ' minutes' : '-' ?></td>
+                                        <td><?= htmlspecialchars($venue, ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td><span class="tag <?= $tagClass ?>"><?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?></span></td>
+                                        <td><button type="button" class="btn ghost pickrow">Select</button></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <tr>
+                                    <td colspan="7">No available sessions found.</td>
+                                </tr>
+                            <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
@@ -410,6 +471,103 @@ if ($subjRes) {
     <div class="toast" role="status"></div>
 
     <script src="../assets/js/student.js"></script>
+    <script>
+        (() => {
+            const slotsByDay = <?= json_encode($slotsByDay ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+            const weekBoxes = Array.from(document.querySelectorAll('.week > div'));
+            const tableRows = Array.from(document.querySelectorAll('table tbody tr[data-subject-id]'));
+
+            const dateSelect = document.querySelector('select[data-f="date"]');
+            const daySelect = document.querySelector('select[data-f="day"]');
+            const formatSelect = document.querySelector('select[data-f="format"]');
+
+            function getSelectedSubjectId() {
+                const checked = document.querySelector('input[name="subject"]:checked');
+                if (!checked) return 0;
+                return parseInt(checked.dataset.subjectId || '0', 10) || 0;
+            }
+
+            function getFilterValues() {
+                const dateVal = (dateSelect && !dateSelect.value.toLowerCase().startsWith('all ')) ? dateSelect.value.trim() : '';
+                const dayVal = (daySelect && !daySelect.value.toLowerCase().startsWith('all ')) ? daySelect.value.trim() : '';
+                const formatVal = (formatSelect && !formatSelect.value.toLowerCase().startsWith('all ')) ? formatSelect.value.trim() : '';
+                return {
+                    dateVal,
+                    dayVal,
+                    formatVal
+                };
+            }
+
+            function updateWeeklyPreview(subjectId) {
+                weekBoxes.forEach((box) => {
+                    const smalls = box.querySelectorAll('small');
+                    const dayLabel = (smalls[0] ? smalls[0].textContent : '').trim();
+                    const timeEl = box.querySelector('b');
+                    const statusEl = smalls[1];
+                    if (!dayLabel || !timeEl || !statusEl) return;
+
+                    const dayEntries = (slotsByDay[dayLabel] || []).filter((entry) => {
+                        return !subjectId || parseInt(entry.subject_id || 0, 10) === subjectId;
+                    });
+
+                    const avail = dayEntries.filter((e) => String(e.status || '').toLowerCase() === 'available');
+                    if (avail.length > 0) {
+                        box.classList.remove('off');
+                        timeEl.textContent = avail.length > 1 ?
+                            `${avail[0].time_range} (+${avail.length - 1})` :
+                            avail[0].time_range;
+                        statusEl.textContent = 'Available';
+                    } else {
+                        box.classList.add('off');
+                        timeEl.textContent = 'Not available';
+                        statusEl.textContent = 'Unavailable';
+                    }
+                });
+            }
+
+            function filterTable() {
+                const subjectId = getSelectedSubjectId();
+                const {
+                    dateVal,
+                    dayVal,
+                    formatVal
+                } = getFilterValues();
+
+                tableRows.forEach((row) => {
+                    const rowSubId = parseInt(row.dataset.subjectId || '0', 10) || 0;
+                    const rowDate = (row.dataset.date || '').trim();
+                    const rowDay = (row.dataset.day || '').trim();
+                    const rowFormat = (row.dataset.format || '').trim();
+
+                    const matchSubject = !subjectId || rowSubId === subjectId;
+                    const matchDate = !dateVal || rowDate === dateVal;
+                    const matchDay = !dayVal || rowDay.toLowerCase() === dayVal.toLowerCase();
+                    const matchFormat = !formatVal || rowFormat.toLowerCase() === formatVal.toLowerCase();
+
+                    row.style.display = (matchSubject && matchDate && matchDay && matchFormat) ? '' : 'none';
+                });
+            }
+
+            function applyFilters() {
+                const subjectId = getSelectedSubjectId();
+                updateWeeklyPreview(subjectId);
+                filterTable();
+            }
+
+            document.addEventListener('change', (e) => {
+                if (
+                    e.target.matches('input[name="subject"]') ||
+                    e.target.matches('select[data-f="date"]') ||
+                    e.target.matches('select[data-f="day"]') ||
+                    e.target.matches('select[data-f="format"]')
+                ) {
+                    applyFilters();
+                }
+            });
+
+            applyFilters();
+        })();
+    </script>
 </body>
 
 </html>
