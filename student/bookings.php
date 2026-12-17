@@ -53,11 +53,13 @@ $sql = "SELECT
             s.venue,
             sub.subject_code,
             sub.subject_name,
-            up.full_name AS tutor_name
+            up.full_name AS tutor_name,
+            t.hourly_rate AS tutor_rate
         FROM booking_attendance ba
         INNER JOIN subject_timeslots s ON s.slot_id = ba.slot_id
         LEFT JOIN subject sub ON sub.subject_id = s.subject_id
         LEFT JOIN user_profiles up ON up.user_id = s.tutor_id
+        LEFT JOIN tutor t ON t.user_id = s.tutor_id
         WHERE ba.student_id = ?
         ORDER BY ba.booking_id DESC";
 
@@ -341,8 +343,11 @@ if ($stmt) {
                                             data-code="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"
                                             data-date="<?= htmlspecialchars($dataDate, ENT_QUOTES, 'UTF-8') ?>"
                                             data-time="<?= htmlspecialchars($dataTime, ENT_QUOTES, 'UTF-8') ?>"
-                                            data-status="<?= htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8') ?>">
-                                            <td><b><?= htmlspecialchars($displayId, ENT_QUOTES, 'UTF-8') ?></b></td>
+                                            data-status="<?= htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-tutor="<?= htmlspecialchars(trim((string) ($b['tutor_name'] ?? 'Assigned Tutor')), ENT_QUOTES, 'UTF-8') ?>"
+                                            data-venue="<?= htmlspecialchars(trim((string) ($b['venue'] ?? '-')), ENT_QUOTES, 'UTF-8') ?>"
+                                            data-rate="<?= htmlspecialchars(trim((string) ($b['tutor_rate'] ?? '')), ENT_QUOTES, 'UTF-8') ?>"
+                                            data-mins="<?= (int) ($mins ?? 0) ?>">
                                             <td><b><?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?></b><br><small><?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?></small></td>
                                             <td><?= htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8') ?><br><small><?= htmlspecialchars($dayText, ENT_QUOTES, 'UTF-8') ?></small></td>
                                             <td><?= htmlspecialchars($timeRange, ENT_QUOTES, 'UTF-8') ?><br><small><?= htmlspecialchars($durText, ENT_QUOTES, 'UTF-8') ?></small></td>
@@ -355,10 +360,9 @@ if ($stmt) {
                                 <?php endif; ?>
                             </tbody>
                         </table>
-                    </div>
                 </section>
 
-                <section class="card">
+                <section class="card" id="printDetailsCard">
                     <div class="card-h">
                         <div>
                             <small class="eyebrow">SELECTED RECORD</small>
@@ -370,9 +374,8 @@ if ($stmt) {
 
                     <div class="box">
                         <small>Assigned Peer Tutor</small><br>
-                        <b>Muhammad Faris Bin Hasbullah</b>
+                        <b id="dTutor">-</b>
                     </div>
-
                     <ul class="list">
                         <li>
                             <small>Booking ID</small>
@@ -408,7 +411,7 @@ if ($stmt) {
                     </div>
 
                     <div class="notice">
-                        <b>Cancellation Policy Notice</b><br>
+                        <b>🕒 Cancellation Policy Notice</b><br>
                         Cancellation requests must be submitted at least 2 days before the session and are subject to
                         tutor approval.
                     </div>
@@ -437,7 +440,330 @@ if ($stmt) {
 
     <div class="toast" role="status"></div>
 
-    <script src="../assets/js/student.js"></script>
+    <style>
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 12mm;
+            }
+
+            /* Hide all elements by default in print mode */
+            body * {
+                display: none !important;
+            }
+
+            /* Restore visibility and layout only along the path to #printDetailsCard */
+            html,
+            body,
+            body:has(#printDetailsCard) .wrap,
+            body:has(#printDetailsCard) main,
+            body:has(#printDetailsCard) .grid.c21 {
+                display: block !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+            }
+
+            #printDetailsCard,
+            #printDetailsCard * {
+                display: revert !important;
+            }
+
+            /* Keep action buttons hidden when printing */
+            #printDetailsCard #cancel,
+            #printDetailsCard .grid.c2,
+            #printDetailsCard button {
+                display: none !important;
+            }
+
+            /* Format the Booking Details Panel cleanly for printing */
+            #printDetailsCard {
+                display: block !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                box-shadow: none !important;
+                border: 1px solid #e5e7eb !important;
+                padding: 20px !important;
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+
+            /* Align each list item so label is on the left and value is on the right */
+            #printDetailsCard ul.list {
+                display: block !important;
+                list-style: none !important;
+                margin: 12px 0 !important;
+                padding: 0 !important;
+            }
+
+            #printDetailsCard ul.list li {
+                display: flex !important;
+                justify-content: space-between !important;
+                align-items: center !important;
+                gap: 16px !important;
+                padding: 10px 0 !important;
+                border-bottom: 1px solid #eef0f3 !important;
+            }
+
+            #printDetailsCard ul.list li small {
+                text-align: left !important;
+                flex: 0 0 auto !important;
+            }
+
+            #printDetailsCard ul.list li b {
+                text-align: right !important;
+                margin-left: auto !important;
+            }
+
+            /* Spread lifecycle steps evenly across 4 columns when printing */
+            #printDetailsCard #life {
+                display: flex !important;
+                justify-content: space-between !important;
+                align-items: flex-start !important;
+                gap: 12px !important;
+                margin: 16px 0 !important;
+                padding: 12px 0 !important;
+                width: 100% !important;
+            }
+
+            #printDetailsCard #life span {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                text-align: center !important;
+                flex: 1 1 0 !important;
+                font-size: 12px !important;
+                line-height: 1.3 !important;
+            }
+        }
+    </style>
+
+    <script src="../assets/js/student.js?v=2"></script>
+    <script>
+        (function() {
+            const bookingsTable = document.getElementById("bookings");
+            if (!bookingsTable) return;
+
+            const tbody = bookingsTable.querySelector("tbody");
+            const searchInput = document.getElementById("bSearch");
+            const subjectFilter = document.getElementById("subjectFilter");
+            const pills = Array.from(document.querySelectorAll(".pills .btn.pill"));
+            const pagerInfo = document.getElementById("pagerInfo");
+            const pagerBtns = document.getElementById("pagerBtns");
+
+            const dId = document.getElementById("dId");
+            const dCourse = document.getElementById("dCourse");
+            const dDate = document.getElementById("dDate");
+            const dTime = document.getElementById("dTime");
+            const dStatus = document.getElementById("dStatus");
+            const dTutor = document.getElementById("dTutor");
+            const dVen = document.getElementById("dVen");
+
+            const rows = tbody ? Array.from(tbody.querySelectorAll("tr[data-id]")) : [];
+            const perPage = 4;
+            let currentPage = 1;
+            let activeStatus = "all";
+            let currentSlipData = null;
+
+            function showDetails(row) {
+                if (!row) return;
+                const status = (row.dataset.status || "").trim();
+
+                if (dId) dId.textContent = row.dataset.id || "-";
+                if (dCourse) dCourse.textContent = row.dataset.course || "-";
+                if (dDate) dDate.textContent = row.dataset.date || "-";
+                if (dTime) dTime.textContent = row.dataset.time || "-";
+                if (dTutor) dTutor.textContent = row.dataset.tutor || "-";
+                if (dVen) dVen.textContent = row.dataset.venue || "-";
+
+                if (dRate) {
+                    const rawRate = (row.dataset.rate || "").trim();
+                    const mins = Number(row.dataset.mins || 0);
+                    const hourly = parseFloat(rawRate.replace(/[^\d.]/g, ""));
+
+                    if (!Number.isFinite(hourly)) {
+                        dRate.textContent = rawRate || "-";
+                    } else if (mins > 0) {
+                        const total = hourly * (mins / 60);
+                        dRate.textContent = `RM ${total.toFixed(2)}`;
+                    } else {
+                        dRate.textContent = `RM ${hourly.toFixed(2)} / hour`;
+                    }
+                }
+
+                if (dStatus) {
+                    dStatus.textContent = status;
+                    const s = status.toLowerCase();
+                    dStatus.className = "tag " + (
+                        s === "confirmed" ? "green" :
+                        s === "completed" ? "blue" :
+                        s === "cancelled" ? "red" : "amber"
+                    );
+                    const rawRate = (row.dataset.rate || "").trim();
+                    const mins = Number(row.dataset.mins || 0);
+                    const hourly = parseFloat(rawRate.replace(/[^\d.]/g, ""));
+                    const validRate = Number.isFinite(hourly) ? hourly : 0;
+                    const total = mins > 0 ? validRate * (mins / 60) : 0;
+
+                    currentSlipData = {
+                        bookingId: (row.dataset.code || row.dataset.id || "-").trim(),
+                        course: (row.dataset.course || "-").trim(),
+                        tutor: (row.dataset.tutor || "-").trim(),
+                        date: (row.dataset.date || "-").trim(),
+                        timeAndDuration: (row.dataset.time || "-").trim(),
+                        venue: (row.dataset.venue || "-").trim(),
+                        rate: validRate,
+                        total: total,
+                        status: status || "-"
+                    };
+                }
+            }
+
+            function getFilteredRows() {
+                const q = searchInput ? searchInput.value.trim().toLowerCase() : "";
+                const subRaw = subjectFilter ? subjectFilter.value.trim().toLowerCase() : "";
+
+                return rows.filter(function(row) {
+                    const rowId = (row.dataset.id || "").toLowerCase();
+                    const rowCode = (row.dataset.code || "").trim().toLowerCase();
+                    const rowCourse = (row.dataset.course || "").trim().toLowerCase();
+                    const rowStatus = (row.dataset.status || "").trim().toLowerCase();
+
+                    const matchStatus = (activeStatus === "all") || (rowStatus === activeStatus);
+                    const matchSubject = !subRaw || rowCode === subRaw || rowCourse.includes(subRaw);
+                    const matchSearch = !q || rowId.includes(q) || rowCode.includes(q) || rowCourse.includes(q);
+
+                    return matchStatus && matchSubject && matchSearch;
+                });
+            }
+
+            function renderPagination(total, totalPages) {
+                if (pagerInfo) {
+                    if (total === 0) {
+                        pagerInfo.textContent = "Showing 0-0 of 0";
+                    } else {
+                        const start = (currentPage - 1) * perPage + 1;
+                        const end = Math.min(currentPage * perPage, total);
+                        pagerInfo.textContent = "Showing " + start + "-" + end + " of " + total;
+                    }
+                }
+
+                if (!pagerBtns) return;
+                pagerBtns.innerHTML = "";
+                if (totalPages <= 1) return;
+
+                for (let i = 1; i <= totalPages; i++) {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "btn " + (i === currentPage ? "primary" : "ghost");
+                    btn.textContent = String(i);
+                    btn.addEventListener("click", function() {
+                        currentPage = i;
+                        renderTable();
+                    });
+                    pagerBtns.appendChild(btn);
+                }
+            }
+
+            function renderTable() {
+                const matched = getFilteredRows();
+                const total = matched.length;
+                const totalPages = Math.max(1, Math.ceil(total / perPage));
+                if (currentPage > totalPages) currentPage = totalPages;
+
+                rows.forEach(function(row) {
+                    row.style.display = "none";
+                });
+
+                const startIdx = (currentPage - 1) * perPage;
+                matched.slice(startIdx, startIdx + perPage).forEach(function(row) {
+                    row.style.display = "";
+                });
+
+                renderPagination(total, totalPages);
+            }
+
+            // Status pills (uses .on class and data-s attribute from bookings.php)
+            pills.forEach(function(pill) {
+                pill.addEventListener("click", function() {
+                    pills.forEach(function(p) {
+                        p.classList.remove("on");
+                    });
+                    pill.classList.add("on");
+                    activeStatus = (pill.dataset.s || pill.textContent || "all").trim().toLowerCase();
+                    currentPage = 1;
+                    renderTable();
+                });
+            });
+
+            // Search & subject dropdown
+            if (searchInput) {
+                searchInput.addEventListener("input", function() {
+                    currentPage = 1;
+                    renderTable();
+                });
+            }
+            if (subjectFilter) {
+                subjectFilter.addEventListener("change", function() {
+                    currentPage = 1;
+                    renderTable();
+                });
+            }
+
+            // Click "View details" button on any row
+            if (tbody) {
+                tbody.addEventListener("click", function(e) {
+                    const btn = e.target.closest(".view");
+                    if (!btn) return;
+                    showDetails(btn.closest("tr[data-id]"));
+                });
+            }
+
+            // Initial render + auto-load the first booking into the panel
+            renderTable();
+            if (rows.length > 0) showDetails(rows[0]);
+
+            document.addEventListener("click", function(e) {
+                const slipBtn = e.target.closest("#downloadSlipBtn, button");
+                if (!slipBtn) return;
+                if (slipBtn.id !== "downloadSlipBtn" && !/download\s*slip/i.test(slipBtn.textContent || "")) {
+                    return;
+                }
+                if (!currentSlipData) return;
+
+                e.preventDefault();
+
+                const slipText = [
+                    "PeerLearn UMPSA Booking Slip",
+                    `Booking ID: ${currentSlipData.bookingId}`,
+                    `Course / Subject: ${currentSlipData.course}`,
+                    `Assigned Peer Tutor: ${currentSlipData.tutor}`,
+                    `Session Date: ${currentSlipData.date}`,
+                    `Session Time & Duration: ${currentSlipData.timeAndDuration}`,
+                    `Confirmed Venue: ${currentSlipData.venue}`,
+                    `Tutor Rate: RM ${currentSlipData.rate.toFixed(2)} / hour`,
+                    `Session Estimation: RM ${currentSlipData.total.toFixed(2)}`,
+                    `Booking Status: ${currentSlipData.status}`
+                ].join("\n");
+
+                const safeFileId = currentSlipData.bookingId.replace(/[^a-zA-Z0-9_-]/g, "") || "booking";
+                const blob = new Blob([slipText], {
+                    type: "text/plain;charset=utf-8"
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `${safeFileId}-booking-slip.txt`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            });
+        })();
+    </script>
 </body>
 
 </html>
