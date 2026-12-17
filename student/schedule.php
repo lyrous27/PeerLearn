@@ -47,10 +47,11 @@ if (!empty($_SESSION['user_id'])) {
 }
 
 $availableSlots = [];
-$slotSql = "SELECT s.*, sub.subject_code, sub.subject_name, sub.description, up.full_name AS tutor_name
+$slotSql = "SELECT s.*, sub.subject_code, sub.subject_name, sub.description, up.full_name AS tutor_name, t.hourly_rate
             FROM subject_timeslots s
             LEFT JOIN subject sub ON sub.subject_id = s.subject_id
             LEFT JOIN user_profiles up ON up.user_id = s.tutor_id
+            LEFT JOIN tutor t ON t.user_id = s.tutor_id
             WHERE UPPER(s.`status`) = 'AVAILABLE'
             ORDER BY s.`date` ASC, s.`time` ASC";
 $slotRes = $conn->query($slotSql);
@@ -59,6 +60,14 @@ if ($slotRes) {
         $availableSlots[] = $slotRow;
     }
     $slotRes->free();
+}
+
+$defaultHourlyRate = 20.00;
+foreach ($availableSlots as $slotItem) {
+    if (isset($slotItem['hourly_rate']) && is_numeric($slotItem['hourly_rate']) && (float) $slotItem['hourly_rate'] > 0) {
+        $defaultHourlyRate = (float) $slotItem['hourly_rate'];
+        break;
+    }
 }
 
 $primaryTutorName = 'Muhammad Faris Bin Hasbullah';
@@ -110,9 +119,11 @@ foreach ($availableSlots as $slotRow) {
     $timeRange = ($startStr && $endStr) ? ($startStr . ' – ' . $endStr) : ($startStr ?: 'Scheduled');
 
     $slotsByDay[$bucket][] = [
-        'subject_id' => (int) ($slotRow['subject_id'] ?? 0),
-        'time_range' => $timeRange,
-        'status'     => (string) ($slotRow['status'] ?? 'Available'),
+        'subject_id'  => (int) ($slotRow['subject_id'] ?? 0),
+        'tutor_id'    => (int) ($slotRow['tutor_id'] ?? 0),
+        'hourly_rate' => isset($slotRow['hourly_rate']) && is_numeric($slotRow['hourly_rate']) ? (float) $slotRow['hourly_rate'] : 0.0,
+        'time_range'  => $timeRange,
+        'status'      => (string) ($slotRow['status'] ?? 'Available'),
     ];
 }
 
@@ -374,6 +385,7 @@ foreach ($daysOrder as $dayLabel) {
                                     <tr data-slot-id="<?= (int)($slot['slot_id'] ?? 0) ?>"
                                         data-tutor-id="<?= (int)($slot['tutor_id'] ?? 0) ?>"
                                         data-subject-id="<?= (int)($slot['subject_id'] ?? 0) ?>"
+                                        data-rate="<?= htmlspecialchars((string)($slot['hourly_rate'] ?? $defaultHourlyRate ?? 20.00), ENT_QUOTES, 'UTF-8') ?>"
                                         data-date="<?= htmlspecialchars($dateLabel, ENT_QUOTES, 'UTF-8') ?>"
                                         data-day="<?= htmlspecialchars($dayLabel, ENT_QUOTES, 'UTF-8') ?>"
                                         data-time="<?= htmlspecialchars($timeLabel, ENT_QUOTES, 'UTF-8') ?>"
@@ -421,7 +433,7 @@ foreach ($daysOrder as $dayLabel) {
 
                         <div class="box">
                             <small>Tutor's Preferred Hourly Rate</small><br>
-                            <b>RM 20.00</b> per hour
+                            <b>RM <span id="tutorPreferredRate"><?= htmlspecialchars(number_format($defaultHourlyRate, 2), ENT_QUOTES, 'UTF-8') ?></span></b> per hour
                         </div>
 
                         <label>
@@ -508,6 +520,7 @@ foreach ($daysOrder as $dayLabel) {
     <script>
         (() => {
             const slotsByDay = <?= json_encode($slotsByDay ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+            const tutorHourlyRate = <?= json_encode((float) ($tutorHourlyRate ?? 20.00)) ?>;
             const weekBoxes = Array.from(document.querySelectorAll('.week > div'));
             const tableRows = Array.from(document.querySelectorAll('table tbody tr[data-subject-id]'));
 
@@ -609,19 +622,18 @@ foreach ($daysOrder as $dayLabel) {
 
             applyFilters();
             let stSelectedMin = 0;
+            let stSelectedRate = 0;
 
             function stUpdateSummary() {
-                const rateInput = document.getElementById('budget');
-                const rate = rateInput ? (parseFloat(rateInput.value) || 0) : 0;
-
                 const slotInput = document.getElementById('slotId');
-                const hasSlot = slotInput && slotInput.value !== '';
+                const hasSlot = Boolean(slotInput && slotInput.value !== '');
                 const hasSubject = getSelectedSubjectId() > 0;
                 const agreed = document.getElementById('agree')?.checked || false;
+                const rate = hasSlot ? stSelectedRate : 0;
 
-                const rateEl = document.getElementById('sRate');
-                if (rateEl) {
-                    rateEl.textContent = rate > 0 ? `RM ${rate.toFixed(2)} / hour` : '-';
+                const durEl = document.getElementById('sDur');
+                if (durEl) {
+                    durEl.textContent = hasSlot && stSelectedMin > 0 ? `${stSelectedMin} minutes` : '-';
                 }
 
                 const total = hasSlot ? rate * (stSelectedMin / 60) : 0;
@@ -642,6 +654,12 @@ foreach ($daysOrder as $dayLabel) {
                 if (!row) return;
 
                 stSelectedMin = parseInt(row.dataset.min || row.dataset.duration || '0', 10) || 0;
+                stSelectedRate = parseFloat(row.dataset.rate || '0') || 0;
+
+                const preferredRateEl = document.getElementById('tutorPreferredRate');
+                if (preferredRateEl && stSelectedRate > 0) {
+                    preferredRateEl.textContent = stSelectedRate.toFixed(2);
+                }
 
                 const slotHidden = document.getElementById('slotId');
                 const durHidden = document.getElementById('durationMin');
