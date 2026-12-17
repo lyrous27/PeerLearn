@@ -147,13 +147,13 @@ if ($stmtUpcomingList) {
     <small>TUTOR NAVIGATION</small>
 
     <nav>
-            <a href="dashboard.php" class="active"><i>▦</i>Dashboard</a>
-            <a href="profile.php"><i>☺</i>Manage Tutor Profile</a>
-            <a href="schedule.php"><i>◷</i>Manage Schedule</a>
-            <a href="bookings.php"><i>▤</i>Manage Bookings</a>
-            <a href="attendance.php"><i>✓</i>Attendance Management</a>
-            <a href="materials.php"><i>📄</i>Learning Materials</a>
-        </nav>
+      <a href="dashboard.php" class="active"><i>▦</i>Dashboard</a>
+      <a href="profile.php"><i>☺</i>Manage Tutor Profile</a>
+      <a href="schedule.php"><i>◷</i>Manage Schedule</a>
+      <a href="bookings.php"><i>▤</i>Manage Bookings</a>
+      <a href="attendance.php"><i>✓</i>Attendance Management</a>
+      <a href="materials.php"><i>📄</i>Learning Materials</a>
+    </nav>
 
     <div class="help-box">
       <b>Need help?</b><br>
