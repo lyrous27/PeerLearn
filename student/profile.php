@@ -182,6 +182,9 @@ $avatarUrl = !empty($profile['profile_photo'])
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | My Profile</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
     <style>
         .sec1-edit-btn {
@@ -259,6 +262,19 @@ $avatarUrl = !empty($profile['profile_photo'])
             opacity: 1;
             transform: translateY(0);
         }
+
+        .top {
+            width: 100%;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .me {
+            margin-left: auto !important;
+            flex-shrink: 0;
+        }
     </style>
 </head>
 
@@ -289,6 +305,7 @@ $avatarUrl = !empty($profile['profile_photo'])
     </aside>
 
     <div class="wrap">
+        <?php $hideHeaderSearch = true; ?>
         <?php require_once __DIR__ . '/../includes/student_header.php'; ?>
 
         <main>
@@ -491,7 +508,7 @@ $avatarUrl = !empty($profile['profile_photo'])
     <div class="toast" role="status" data-saved="<?= isset($_GET['saved']) && $_GET['saved'] === '1' ? '1' : '0' ?>">
     </div>
 
-    <script src="../assets/js/student.js" defer></script>
+    <script src="../assets/js/student.js?v=2" defer></script>
 </body>
 
 </html>

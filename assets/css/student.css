@@ -127,7 +127,7 @@ hr {
   padding: 0 24px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   position: sticky;
   top: 0;
@@ -138,6 +138,8 @@ hr {
   margin: 0;
 }
 .me {
+  margin-left:auto;
+  flex-shrink: 0;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -521,6 +523,16 @@ figcaption {
 .pick small,
 .pick b {
   display: block;
+}
+.pick > span {
+  display: block;
+  flex: 1;
+}
+.pick > span small:last-child {
+display: block ;
+margin-top: 4px;
+font-size: 12px;
+line-height: 14px;
 }
 .check {
   font-weight: 400;

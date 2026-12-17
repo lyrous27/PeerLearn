@@ -8,6 +8,117 @@ if (!isset($_SESSION['user_id'])) {
     header("Location: ../login.php");
     exit();
 }
+
+$studentId = (int) $_SESSION['user_id'];
+
+$studentProfile = [];
+$profStmt = $conn->prepare("SELECT full_name, matric_no, faculty, programme, semester FROM user_profiles WHERE user_id = ? LIMIT 1");
+if ($profStmt) {
+    $profStmt->bind_param('i', $studentId);
+    $profStmt->execute();
+    $profRes = $profStmt->get_result();
+    if ($profRes && $profRow = $profRes->fetch_assoc()) {
+        $studentProfile = $profRow;
+    }
+    $profStmt->close();
+}
+
+$studentName    = trim((string) ($studentProfile['full_name'] ?? ''));
+$studentMatric  = trim((string) ($studentProfile['matric_no'] ?? ''));
+$studentSem    = trim((string) ($studentProfile['semester'] ?? ''));
+$studentFaculty = trim((string) ($studentProfile['faculty'] ?? ''));
+$studentProg    = trim((string) ($studentProfile['programme'] ?? ''));
+
+$bookings = [];
+$counts = [
+    'total'     => 0,
+    'pending'   => 0,
+    'confirmed' => 0,
+    'completed' => 0,
+    'cancelled' => 0,
+];
+$subjectOptions = [];
+
+$sql = "SELECT
+            ba.booking_id,
+            ba.slot_id,
+            ba.booking_status,
+            ba.attendance_status,
+            ba.payment_status,
+            s.tutor_id,
+            s.subject_id,
+            s.date,
+            s.time,
+            s.end_time,
+            s.venue,
+            sub.subject_code,
+            sub.subject_name,
+            up.full_name AS tutor_name
+        FROM booking_attendance ba
+        INNER JOIN subject_timeslots s ON s.slot_id = ba.slot_id
+        LEFT JOIN subject sub ON sub.subject_id = s.subject_id
+        LEFT JOIN user_profiles up ON up.user_id = s.tutor_id
+        WHERE ba.student_id = ?
+        ORDER BY ba.booking_id DESC";
+
+$stmt = $conn->prepare($sql);
+if ($stmt) {
+    $stmt->bind_param('i', $studentId);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($row = $res->fetch_assoc()) {
+        $bookings[] = $row;
+        $counts['total']++;
+
+        $st = strtoupper(trim((string) ($row['booking_status'] ?? '')));
+        if ($st === 'PENDING') {
+            $counts['pending']++;
+        } elseif ($st === 'CONFIRMED') {
+            $counts['confirmed']++;
+        } elseif ($st === 'COMPLETED') {
+            $counts['completed']++;
+        } elseif ($st === 'CANCELLED') {
+            $counts['cancelled']++;
+        }
+
+        $code = trim((string) ($row['subject_code'] ?? ''));
+        if ($code !== '' && !in_array($code, $subjectOptions, true)) {
+            $subjectOptions[] = $code;
+        }
+    }
+    $stmt->close();
+
+    $subjects = [];
+
+    // 1. Pull subjects from the `subject` table using $conn (mysqli)
+    if (isset($conn) && $conn instanceof mysqli) {
+        $resSubj = $conn->query("SELECT subject_code, subject_name FROM subject ORDER BY subject_code ASC");
+        if ($resSubj) {
+            while ($rowSubj = $resSubj->fetch_assoc()) {
+                $subjects[] = $rowSubj;
+            }
+            $resSubj->free();
+        }
+    }
+
+    // 2. Fallback to subjects already present in $bookings if needed
+    if (empty($subjects) && !empty($bookings) && is_array($bookings)) {
+        $seenCodes = [];
+        foreach ($bookings as $b) {
+            $code = trim((string) (($b['subject_code'] ?? $b['code'] ?? '')));
+            $name = trim((string) (($b['subject_name'] ?? $b['subject_title'] ?? $b['name'] ?? '')));
+            if ($code === '' || isset($seenCodes[$code])) {
+                continue;
+            }
+            $seenCodes[$code] = true;
+            $subjects[] = [
+                'subject_code' => $code,
+                'subject_name' => $name,
+            ];
+        }
+    }
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -62,19 +173,19 @@ if (!isset($_SESSION['user_id'])) {
                     </p>
                 </div>
 
-                <span class="chip">Semester 0 · 2026/2027</span>
+                <span class="chip">Semester <?= htmlspecialchars($studentSem !== '' ? $studentSem : '-', ENT_QUOTES, 'UTF-8') ?> · 2026/2027</span>
             </div>
 
             <section class="card">
                 <div class="card-h">
                     <div>
                         <small class="eyebrow">STUDENT INFORMATION</small>
-                        <h2>Ahmad Daniel</h2>
+                        <h2><?= htmlspecialchars($studentName !== '' ? $studentName : 'Student', ENT_QUOTES, 'UTF-8') ?></h2>
                     </div>
                 </div>
 
                 <p>
-                    CB21045 · Universiti Malaysia Pahang Al-Sultan Abdullah · Semester 0, 2026/2027
+                    <?= htmlspecialchars($studentMatric !== '' ? $studentMatric : '-', ENT_QUOTES, 'UTF-8') ?> · Universiti Malaysia Pahang Al-Sultan Abdullah · Semester <?= htmlspecialchars($studentSem !== '' ? $studentSem : '-', ENT_QUOTES, 'UTF-8') ?>, 2026/2027
                 </p>
             </section>
 
@@ -83,7 +194,7 @@ if (!isset($_SESSION['user_id'])) {
                     <i class="blue">▤</i>
                     <div>
                         <small>Total Bookings</small>
-                        <strong>6</strong>
+                        <strong><?= (int) $counts['total'] ?></strong>
                         <small>All booking records</small>
                     </div>
                 </div>
@@ -92,7 +203,7 @@ if (!isset($_SESSION['user_id'])) {
                     <i class="amber">◷</i>
                     <div>
                         <small>Pending Bookings</small>
-                        <strong>1</strong>
+                        <strong><?= (int) $counts['pending'] ?></strong>
                         <small>Awaiting tutor review</small>
                     </div>
                 </div>
@@ -101,7 +212,7 @@ if (!isset($_SESSION['user_id'])) {
                     <i class="blue">✓</i>
                     <div>
                         <small>Confirmed Bookings</small>
-                        <strong>2</strong>
+                        <strong><?= (int) $counts['confirmed'] ?></strong>
                         <small>Ready for your session</small>
                     </div>
                 </div>
@@ -110,7 +221,7 @@ if (!isset($_SESSION['user_id'])) {
                     <i class="green">✓</i>
                     <div>
                         <small>Completed Bookings</small>
-                        <strong>2</strong>
+                        <strong><?= (int) $counts['completed'] ?></strong>
                         <small>Sessions completed</small>
                     </div>
                 </div>
@@ -137,11 +248,19 @@ if (!isset($_SESSION['user_id'])) {
 
                     <label>
                         Subject
-                        <select id="bSub">
-                            <option>All subjects</option>
-                            <option>BUM1113</option>
-                            <option>BUM1223</option>
-                            <option>BSP1123</option>
+                        <select id="subjectFilter" name="subject" class="input">
+                            <option value="">All subjects</option>
+                            <?php foreach ((array) ($subjects ?? []) as $subj): ?>
+                                <?php
+                                $subjCode = trim((string) (($subj['subject_code'] ?? $subj['code'] ?? '')));
+                                $subjName = trim((string) (($subj['subject_name'] ?? $subj['name'] ?? '')));
+                                if ($subjCode === '') continue;
+                                $optionLabel = $subjName !== '' ? ($subjCode . ' · ' . $subjName) : $subjCode;
+                                ?>
+                                <option value="<?= htmlspecialchars($subjCode, ENT_QUOTES, 'UTF-8') ?>">
+                                    <?= htmlspecialchars($optionLabel, ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
                         </select>
                     </label>
                 </div>
@@ -170,83 +289,70 @@ if (!isset($_SESSION['user_id'])) {
                             </thead>
 
                             <tbody>
-                                <tr data-id="PL-2026-014" data-course="BSP1123 · Physics" data-code="BSP1123"
-                                    data-date="24 Oct 2026 · Saturday" data-time="10:00 AM – 11:30 AM · 90 minutes"
-                                    data-status="Confirmed">
-                                    <td><b>PL-2026-014</b></td>
-                                    <td><b>BSP1123</b><br><small>Physics</small></td>
-                                    <td>24 Oct 2026<br><small>Saturday</small></td>
-                                    <td>10:00 AM – 11:30 AM<br><small>90 minutes</small></td>
-                                    <td><span class="tag green">Confirmed</span></td>
-                                    <td>
-                                        <button type="button" class="btn ghost view">View details</button>
-                                    </td>
-                                </tr>
+                                <?php if (empty($bookings)): ?>
+                                    <tr>
+                                        <td colspan="6" style="text-align:center;padding:24px;color:var(--muted);">
+                                            No booking records found yet.
+                                        </td>
+                                    </tr>
+                                <?php else: ?>
+                                    <?php foreach ($bookings as $b): ?>
+                                        <?php
+                                        $bookingId   = (int) ($b['booking_id'] ?? 0);
+                                        $displayId   = 'PL-2026-' . str_pad((string) $bookingId, 3, '0', STR_PAD_LEFT);
+                                        $code        = trim((string) ($b['subject_code'] ?? ''));
+                                        $name        = trim((string) ($b['subject_name'] ?? ''));
+                                        $courseLabel = trim($code . ($name !== '' ? ' · ' . $name : ''));
 
-                                <tr data-id="PL-2026-013" data-course="BUM1113 · Elementary Mathematics"
-                                    data-code="BUM1113" data-date="23 Oct 2026 · Friday"
-                                    data-time="10:00 AM – 11:30 AM · 90 minutes" data-status="Pending">
-                                    <td><b>PL-2026-013</b></td>
-                                    <td><b>BUM1113</b><br><small>Elementary Mathematics</small></td>
-                                    <td>23 Oct 2026<br><small>Friday</small></td>
-                                    <td>10:00 AM – 11:30 AM<br><small>90 minutes</small></td>
-                                    <td><span class="tag amber">Pending</span></td>
-                                    <td>
-                                        <button type="button" class="btn ghost view">View details</button>
-                                    </td>
-                                </tr>
+                                        $rawDate  = trim((string) ($b['date'] ?? ''));
+                                        $tsDate   = $rawDate !== '' ? strtotime($rawDate) : false;
+                                        $dateText = $tsDate ? date('d M Y', $tsDate) : $rawDate;
+                                        $dayText  = $tsDate ? date('l', $tsDate) : '';
 
-                                <tr data-id="PL-2026-012" data-course="BUM1223 · Basic Mathematics" data-code="BUM1223"
-                                    data-date="22 Oct 2026 · Thursday" data-time="4:00 PM – 5:00 PM · 60 minutes"
-                                    data-status="Confirmed">
-                                    <td><b>PL-2026-012</b></td>
-                                    <td><b>BUM1223</b><br><small>Basic Mathematics</small></td>
-                                    <td>22 Oct 2026<br><small>Thursday</small></td>
-                                    <td>4:00 PM – 5:00 PM<br><small>60 minutes</small></td>
-                                    <td><span class="tag green">Confirmed</span></td>
-                                    <td>
-                                        <button type="button" class="btn ghost view">View details</button>
-                                    </td>
-                                </tr>
+                                        $rawStart  = trim((string) ($b['time'] ?? ''));
+                                        $rawEnd    = trim((string) ($b['end_time'] ?? ''));
+                                        $tsStart   = $rawStart !== '' ? strtotime($rawStart) : false;
+                                        $tsEnd     = $rawEnd !== '' ? strtotime($rawEnd) : false;
+                                        $startText = $tsStart ? date('g:i A', $tsStart) : $rawStart;
+                                        $endText   = $tsEnd ? date('g:i A', $tsEnd) : $rawEnd;
 
-                                <tr data-id="PL-2026-011" data-course="BUM1113 · Elementary Mathematics"
-                                    data-code="BUM1113" data-date="21 Oct 2026 · Wednesday"
-                                    data-time="2:00 PM – 3:30 PM · 90 minutes" data-status="Completed">
-                                    <td><b>PL-2026-011</b></td>
-                                    <td><b>BUM1113</b><br><small>Elementary Mathematics</small></td>
-                                    <td>21 Oct 2026<br><small>Wednesday</small></td>
-                                    <td>2:00 PM – 3:30 PM<br><small>90 minutes</small></td>
-                                    <td><span class="tag blue">Completed</span></td>
-                                    <td>
-                                        <button type="button" class="btn ghost view">View details</button>
-                                    </td>
-                                </tr>
+                                        $mins = ($tsStart && $tsEnd && $tsEnd > $tsStart) ? (int) round(($tsEnd - $tsStart) / 60) : 0;
+                                        $durText = $mins > 0 ? $mins . ' minutes' : '';
 
-                                <tr data-id="PL-2026-010" data-course="BSP1123 · Physics" data-code="BSP1123"
-                                    data-date="19 Oct 2026 · Monday" data-time="4:00 PM – 5:00 PM · 60 minutes"
-                                    data-status="Completed">
-                                    <td><b>PL-2026-010</b></td>
-                                    <td><b>BSP1123</b><br><small>Physics</small></td>
-                                    <td>19 Oct 2026<br><small>Monday</small></td>
-                                    <td>4:00 PM – 5:00 PM<br><small>60 minutes</small></td>
-                                    <td><span class="tag blue">Completed</span></td>
-                                    <td>
-                                        <button type="button" class="btn ghost view">View details</button>
-                                    </td>
-                                </tr>
+                                        $timeRange = trim($startText . ($endText !== '' ? ' - ' . $endText : ''));
+                                        $dataTime  = trim($timeRange . ($durText !== '' ? ' · ' . $durText : ''));
+                                        $dataDate  = trim($dateText . ($dayText !== '' ? ' · ' . $dayText : ''));
 
-                                <tr data-id="PL-2026-009" data-course="BUM1223 · Basic Mathematics" data-code="BUM1223"
-                                    data-date="15 Oct 2026 · Thursday" data-time="4:00 PM – 5:00 PM · 60 minutes"
-                                    data-status="Cancelled">
-                                    <td><b>PL-2026-009</b></td>
-                                    <td><b>BUM1223</b><br><small>Basic Mathematics</small></td>
-                                    <td>15 Oct 2026<br><small>Thursday</small></td>
-                                    <td>4:00 PM – 5:00 PM<br><small>60 minutes</small></td>
-                                    <td><span class="tag red">Cancelled</span></td>
-                                    <td>
-                                        <button type="button" class="btn ghost view">View details</button>
-                                    </td>
-                                </tr>
+                                        $statusRaw   = trim((string) ($b['booking_status'] ?? 'Pending'));
+                                        $statusUpper = strtoupper($statusRaw);
+                                        $statusLabel = ucfirst(strtolower($statusRaw));
+
+                                        $tagClass = 'amber';
+                                        if ($statusUpper === 'CONFIRMED') {
+                                            $tagClass = 'green';
+                                        } elseif ($statusUpper === 'COMPLETED') {
+                                            $tagClass = 'blue';
+                                        } elseif ($statusUpper === 'CANCELLED') {
+                                            $tagClass = 'red';
+                                        }
+                                        ?>
+                                        <tr data-id="<?= htmlspecialchars($displayId, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-course="<?= htmlspecialchars($courseLabel, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-code="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-date="<?= htmlspecialchars($dataDate, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-time="<?= htmlspecialchars($dataTime, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-status="<?= htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8') ?>">
+                                            <td><b><?= htmlspecialchars($displayId, ENT_QUOTES, 'UTF-8') ?></b></td>
+                                            <td><b><?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?></b><br><small><?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?></small></td>
+                                            <td><?= htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8') ?><br><small><?= htmlspecialchars($dayText, ENT_QUOTES, 'UTF-8') ?></small></td>
+                                            <td><?= htmlspecialchars($timeRange, ENT_QUOTES, 'UTF-8') ?><br><small><?= htmlspecialchars($durText, ENT_QUOTES, 'UTF-8') ?></small></td>
+                                            <td><span class="tag <?= $tagClass ?>"><?= htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8') ?></span></td>
+                                            <td>
+                                                <button type="button" class="btn ghost view">View details</button>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             </tbody>
                         </table>
                     </div>

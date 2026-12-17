@@ -128,7 +128,6 @@ if (!empty($_SESSION['user_id'])) {
     <aside class="side">
         <div class="brand">
             <img src="../assets/images/logo.jpeg" alt="PeerLearn">
-            <b>Peer<span>Learn</span></b>
         </div>
 
         <small>STUDENT NAVIGATION</small>

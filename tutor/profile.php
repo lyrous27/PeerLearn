@@ -8,6 +8,268 @@ $tutorId = require_tutor();
 $message = '';
 $isError = false;
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'autosave_section3') {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $hourlyRate = isset($_POST['hourly_rate']) ? (float) $_POST['hourly_rate'] : 18.00;
+    $sessionDuration = trim((string) ($_POST['session_duration'] ?? '60–90 minutes'));
+    $venue = trim((string) ($_POST['venue'] ?? 'Library Discussion Room'));
+    $availability = trim((string) ($_POST['availability_mode'] ?? 'In person & online'));
+
+    $stmt = mysqli_prepare(
+        $conn,
+        "UPDATE tutor
+         SET hourly_rate = ?, session_duration = ?, venue = ?, availability = ?
+         WHERE user_id = ?"
+    );
+
+    if (!$stmt) {
+        echo json_encode(['ok' => false, 'error' => mysqli_error($conn)]);
+        exit;
+    }
+
+    $uid = (int) $tutorId;
+    mysqli_stmt_bind_param($stmt, 'dsssi', $hourlyRate, $sessionDuration, $venue, $availability, $uid);
+
+    if (!mysqli_stmt_execute($stmt)) {
+        echo json_encode(['ok' => false, 'error' => mysqli_stmt_error($stmt)]);
+        exit;
+    }
+
+    echo json_encode(['ok' => true, 'affected_rows' => mysqli_stmt_affected_rows($stmt)]);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'autosave_subjects') {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $userIdParam = (int) $tutorId;
+    $resolvedTutorId = 0;
+
+    $stmtFindTutor = mysqli_prepare($conn, "SELECT tutor_id FROM tutor WHERE user_id = ? LIMIT 1");
+    if ($stmtFindTutor) {
+        mysqli_stmt_bind_param($stmtFindTutor, 'i', $userIdParam);
+        mysqli_stmt_execute($stmtFindTutor);
+        $resTutor = mysqli_stmt_get_result($stmtFindTutor);
+        if ($resTutor && ($rowTutor = mysqli_fetch_assoc($resTutor))) {
+            $resolvedTutorId = (int) $rowTutor['tutor_id'];
+        }
+        mysqli_stmt_close($stmtFindTutor);
+    }
+
+    if ($resolvedTutorId <= 0) {
+        $resolvedTutorId = $userIdParam;
+    }
+
+    $rawSubjects = $_POST['subject_ids'] ?? [];
+    if (!is_array($rawSubjects)) {
+        $rawSubjects = [];
+    }
+    $selectedIds = array_values(array_unique(array_filter(array_map('intval', $rawSubjects), fn($v) => $v > 0)));
+
+    $stmtDel = mysqli_prepare($conn, "DELETE FROM tutor_subjects WHERE tutor_id = ?");
+    if (!$stmtDel) {
+        echo json_encode(['ok' => false, 'error' => mysqli_error($conn)]);
+        exit;
+    }
+    mysqli_stmt_bind_param($stmtDel, 'i', $resolvedTutorId);
+    mysqli_stmt_execute($stmtDel);
+    mysqli_stmt_close($stmtDel);
+
+    if (!empty($selectedIds)) {
+        $stmtIns = mysqli_prepare($conn, "INSERT IGNORE INTO tutor_subjects (tutor_id, subject_id) VALUES (?, ?)");
+        if (!$stmtIns) {
+            echo json_encode(['ok' => false, 'error' => mysqli_error($conn)]);
+            exit;
+        }
+        foreach ($selectedIds as $sid) {
+            mysqli_stmt_bind_param($stmtIns, 'ii', $resolvedTutorId, $sid);
+            mysqli_stmt_execute($stmtIns);
+        }
+        mysqli_stmt_close($stmtIns);
+    }
+
+    echo json_encode(['ok' => true, 'count' => count($selectedIds)]);
+    exit;
+}
+
+$activeSubjectIds = [];
+$userIdLoad = (int) $tutorId;
+$resolvedTutorIdLoad = 0;
+
+$stmtFindTutorLoad = mysqli_prepare($conn, "SELECT tutor_id FROM tutor WHERE user_id = ? LIMIT 1");
+if ($stmtFindTutorLoad) {
+    mysqli_stmt_bind_param($stmtFindTutorLoad, 'i', $userIdLoad);
+    mysqli_stmt_execute($stmtFindTutorLoad);
+    $resTutorLoad = mysqli_stmt_get_result($stmtFindTutorLoad);
+    if ($resTutorLoad && ($rowTutorLoad = mysqli_fetch_assoc($resTutorLoad))) {
+        $resolvedTutorIdLoad = (int) $rowTutorLoad['tutor_id'];
+    }
+    mysqli_stmt_close($stmtFindTutorLoad);
+}
+
+if ($resolvedTutorIdLoad <= 0) {
+    $resolvedTutorIdLoad = $userIdLoad;
+}
+
+$stmtSubLoad = mysqli_prepare($conn, "SELECT subject_id FROM tutor_subjects WHERE tutor_id = ?");
+if ($stmtSubLoad) {
+    mysqli_stmt_bind_param($stmtSubLoad, 'i', $resolvedTutorIdLoad);
+    mysqli_stmt_execute($stmtSubLoad);
+    $resSub = mysqli_stmt_get_result($stmtSubLoad);
+    while ($resSub && ($rowSub = mysqli_fetch_assoc($resSub))) {
+        $activeSubjectIds[] = (int) $rowSub['subject_id'];
+    }
+    mysqli_stmt_close($stmtSubLoad);
+}
+
+$galleryUploadDirRel = 'uploads/gallery';
+$galleryUploadDirAbs = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'gallery';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'upload_gallery') {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $userIdParam = (int) $tutorId;
+    $resolvedTutorId = 0;
+    $stmtFindTutor = mysqli_prepare($conn, "SELECT tutor_id FROM tutor WHERE user_id = ? LIMIT 1");
+    if ($stmtFindTutor) {
+        mysqli_stmt_bind_param($stmtFindTutor, 'i', $userIdParam);
+        mysqli_stmt_execute($stmtFindTutor);
+        $resTutor = mysqli_stmt_get_result($stmtFindTutor);
+        if ($resTutor && ($rowTutor = mysqli_fetch_assoc($resTutor))) {
+            $resolvedTutorId = (int) $rowTutor['tutor_id'];
+        }
+        mysqli_stmt_close($stmtFindTutor);
+    }
+    if ($resolvedTutorId <= 0) {
+        $resolvedTutorId = $userIdParam;
+    }
+
+    $caption = trim((string) ($_POST['caption'] ?? ''));
+    if (!isset($_FILES['gallery_image']) || ($_FILES['gallery_image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        echo json_encode(['ok' => false, 'error' => 'Please choose an image file first.']);
+        exit;
+    }
+
+    $tmpPath = $_FILES['gallery_image']['tmp_name'];
+    $origName = (string) ($_FILES['gallery_image']['name'] ?? 'image');
+    $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+    $allowedExts = ['png', 'jpg', 'jpeg', 'webp'];
+    if (!in_array($ext, $allowedExts, true)) {
+        echo json_encode(['ok' => false, 'error' => 'Only PNG, JPG, JPEG, and WebP images are allowed.']);
+        exit;
+    }
+
+    if (!is_dir($galleryUploadDirAbs)) {
+        mkdir($galleryUploadDirAbs, 0775, true);
+    }
+
+    $safeFileName = 'gal_' . $resolvedTutorId . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+    $destAbs = $galleryUploadDirAbs . DIRECTORY_SEPARATOR . $safeFileName;
+    $destRel = '../' . $galleryUploadDirRel . '/' . $safeFileName;
+
+    if (!move_uploaded_file($tmpPath, $destAbs)) {
+        echo json_encode(['ok' => false, 'error' => 'Failed to save uploaded image file.']);
+        exit;
+    }
+
+    $stmtGalIns = mysqli_prepare($conn, "INSERT INTO tutor_gallery (tutor_id, caption, image_path) VALUES (?, ?, ?)");
+    if (!$stmtGalIns) {
+        echo json_encode(['ok' => false, 'error' => mysqli_error($conn)]);
+        exit;
+    }
+    mysqli_stmt_bind_param($stmtGalIns, 'iss', $resolvedTutorId, $caption, $destRel);
+    if (!mysqli_stmt_execute($stmtGalIns)) {
+        echo json_encode(['ok' => false, 'error' => mysqli_stmt_error($stmtGalIns)]);
+        mysqli_stmt_close($stmtGalIns);
+        exit;
+    }
+    $newId = mysqli_insert_id($conn);
+    mysqli_stmt_close($stmtGalIns);
+
+    echo json_encode([
+        'ok' => true,
+        'item' => [
+            'gallery_id' => (int) $newId,
+            'caption' => $caption !== '' ? $caption : $origName,
+            'image_path' => $destRel,
+            'file_label' => $origName
+        ]
+    ]);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete_gallery') {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $galleryId = (int) ($_POST['gallery_id'] ?? 0);
+    $userIdParam = (int) $tutorId;
+    $resolvedTutorId = 0;
+    $stmtFindTutor = mysqli_prepare($conn, "SELECT tutor_id FROM tutor WHERE user_id = ? LIMIT 1");
+    if ($stmtFindTutor) {
+        mysqli_stmt_bind_param($stmtFindTutor, 'i', $userIdParam);
+        mysqli_stmt_execute($stmtFindTutor);
+        $resTutor = mysqli_stmt_get_result($stmtFindTutor);
+        if ($resTutor && ($rowTutor = mysqli_fetch_assoc($resTutor))) {
+            $resolvedTutorId = (int) $rowTutor['tutor_id'];
+        }
+        mysqli_stmt_close($stmtFindTutor);
+    }
+    if ($resolvedTutorId <= 0) {
+        $resolvedTutorId = $userIdParam;
+    }
+
+    if ($galleryId <= 0) {
+        echo json_encode(['ok' => false, 'error' => 'Invalid gallery ID.']);
+        exit;
+    }
+
+    $imgPathToRemove = '';
+    $stmtSel = mysqli_prepare($conn, "SELECT image_path FROM tutor_gallery WHERE gallery_id = ? AND tutor_id = ? LIMIT 1");
+    if ($stmtSel) {
+        mysqli_stmt_bind_param($stmtSel, 'ii', $galleryId, $resolvedTutorId);
+        mysqli_stmt_execute($stmtSel);
+        $resSel = mysqli_stmt_get_result($stmtSel);
+        if ($resSel && ($rowSel = mysqli_fetch_assoc($resSel))) {
+            $imgPathToRemove = (string) ($rowSel['image_path'] ?? '');
+        }
+        mysqli_stmt_close($stmtSel);
+    }
+
+    $stmtDelGal = mysqli_prepare($conn, "DELETE FROM tutor_gallery WHERE gallery_id = ? AND tutor_id = ?");
+    if (!$stmtDelGal) {
+        echo json_encode(['ok' => false, 'error' => mysqli_error($conn)]);
+        exit;
+    }
+    mysqli_stmt_bind_param($stmtDelGal, 'ii', $galleryId, $resolvedTutorId);
+    mysqli_stmt_execute($stmtDelGal);
+    $deleted = mysqli_stmt_affected_rows($stmtDelGal) > 0;
+    mysqli_stmt_close($stmtDelGal);
+
+    if ($deleted && $imgPathToRemove !== '') {
+        $baseName = basename($imgPathToRemove);
+        $candidateFile = $galleryUploadDirAbs . DIRECTORY_SEPARATOR . $baseName;
+        if (is_file($candidateFile)) {
+            @unlink($candidateFile);
+        }
+    }
+
+    echo json_encode(['ok' => $deleted]);
+    exit;
+}
+
+$galleryItems = [];
+$stmtGalLoad = mysqli_prepare($conn, "SELECT gallery_id, caption, image_path FROM tutor_gallery WHERE tutor_id = ? ORDER BY gallery_id DESC");
+if ($stmtGalLoad) {
+    mysqli_stmt_bind_param($stmtGalLoad, 'i', $resolvedTutorIdLoad);
+    mysqli_stmt_execute($stmtGalLoad);
+    $resGal = mysqli_stmt_get_result($stmtGalLoad);
+    while ($resGal && ($rowGal = mysqli_fetch_assoc($resGal))) {
+        $galleryItems[] = $rowGal;
+    }
+    mysqli_stmt_close($stmtGalLoad);
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_profile') {
     $fullName = trim((string) ($_POST['full_name'] ?? ''));
     $faculty = trim((string) ($_POST['faculty'] ?? ''));
@@ -56,6 +318,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         }
     }
 
+    if (!$isError) {
+        $hourlyRate = isset($_POST['hourly_rate']) ? (float) $_POST['hourly_rate'] : 18.00;
+        $sessionDuration = trim((string) ($_POST['session_duration'] ?? '60–90 minutes'));
+        $venue = trim((string) ($_POST['venue'] ?? 'Library Discussion Room'));
+        $availability = trim((string) ($_POST['availability_mode'] ?? 'In person & online'));
+
+        $stmtTutorInfo = mysqli_prepare(
+            $conn,
+            "UPDATE tutor
+         SET hourly_rate = ?, session_duration = ?, venue = ?, availability = ?
+         WHERE user_id = ?"
+        );
+        if ($stmtTutorInfo) {
+            mysqli_stmt_bind_param($stmtTutorInfo, 'dsssi', $hourlyRate, $sessionDuration, $venue, $availability, $tutorId);
+            if (!mysqli_stmt_execute($stmtTutorInfo)) {
+                $message = 'Failed to update tutoring settings: ' . mysqli_stmt_error($stmtTutorInfo);
+                $isError = true;
+            }
+            mysqli_stmt_close($stmtTutorInfo);
+        }
+    }
+
     if (!$isError && isset($_FILES['photo']) && ($_FILES['photo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
         $uploadResult = peerlearn_save_tutor_avatar($tutorId, $_FILES['photo'], '../uploads/avatars/');
         if ($uploadResult['ok']) {
@@ -74,7 +358,8 @@ $stmtFull = mysqli_prepare(
     $conn,
     "SELECT up.user_id, up.role, up.contact_info, up.full_name, up.matric_no,
             up.faculty, up.programme, up.semester, up.phone,
-            t.tutor_id, t.tutor_code, t.specialization
+            t.tutor_id, t.tutor_code, t.specialization,
+            t.hourly_rate, t.session_duration, t.venue, t.availability
      FROM user_profiles up
      LEFT JOIN tutor t ON t.user_id = up.user_id
      WHERE up.user_id = ?
@@ -99,7 +384,7 @@ $phoneVal = (string) ($profile['phone'] ?? '');
 $nameParts = preg_split('/\s+/', trim($tutorName)) ?: ['TU'];
 $initials = strtoupper(
     substr($nameParts[0], 0, 1) .
-    (count($nameParts) > 1 ? substr($nameParts[count($nameParts) - 1], 0, 1) : '')
+        (count($nameParts) > 1 ? substr($nameParts[count($nameParts) - 1], 0, 1) : '')
 );
 
 $avatarUrl = peerlearn_get_avatar_url($tutorId, '../uploads/avatars/');
@@ -160,7 +445,7 @@ $subjectsList = getSubjects($conn);
 
         <small>TUTOR NAVIGATION</small>
 
-       <nav>
+        <nav>
             <a href="dashboard.php"><i>▦</i>Dashboard</a>
             <a href="profile.php" class="active"><i>☺</i>Manage Tutor Profile</a>
             <a href="schedule.php"><i>◷</i>Manage Schedule</a>
@@ -338,13 +623,22 @@ $subjectsList = getSubjects($conn);
                             <p>No subjects found in database.</p>
                         <?php else: ?>
                             <?php foreach ($subjectsList as $sub): ?>
-                                <div class="subj-box-card is-active">
+                                <?php $isSubActive = in_array((int) $sub['subject_id'], $activeSubjectIds, true); ?>
+                                <div class="subj-box-card<?= $isSubActive ? 'is-active' : '' ?>" style="border: 1px solid 
+                                <?= $isSubActive ? '#93c5fd' : '#d8dee9' ?>; 
+                                        border-radius: 12px; 
+                                        padding:16px; 
+                                        background: <?= $isSubActive ? '#f8fbff' : '#ffffff' ?>; 
+                                        display: flex; 
+                                        flex-direction: column; 
+                                        justify-content: 
+                                        space-between; 
+                                        gap:10px;">
                                     <div>
                                         <div class="subj-top-line">
                                             <span class="subj-mini-ico">📄</span>
                                             <label class="active-chk-lbl">
-                                                <input type="checkbox" name="subjects[]" value="<?= (int) $sub['subject_id'] ?>"
-                                                    checked>
+                                                <input type="checkbox" name="subjects[]" value="<?= (int) $sub['subject_id'] ?>" <?= $isSubActive ? 'checked' : '' ?>>
                                                 Active offering
                                             </label>
                                         </div>
@@ -385,32 +679,35 @@ $subjectsList = getSubjects($conn);
                             Preferred Hourly Rate
                             <div class="rate-affix-box">
                                 <span>RM</span>
-                                <input type="number" name="hourly_rate" min="0" max="500" step="0.50" value="18.00">
+                                <input type="number" name="hourly_rate" min="0" max="500" step="0.50"
+                                    value="<?= htmlspecialchars((string) ($profile['hourly_rate'] ?? '18.00')) ?>">
                                 <span>/ hour</span>
                             </div>
                         </label>
 
                         <label class="field-lbl">
                             Tutoring Duration
+                            <?php $curDuration = (string) ($profile['session_duration'] ?? '60=90 minutes'); ?>
                             <select name="session_duration">
-                                <option>30–45 minutes</option>
-                                <option>45–60 minutes</option>
-                                <option selected>60–90 minutes</option>
-                                <option>90–120 minutes</option>
+                                <option value="30–45 minutes" <?php if ($curDuration === '30-45 minutes') echo 'selected'; ?>>30-45 minutes</option>
+                                <option value="45–60 minutes" <?php if ($curDuration === '45–60 minutes') echo 'selected'; ?>>45-60 minutes</option>
+                                <option value="60–90 minutes" <?php if ($curDuration === '60–90 minutes') echo 'selected'; ?>>60-90 minutes</option>
+                                <option value="90–120 minutes" <?php if ($curDuration === '90–120 minutes') echo 'selected'; ?>90-120 minutes</option>
                             </select>
                         </label>
 
                         <label class="field-lbl">
                             Designated Venue
-                            <input type="text" name="venue" value="Library Discussion Room">
+                            <input type="text" name="venue" value="<?= htmlspecialchars((string) ($profile['venue'] ?? 'Library Discussion Room')) ?>">
                         </label>
 
                         <label class="field-lbl">
                             Availability Mode
+                            <?php $curAvailability = (string) ($profile['availability'] ?? 'In person & online'); ?>
                             <select name="availability_mode">
-                                <option>In person</option>
-                                <option>Online</option>
-                                <option selected>In person &amp; online</option>
+                                <option value="In person" <?php if ($curAvailability === 'In person') echo 'selected'; ?>>In person</option>
+                                <option value="Online" <?php if ($curAvailability === 'Online') echo 'selected'; ?>>Online</option>
+                                <option value="In person & online" <?php if ($curAvailability === 'In person & online') echo 'selected'; ?>>In person &amp; online</option>
                             </select>
                         </label>
                     </div>
@@ -427,7 +724,7 @@ $subjectsList = getSubjects($conn);
                             <h2>Teaching Gallery Management</h2>
                         </div>
                     </div>
-                    <span class="sec-pill" id="galCountBadge">3 gallery items</span>
+                    <span class="sec-pill" id="galCountBadge"><?= count($galleryItems) ?> gallery items</span>
                 </div>
 
                 <form class="gal-upload-strip" id="galleryForm">
@@ -448,38 +745,33 @@ $subjectsList = getSubjects($conn);
                 </form>
 
                 <div class="gal-3-grid" id="galleryCardsGrid">
-                    <div class="gal-item-card">
-                        <div class="gal-preview-box">
-                            <span>✦</span>
-                            <span>peer-study-session.jpg</span>
+                    <?php foreach ($galleryItems as $gal): ?>
+                        <?php
+                        $gid = (int) $gal['gallery_id' ?? 0];
+                        $cap = (string) ($gal['caption'] ?? '');
+                        if ($cap === '') {
+                            $cap = 'Teaching gallery image';
+                        }
+                        $path = (string) ($gal['image_path'] ?? '');
+                        $fileLabel = basename($path);
+                        ?>
+                        <div class="gal-item-card" data-gallery-id="<?= $gid ?>">
+                            <div class="gal-preview-box">
+                                <?php if ($path !== ''): ?>
+                                    <img src="<?= htmlspecialchars($path, ENT_QUOTES, 'UTF-8') ?>"
+                                        alt="<?= htmlspecialchars($cap, ENT_QUOTES, 'UTF-8') ?>"
+                                        style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;">
+                                <?php endif; ?>
+                            </div>
+                            <div class="gal-cap-bar">
+                                <span><?= htmlspecialchars($cap, ENT_QUOTES, 'UTF-8') ?></span>
+                                <button type="button"
+                                    class="gal-del-x"
+                                    aria-label="Remove image"
+                                    data-gallery-id="<?= $gid ?>">X</button>
+                            </div>
                         </div>
-                        <div class="gal-cap-bar">
-                            <span>Peer study session</span>
-                            <button type="button" class="gal-del-x" aria-label="Remove image">✕</button>
-                        </div>
-                    </div>
-
-                    <div class="gal-item-card">
-                        <div class="gal-preview-box">
-                            <span>✦</span>
-                            <span>library-workshop.jpg</span>
-                        </div>
-                        <div class="gal-cap-bar">
-                            <span>Library workshop</span>
-                            <button type="button" class="gal-del-x" aria-label="Remove image">✕</button>
-                        </div>
-                    </div>
-
-                    <div class="gal-item-card">
-                        <div class="gal-preview-box">
-                            <span>✦</span>
-                            <span>physics-problem-solving.jpg</span>
-                        </div>
-                        <div class="gal-cap-bar">
-                            <span>Physics problem-solving class</span>
-                            <button type="button" class="gal-del-x" aria-label="Remove image">✕</button>
-                        </div>
-                    </div>
+                    <?php endforeach; ?>
                 </div>
             </section>
 
@@ -492,7 +784,7 @@ $subjectsList = getSubjects($conn);
     <div class="toast" role="status"></div>
 
     <script>
-        document.addEventListener("DOMContentLoaded", function () {
+        document.addEventListener("DOMContentLoaded", function() {
             const editBtn = document.getElementById("edit");
             const section1 = document.getElementById("section1Card");
             const form = document.getElementById("profileForm");
@@ -506,7 +798,7 @@ $subjectsList = getSubjects($conn);
                 editBtn.textContent = editing ? "Done" : "Edit Profile";
                 editBtn.setAttribute("aria-pressed", editing ? "true" : "false");
 
-                editableFields.forEach(function (el) {
+                editableFields.forEach(function(el) {
                     el.readOnly = !editing;
                 });
 
@@ -515,7 +807,7 @@ $subjectsList = getSubjects($conn);
                 }
             }
 
-            editBtn.addEventListener("click", function () {
+            editBtn.addEventListener("click", function() {
                 if (!isEditing) {
                     setEditMode(true);
                 } else {

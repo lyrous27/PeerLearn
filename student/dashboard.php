@@ -15,6 +15,21 @@ $result = $stmt->get_result();
 $profile = $result->fetch_assoc();
 $stmt->close();
 
+$role = strtolower(trim($profile['role'] ?? ($_SESSION['role'] ?? '')));
+
+if ($role !== 'student') {
+    if ($role === 'tutor') {
+        header("Location: ../tutor/dashboard.php");
+        exit();
+    }
+    if ($role === 'admin') {
+        header("Location: ../admin/dashboard.php");
+        exit();
+    }
+    header("Location: ../login.php");
+    exit();
+}
+
 $subjects = [];
 $subjStmt = $conn->prepare("SELECT subject_id, subject_code, subject_name FROM subject WHERE status = 'Active' ORDER BY subject_name ASC");
 if ($subjStmt) {
