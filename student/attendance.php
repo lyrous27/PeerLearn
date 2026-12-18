@@ -8,6 +8,104 @@ if (!isset($_SESSION['user_id'])) {
     header("Location: ../login.php");
     exit();
 }
+
+$studentId = (int)($_SESSION['user_id'] ?? 0);
+
+// Handle AJAX Check-In / Check-Out updates
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_action'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    $action = strtolower(trim((string)$_POST['ajax_action']));
+    $bookingId = (int)($_POST['booking_id'] ?? 0);
+
+    if ($bookingId <= 0 || !in_array($action, ['check_in', 'check_out'], true)) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Invalid action or booking.']);
+        exit;
+    }
+
+    $nextStatus = $action === 'check_in' ? 'CHECKED_IN' : 'CHECKED_OUT';
+    $stmt = $conn->prepare(
+        "UPDATE booking_attendance
+         SET attendance_status = ?
+         WHERE booking_id = ? AND student_id = ?"
+    );
+    if (!$stmt) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Database prepare failed.']);
+        exit;
+    }
+    $stmt->bind_param('sii', $nextStatus, $bookingId, $studentId);
+    $ok = $stmt->execute();
+    $stmt->close();
+
+    if (!$ok) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Failed to save attendance.']);
+        exit;
+    }
+
+    echo json_encode(['ok' => true, 'status' => $nextStatus]);
+    exit;
+}
+
+// Active or upcoming session for My Session panel
+$activeSession = null;
+$activeSql = "
+    SELECT ba.booking_id, ba.booking_status, ba.attendance_status,
+           s.date, s.time, s.end_time, s.venue,
+           sub.subject_code, sub.subject_name,
+           up.full_name AS tutor_name
+    FROM booking_attendance ba
+    INNER JOIN subject_timeslots s ON s.slot_id = ba.slot_id
+    INNER JOIN subject sub ON sub.subject_id = s.subject_id
+    LEFT JOIN user_profiles up ON up.user_id = s.tutor_id
+    WHERE ba.student_id = ?
+      AND ba.booking_status IN ('CONFIRMED', 'CANCEL_REQUESTED')
+    ORDER BY s.date ASC, s.time ASC
+    LIMIT 1
+";
+if ($stmt = $conn->prepare($activeSql)) {
+    $stmt->bind_param('i', $studentId);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $activeSession = ($res ? $res->fetch_assoc() : null) ?: null;
+    $stmt->close();
+}
+
+$studentSemester = null;
+if (!empty($studentId) && ($stmtSem = $conn->prepare("SELECT semester FROM user_profiles WHERE user_id = ? LIMIT 1"))) {
+    $stmtSem->bind_param('i', $studentId);
+    $stmtSem->execute();
+    $resSem = $stmtSem->get_result();
+    if ($rowSem = $resSem->fetch_assoc()) {
+        $studentSemester = $rowSem['semester'];
+    }
+    $stmtSem->close();
+}
+
+// Past / history rows
+$historyRows = [];
+$histSql = "
+    SELECT ba.booking_id, ba.attendance_status,
+           s.date, s.time, s.end_time,
+           sub.subject_code, sub.subject_name
+    FROM booking_attendance ba
+    INNER JOIN subject_timeslots s ON s.slot_id = ba.slot_id
+    INNER JOIN subject sub ON sub.subject_id = s.subject_id
+    WHERE ba.student_id = ?
+    ORDER BY s.date DESC, s.time DESC
+    LIMIT 20
+";
+if ($stmt = $conn->prepare($histSql)) {
+    $stmt->bind_param('i', $studentId);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($row = $res->fetch_assoc()) {
+        $historyRows[] = $row;
+    }
+    $stmt->close();
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -58,7 +156,14 @@ if (!isset($_SESSION['user_id'])) {
                     <h1>Attendance &amp; Learning Materials</h1>
                     <p>Manage your tutoring session attendance and access learning materials.</p>
                 </div>
-                <span class="chip">Semester 0 · 2026/2027</span>
+                <!-- For the semester database key in automatically inside the attendance.php interface !-->
+                <?php
+                $semNum = $studentSemester ?? ($activeSession['student_semester'] ?? null);
+                $semesterChip = ($semNum !== null && $semNum !== '')
+                    ? 'Semester ' . (int)$semNum . ' · 2026/2027'
+                    : 'Semester · Unassigned';
+                ?>
+                <span class="chip"><?= htmlspecialchars($semesterChip, ENT_QUOTES, 'UTF-8') ?></span>
             </div>
 
             <div class="tabs2">
@@ -71,56 +176,164 @@ if (!isset($_SESSION['user_id'])) {
             </div>
 
             <div id="att">
+                <?php
+                $bookingId    = (int)($activeSession['booking_id'] ?? 0);
+                $attUpper     = strtoupper((string)($activeSession['attendance_status'] ?? ''));
+                $isCheckedIn  = in_array($attUpper, ['CHECKED_IN', 'CHECKED_OUT', 'VERIFIED', 'PRESENT'], true);
+                $isCheckedOut = in_array($attUpper, ['CHECKED_OUT', 'VERIFIED', 'PRESENT'], true);
+                $isVerified   = in_array($attUpper, ['VERIFIED', 'PRESENT'], true);
+
+                $attLabel = $isCheckedOut ? 'Checked Out' : ($isCheckedIn ? 'Checked In' : 'Not Checked In');
+                $attClass = $isCheckedOut ? 'tag green' : ($isCheckedIn ? 'tag blue' : 'tag');
+
+                $dateTs   = !empty($activeSession['date']) ? strtotime((string)$activeSession['date']) : false;
+                $dateText = $dateTs ? date('d M Y', $dateTs) : '-';
+                $dayText  = $dateTs ? date('l', $dateTs) : '-';
+
+                $startTs  = !empty($activeSession['time']) ? strtotime((string)$activeSession['time']) : false;
+                $endTs    = !empty($activeSession['end_time']) ? strtotime((string)$activeSession['end_time']) : false;
+                $timeText = ($startTs && $endTs)
+                    ? date('g:i A', $startTs) . ' – ' . date('g:i A', $endTs)
+                    : ($startTs ? date('g:i A', $startTs) : '-');
+                $durText  = ($startTs && $endTs && $endTs > $startTs)
+                    ? ((int)round(($endTs - $startTs) / 60)) . ' minutes'
+                    : '-';
+
+                $inDisabled  = ($bookingId <= 0 || $isCheckedIn) ? 'disabled' : '';
+                $outDisabled = ($bookingId <= 0 || !$isCheckedIn || $isCheckedOut) ? 'disabled' : '';
+                ?>
+
                 <section class="card">
                     <div class="card-h">
                         <div>
                             <small class="eyebrow">PART 1 · ACTIVE SESSION PANEL</small>
                             <h2>My Session</h2>
                         </div>
-                        <span class="tag" id="attStatus">Not Checked In</span>
+                        <span class="<?= $attClass ?>" id="attStatus"><?= htmlspecialchars($attLabel, ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
 
-                    <div class="box">
-                        <small>SUBJECT NAME</small><br>
-                        <b>Elementary Mathematics</b><br>
-                        <small>BUM1113</small>
-                    </div>
-
-                    <div class="grid c4">
+                    <?php if (!$activeSession): ?>
                         <div class="box">
-                            <small>ASSIGNED TUTOR</small><br>
-                            <b>Muhammad Faris Bin Hasbullah</b><br>
-                            <small>Peer Tutor</small>
+                            <small>NO ACTIVE SESSION</small><br>
+                            <b>You have no confirmed upcoming session.</b><br>
+                            <small>Book a tutoring slot from Available Schedule to check in.</small>
+                        </div>
+                    <?php else: ?>
+                        <div class="box">
+                            <small>SUBJECT NAME</small><br>
+                            <b><?= htmlspecialchars((string)($activeSession['subject_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></b><br>
+                            <small><?= htmlspecialchars((string)($activeSession['subject_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small>
                         </div>
 
-                        <div class="box">
-                            <small>DATE</small><br>
-                            <b>29 Oct 2026</b><br>
-                            <small>Thursday</small>
+                        <div class="grid c4">
+                            <style>
+                                #att .grid.c4 {
+                                    display: grid;
+                                    grid-template-columns: repeat(4, minmax(0, 1fr));
+                                    gap: 12px;
+                                    align-items: stretch;
+                                }
+
+                                #att .grid.c4>.box {
+                                    height: 100%;
+                                    box-sizing: border-box;
+                                }
+                            </style>
+                            <div class="box">
+                                <small>ASSIGNED TUTOR</small><br>
+                                <b><?= htmlspecialchars((string)($activeSession['tutor_name'] ?? 'Assigned Tutor'), ENT_QUOTES, 'UTF-8') ?></b><br>
+                                <small>Peer Tutor</small>
+                            </div>
+
+                            <div class="box">
+                                <small>DATE</small><br>
+                                <b><?= htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8') ?></b><br>
+                                <small><?= htmlspecialchars($dayText, ENT_QUOTES, 'UTF-8') ?></small>
+                            </div>
+
+                            <div class="box">
+                                <small>TIME & DURATION</small><br>
+                                <b><?= htmlspecialchars($timeText, ENT_QUOTES, 'UTF-8') ?></b><br>
+                                <small><?= htmlspecialchars($durText, ENT_QUOTES, 'UTF-8') ?></small>
+                            </div>
+
+                            <div class="box">
+                                <small>VENUE</small><br>
+                                <b><?= htmlspecialchars((string)($activeSession['venue'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></b><br>
+                                <small>In-person session</small>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <!-- This for the Student Check-In, Student Check-Out and Tutor Verification !-->
+                    <?php
+                    $st = strtoupper((string)($activeSession['attendance_status'] ?? 'PENDING'));
+
+                    $activeDateRaw  = (string)($activeSession['date'] ?? $activeSession['slot_date'] ?? $activeSession['session_date'] ?? '');
+                    $activeStartRaw = (string)($activeSession['time'] ?? $activeSession['start_time'] ?? '00:00:00');
+                    $activeStartTs  = $activeDateRaw !== '' ? strtotime(trim("$activeDateRaw $activeStartRaw")) : false;
+                    $isPastDue      = $activeStartTs && (time() > ($activeStartTs + 1800)); // 30-min grace
+                    $isMissedSession = in_array($st, ['ABSENT', 'MISSED'], true) || ($st === 'PENDING' && $isPastDue);
+
+                    if ($isMissedSession) {
+                        $st         = 'ABSENT';
+                        $step1State = '';
+                        $step2State = '';
+                        $step3State = '';
+
+                        $step1Sub   = 'Session missed';
+                        $step2Sub   = 'Unavailable';
+                        $step3Sub   = 'Not verified';
+
+                        $line1Done  = false;
+                        $line2Done  = false;
+
+                        $inDisabled  = 'disabled';
+                        $outDisabled = 'disabled';
+                    } else {
+                        $step1State = ($st === 'CHECKED_IN' || $st === 'CHECKED_OUT' || !empty($isCheckedIn)) ? 'done' : 'active';
+                        $step2State = ($st === 'CHECKED_OUT' || !empty($isCheckedOut)) ? 'done' : (($st === 'CHECKED_IN') ? 'active' : 'upcoming');
+                        $step3State = (!empty($isVerified)) ? 'done' : (($st === 'CHECKED_OUT') ? 'active' : 'upcoming');
+
+                        $step1Sub   = ($step1State === 'done') ? 'Completed' : 'Waiting for check-in';
+                        $step2Sub   = ($step2State === 'done') ? 'Completed' : (($step2State === 'active') ? 'Ready to check out' : 'Available after session');
+                        $step3Sub   = ($step3State === 'done') ? 'Verified' : (($step3State === 'active') ? 'Awaiting tutor verification' : 'Pending session completion');
+
+                        $line1Done  = ($step1State === 'done');
+                        $line2Done  = ($step2State === 'done');
+
+                        $inDisabled  = ($step1State === 'done') ? 'disabled' : '';
+                        $outDisabled = ($step1State !== 'done' || $step2State === 'done') ? 'disabled' : '';
+                    }
+                    ?>
+
+                    <div class="steps att-stepper" id="attSteps" data-status="<?= htmlspecialchars($st) ?>">
+                        <div class="att-step <?= $step1State ?>" data-step="1">
+                            <div class="att-step-circle"><?= $step1State === 'done' ? '✓' : '1' ?></div>
+                            <div class="att-step-title">Student Check-In</div>
+                            <div class="att-step-sub"><?= htmlspecialchars($step1Sub) ?></div>
                         </div>
 
-                        <div class="box">
-                            <small>TIME &amp; DURATION</small><br>
-                            <b>4:00 PM – 5:00 PM</b><br>
-                            <small>60 minutes</small>
+                        <div class="att-step-line <?= $line1Done ? 'done' : '' ?>"></div>
+
+                        <div class="att-step <?= $step2State ?>" data-step="2">
+                            <div class="att-step-circle"><?= $step2State === 'done' ? '✓' : '2' ?></div>
+                            <div class="att-step-title">Student Check-Out</div>
+                            <div class="att-step-sub"><?= htmlspecialchars($step2Sub) ?></div>
                         </div>
 
-                        <div class="box">
-                            <small>VENUE</small><br>
-                            <b>UMPSA Library</b><br>
-                            <small>In-person session</small>
-                        </div>
-                    </div>
+                        <div class="att-step-line <?= $line2Done ? 'done' : '' ?>"></div>
 
-                    <div class="steps" id="attSteps">
-                        <span class="done">Student Check-In</span>
-                        <span>Student Check-Out</span>
-                        <span>Tutor Verification</span>
+                        <div class="att-step <?= $step3State ?>" data-step="3">
+                            <div class="att-step-circle"><?= $step3State === 'done' ? '✓' : '3' ?></div>
+                            <div class="att-step-title">Tutor Verification</div>
+                            <div class="att-step-sub"><?= htmlspecialchars($step3Sub) ?></div>
+                        </div>
                     </div>
 
                     <div class="actions">
-                        <button type="button" class="btn" id="in">✓ Check In</button>
-                        <button type="button" class="btn ghost" id="out" disabled>
+                        <button type="button" class="btn" id="in" data-booking-id="<?= $bookingId ?>" <?= $inDisabled ?>>✓ Check In</button>
+                        <button type="button" class="btn ghost" id="out" data-booking-id="<?= $bookingId ?>" <?= $outDisabled ?>>
                             Check Out
                         </button>
                     </div>
@@ -132,7 +345,7 @@ if (!isset($_SESSION['user_id'])) {
                             <small class="eyebrow">PAST SESSIONS</small>
                             <h2>Attendance History</h2>
                         </div>
-                        <span class="tag blue">3 sessions</span>
+                        <span class="tag blue"><?= count($historyRows) ?> <?= count($historyRows) === 1 ? 'session' : 'sessions' ?></span>
                     </div>
 
                     <div class="scroll">
@@ -148,44 +361,54 @@ if (!isset($_SESSION['user_id'])) {
                             </thead>
 
                             <tbody>
-                                <tr>
-                                    <td>22 Oct 2026</td>
-                                    <td>
-                                        <b>BUM1223</b><br>
-                                        <small>Basic Mathematics</small>
-                                    </td>
-                                    <td>3:58 PM</td>
-                                    <td>5:02 PM</td>
-                                    <td>
-                                        <span class="tag green">✓ Checked Out + Verified</span>
-                                    </td>
-                                </tr>
+                                <?php if (empty($historyRows)): ?>
+                                    <tr>
+                                        <td colspan="5">No attendance history yet.</td>
+                                    </tr>
+                                <?php else: ?>
+                                    <?php foreach ($historyRows as $row): ?>
+                                        <?php
+                                        $statusUpper = strtoupper(trim((string)($row['attendance_status'] ?? 'PENDING')));
+                                        $badgeClass  = 'tag';
+                                        $badgeText   = $statusUpper !== '' ? $statusUpper : 'PENDING';
 
-                                <tr>
-                                    <td>21 Oct 2026</td>
-                                    <td>
-                                        <b>BSP1123</b><br>
-                                        <small>Physics</small>
-                                    </td>
-                                    <td>—</td>
-                                    <td>—</td>
-                                    <td>
-                                        <span class="tag red">✕ Absent / Missed</span>
-                                    </td>
-                                </tr>
+                                        $dateRaw   = (string)($row['date'] ?? $row['slot_date'] ?? $row['session_date'] ?? '');
+                                        $startRaw  = (string)($row['time'] ?? $row['start_time'] ?? '00:00:00');
+                                        $sessionTs = $dateRaw !== '' ? strtotime(trim("$dateRaw $startRaw")) : false;
+                                        $isPastDue = $sessionTs && (time() > ($sessionTs + 1800)); // 30-min grace after start
 
-                                <tr>
-                                    <td>19 Oct 2026</td>
-                                    <td>
-                                        <b>BUM1113</b><br>
-                                        <small>Elementary Mathematics</small>
-                                    </td>
-                                    <td>3:55 PM</td>
-                                    <td>5:01 PM</td>
-                                    <td>
-                                        <span class="tag green">✓ Checked Out + Verified</span>
-                                    </td>
-                                </tr>
+                                        if ($statusUpper === 'CHECKED_OUT' || $statusUpper === 'VERIFIED' || $statusUpper === 'PRESENT') {
+                                            $badgeClass = 'tag green';
+                                            $badgeText  = 'Checked Out · Verified';
+                                        } elseif ($statusUpper === 'CHECKED_IN') {
+                                            $badgeClass = 'tag blue';
+                                            $badgeText  = 'Checked In';
+                                        } elseif ($statusUpper === 'ABSENT' || $statusUpper === 'MISSED' || ($statusUpper === 'PENDING' && $isPastDue)) {
+                                            $badgeClass = 'tag red';
+                                            $badgeText  = 'Absent / Missed';
+                                        } else {
+                                            $badgeClass = 'tag';
+                                            $badgeText  = 'PENDING';
+                                        }
+
+                                        $dateText     = $dateRaw !== '' ? date('d M Y', strtotime($dateRaw)) : '-';
+                                        $checkInText  = (in_array($statusUpper, ['CHECKED_IN', 'CHECKED_OUT', 'VERIFIED', 'PRESENT'], true) && !empty($row['time']))
+                                            ? date('g:i A', strtotime((string)$row['time'])) : '-';
+                                        $checkOutText = (in_array($statusUpper, ['CHECKED_OUT', 'VERIFIED'], true) && !empty($row['end_time']))
+                                            ? date('g:i A', strtotime((string)$row['end_time'])) : '-';
+                                        ?>
+                                        <tr>
+                                            <td><?= htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td>
+                                                <b><?= htmlspecialchars((string)($row['subject_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></b><br>
+                                                <small><?= htmlspecialchars((string)($row['subject_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small>
+                                            </td>
+                                            <td><?= htmlspecialchars($checkInText, ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><?= htmlspecialchars($checkOutText, ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td><span class="<?= htmlspecialchars($badgeClass, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($badgeText, ENT_QUOTES, 'UTF-8') ?></span></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             </tbody>
                         </table>
                     </div>
