@@ -10,7 +10,71 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $studentId = (int) $_SESSION['user_id'];
+//  Student request to cancel booking (awaits tutor approval)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') === 'request_cancel') {
+    header('Content-Type: application/json; charset=utf-8');
 
+    $bookingId = (int) ($_POST['booking_id'] ?? 0);
+    $reason    = trim((string) ($_POST['reason'] ?? ''));
+
+    if ($bookingId <= 0) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Invalid booking ID']);
+        exit;
+    }
+
+    $chkSql = '
+        SELECT ba.booking_id, ba.booking_status, s.date AS session_date
+        FROM booking_attendance ba
+        INNER JOIN subject_timeslots s ON s.slot_id = ba.slot_id
+        WHERE ba.booking_id = ? AND ba.student_id = ?
+        LIMIT 1';
+    $chkStmt = $conn->prepare($chkSql);
+    if (!$chkStmt) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'DB prepare failed']);
+        exit;
+    }
+    $chkStmt->bind_param('ii', $bookingId, $studentId);
+    $chkStmt->execute();
+    $bookingRow = $chkStmt->get_result()->fetch_assoc();
+    $chkStmt->close();
+
+    if (!$bookingRow) {
+        http_response_code(404);
+        echo json_encode(['ok' => false, 'error' => 'Booking not found']);
+        exit;
+    }
+
+    $currentStatus = strtoupper(trim((string) $bookingRow['booking_status']));
+    if (in_array($currentStatus, ['CANCELLED', 'COMPLETED', 'CANCEL_REQUESTED'], true)) {
+        http_response_code(409);
+        echo json_encode(['ok' => false, 'error' => 'Booking cannot be requested for cancellation']);
+        exit;
+    }
+
+    $sessionTs = strtotime((string) $bookingRow['session_date'] . ' 00:00:00');
+    $cutoffTs  = strtotime('+2 days 00:00:00');
+    if ($sessionTs !== false && $sessionTs < $cutoffTs) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Cancellation requests must be submitted at least 2 days before the session']);
+        exit;
+    }
+
+    $newStatus = 'CANCEL_REQUESTED';
+    $updStmt = $conn->prepare('UPDATE booking_attendance SET booking_status = ? WHERE booking_id = ? AND student_id = ?');
+    if (!$updStmt) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Update prepare failed']);
+        exit;
+    }
+    $updStmt->bind_param('sii', $newStatus, $bookingId, $studentId);
+    $ok = $updStmt->execute();
+    $updStmt->close();
+
+    echo json_encode(['ok' => $ok, 'status' => $newStatus]);
+    exit;
+}
 $studentProfile = [];
 $profStmt = $conn->prepare("SELECT full_name, matric_no, faculty, programme, semester FROM user_profiles WHERE user_id = ? LIMIT 1");
 if ($profStmt) {
@@ -336,9 +400,15 @@ if ($stmt) {
                                             $tagClass = 'blue';
                                         } elseif ($statusUpper === 'CANCELLED') {
                                             $tagClass = 'red';
+                                        } elseif ($statusUpper === 'CANCEL_REQUESTED') {
+                                            $statusLabel = 'Cancel requested';
+                                            $tagClass = 'amber';
                                         }
                                         ?>
-                                        <tr data-id="<?= htmlspecialchars($displayId, ENT_QUOTES, 'UTF-8') ?>"
+                                        <tr
+                                            data-booking-id="<?= $bookingId ?>"
+                                            data-raw-date="<?= htmlspecialchars($rawDate, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-id="<?= htmlspecialchars($displayId, ENT_QUOTES, 'UTF-8') ?>"
                                             data-course="<?= htmlspecialchars($courseLabel, ENT_QUOTES, 'UTF-8') ?>"
                                             data-code="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"
                                             data-date="<?= htmlspecialchars($dataDate, ENT_QUOTES, 'UTF-8') ?>"
@@ -620,6 +690,21 @@ if ($stmt) {
                         status: status || "-"
                     };
                 }
+
+                // Sync cancellation button state and booking ID with the currently selected row
+                const rawStatus = status.toUpperCase();
+                const bookingId = Number(row.dataset.bookingId || 0);
+                const cancelBtn = document.getElementById("cancel");
+
+                if (cancelBtn) {
+                    // Lock cancellation on finalized or already-requested bookings
+                    const locked = ["CANCELLED", "COMPLETED", "CANCEL_REQUESTED"].includes(rawStatus);
+                    cancelBtn.disabled = locked;
+                    cancelBtn.dataset.bookingId = String(bookingId);
+                    cancelBtn.textContent = rawStatus === "CANCEL_REQUESTED" ?
+                        "Cancellation Pending" :
+                        "✕ Request Cancellation";
+                }
             }
 
             function getFilteredRows() {
@@ -637,6 +722,17 @@ if ($stmt) {
                     const matchSearch = !q || rowId.includes(q) || rowCode.includes(q) || rowCourse.includes(q);
 
                     return matchStatus && matchSubject && matchSearch;
+                });
+            }
+
+            // Trigger AJAX cancellation request for the active booking
+            const cancelBtn = document.getElementById("cancel");
+            if (cancelBtn) {
+                cancelBtn.addEventListener("click", function() {
+                    if (cancelBtn.disabled) return;
+                    const id = Number(cancelBtn.dataset.bookingId || 0);
+                    if (!id || typeof window.requestBookingCancellation !== "function") return;
+                    window.requestBookingCancellation(id);
                 });
             }
 
