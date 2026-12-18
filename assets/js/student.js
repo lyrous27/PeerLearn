@@ -105,3 +105,42 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 });
+
+// 4. Request cancellation for a student booking (awaits tutor approval)
+window.requestBookingCancellation = function requestBookingCancellation(bookingId) {
+  const id = Number(bookingId || 0);
+  if (!id) return;
+
+  const reason = prompt('Reason for cancellation (optional):') ?? '';
+  if (!confirm('Submit cancellation request? It will be sent to the tutor for approval.')) return;
+
+  const body = new URLSearchParams({
+    ajax_action: 'request_cancel',
+    booking_id: String(id),
+    reason
+  });
+
+  // Support both /student/bookings.php and root-level calls
+  const actionUrl = window.location.pathname.includes('/student/')
+    ? 'bookings.php'
+    : 'student/bookings.php';
+
+  fetch(actionUrl, { method: 'POST', body })
+    .then((res) => res.json())
+    .then((data) => {
+      if (!data.ok) throw new Error(data.error || 'Could not submit cancellation request');
+      if (typeof showToast === 'function') {
+        showToast('Cancellation request submitted for tutor approval.');
+      } else {
+        alert('Cancellation request submitted for tutor approval.');
+      }
+      window.location.reload();
+    })
+    .catch((err) => {
+      if (typeof showToast === 'function') {
+        showToast(err.message);
+      } else {
+        alert(err.message);
+      }
+    });
+};
