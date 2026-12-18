@@ -77,3 +77,44 @@ function showToast(msg) {
   toast.classList.add("on", "show");
   setTimeout(() => toast.classList.remove("on", "show"), 2500);
 }
+
+function sendBookingAction(id, action, nextState, onSuccess) {
+  const body = new URLSearchParams({
+    ajax_action: action,
+    booking_id: String(id)
+  });
+
+  const actionUrl = window.location.pathname.includes('/tutor/')
+    ? 'bookings.php'
+    : 'tutor/bookings.php';
+
+  fetch(actionUrl, { method: 'POST', body })
+    .then((res) => res.json())
+    .then((data) => {
+      if (!data.ok) throw new Error(data.error || 'Save failed');
+      const item = bookings.find((b) => Number(b.id) === Number(id));
+      if (item) Object.assign(item, nextState);
+      if (typeof refreshAll === 'function') refreshAll();
+      if (typeof onSuccess === 'function') onSuccess();
+    })
+    .catch((err) => alert(err.message));
+}
+
+function confirmBooking(id) {
+  sendBookingAction(id, 'confirm', {
+    st: 'CONFIRMED',
+    grp: 'Confirmed',
+    label: 'Confirmed',
+    color: 'green'
+  });
+}
+
+function declineBooking(id) {
+  if (!confirm('Reject this booking? The slot will be released.')) return; 
+  sendBookingAction(id, 'reject', {
+    st: 'CANCELLED',
+    grp: 'Cancelled',
+    label: 'Cancelled',
+    color: 'red'
+  });
+}
