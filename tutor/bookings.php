@@ -27,13 +27,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
     $bookingId = (int) ($_POST['booking_id'] ?? 0);
     $action    = strtolower(trim((string) ($_POST['ajax_action'] ?? '')));
 
-    if ($bookingId <= 0 || !in_array($action, ['confirm', 'reject'], true)) {
+    if ($bookingId <= 0 || !in_array($action, ['confirm', 'reject', 'approve_cancel', 'reject_cancel'], true)) {
         http_response_code(400);
         echo json_encode(['ok' => false, 'error' => 'Invalid booking or action']);
         exit;
     }
 
     $newStatus = $action === 'confirm' ? 'CONFIRMED' : 'CANCELLED';
+    if ($action === 'approve_cancel') {
+        $newStatus = 'CANCELLED';
+    } elseif ($action === 'reject_cancel') {
+        $newStatus = 'CONFIRMED';
+    } else {
+        $newStatus = $action === 'confirm' ? 'CONFIRMED' : 'CANCELLED';
+    }
 
     $conn->begin_transaction();
     try {
@@ -47,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
         }
         $stmt->close();
 
-        if ($action === 'reject') {
+        if ($action === 'reject' || $action === 'approve_cancel') {
             $slotSql = '
                 UPDATE subject_timeslots s
                 INNER JOIN booking_attendance b ON b.slot_id = s.slot_id
@@ -496,7 +503,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
                     <small>Booking confirmations, rejections, rescheduling, and cancellation approvals must follow UMPSA
                         PeerLearn academic support and attendance regulations.</small>
                 </div>
-                <small>Actions are recorded under Muhammad Faris Bin Hasbullah · PT2024-001</small>
+                <small>Actions are recorded under <?= htmlspecialchars((string)($tutorName ?? 'Tutor'), ENT_QUOTES, 'UTF-8') ?> &bull; <?= htmlspecialchars((string)(!empty($tutorCode) ? $tutorCode : ('T-' . ($tutorId ?? 0))), ENT_QUOTES, 'UTF-8') ?></small>
             </section>
 
             <div class="modal" id="reschedModal" hidden>
@@ -763,7 +770,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
 
         function renderCancelRequests() {
             if (!cancelReqBody) return;
-            const reqs = bookings.filter((b) => b.grp === 'CancelReq');
+            const reqs = bookings.filter((b) => b.grp === 'CancelReq' || String(b.st || '').toUpperCase() === 'CANCEL_REQUESTED');
             const badge = document.getElementById('cancelReqCount');
             if (badge) badge.textContent = `${reqs.length} pending`;
 
@@ -789,10 +796,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
                 `).join('');
 
             cancelReqBody.querySelectorAll('.app-cancel-btn').forEach((btn) => {
-                btn.addEventListener('click', function() {
+                btn.addEventListener('click', async function() {
                     if (!confirm('Approve this cancellation? The slot becomes available again.')) return;
-                    const item = bookings.find((b) => b.id === Number(this.dataset.id));
+                    const id = Number(this.dataset.id);
+                    const item = bookings.find((b) => b.id === id);
                     if (!item) return;
+
+                    const body = new URLSearchParams({
+                        ajax_action: 'approve_cancel',
+                        booking_id: String(id)
+                    });
+                    const res = await fetch('bookings.php', {
+                        method: 'POST',
+                        body
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.ok) {
+                        showToast(data.error || 'Failed to approve cancellation.');
+                        return;
+                    }
+
                     item.grp = 'Cancelled';
                     item.label = 'Cancelled';
                     item.color = 'grey';
@@ -803,9 +826,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
             });
 
             cancelReqBody.querySelectorAll('.rej-cancel-btn').forEach((btn) => {
-                btn.addEventListener('click', function() {
-                    const item = bookings.find((b) => b.id === Number(this.dataset.id));
+                btn.addEventListener('click', async function() {
+                    const id = Number(this.dataset.id);
+                    const item = bookings.find((b) => b.id === id);
                     if (!item) return;
+
+                    const body = new URLSearchParams({
+                        ajax_action: 'reject_cancel',
+                        booking_id: String(id)
+                    });
+                    const res = await fetch('bookings.php', {
+                        method: 'POST',
+                        body
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.ok) {
+                        showToast(data.error || 'Failed to reject cancellation.');
+                        return;
+                    }
+
                     item.grp = 'Confirmed';
                     item.label = 'Confirmed';
                     item.color = 'green';
