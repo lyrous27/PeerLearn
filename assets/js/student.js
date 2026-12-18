@@ -144,3 +144,106 @@ window.requestBookingCancellation = function requestBookingCancellation(bookingI
       }
     });
 };
+
+// 5. Attendance Check-In / Check-Out (student/attendance.php)
+(function () {
+  function notify(msg) {
+    const toast = document.querySelector(".toast");
+    if (toast) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(window.__attToastTimer);
+      window.__attToastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+      }, 3000);
+    } else {
+      alert(msg);
+    }
+  }
+
+  function initAttendance() {
+    const checkInBtn = document.getElementById("in");
+    const checkOutBtn = document.getElementById("out");
+    const attStatusEl = document.getElementById("attStatus");
+
+    if (!checkInBtn || !checkOutBtn) return;
+
+    async function postAttendanceAction(action, bookingId) {
+      const body = new URLSearchParams({
+        ajax_action: action,
+        booking_id: String(bookingId)
+      });
+      const attendanceUrl = window.location.pathname.includes("/student/")
+        ? "attendance.php"
+        : "student/attendance.php";
+
+      const res = await fetch(attendanceUrl, { method: "POST", body });
+      const text = await res.text();
+      let data = {};
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        console.error("Non-JSON response from attendance.php:", text);
+        throw new Error("Server returned an unexpected response (HTTP " + res.status + ").");
+      }
+
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Could not update attendance.");
+      }
+      return data;
+    }
+
+    checkInBtn.addEventListener("click", async () => {
+      const bookingId = Number(checkInBtn.dataset.bookingId || 0);
+      if (!bookingId) {
+        notify("Missing booking ID. Refresh the page and try again.");
+        return;
+      }
+      if (checkInBtn.disabled) return;
+
+      checkInBtn.disabled = true;
+      try {
+        await postAttendanceAction("check_in", bookingId);
+        if (attStatusEl) {
+          attStatusEl.textContent = "Checked In";
+          attStatusEl.className = "tag blue";
+        }
+        checkOutBtn.disabled = false;
+        notify("Checked in to session.");
+      } catch (err) {
+        console.error(err);
+        checkInBtn.disabled = false;
+        notify(err.message);
+      }
+    });
+
+    checkOutBtn.addEventListener("click", async () => {
+      const bookingId = Number(checkOutBtn.dataset.bookingId || 0);
+      if (!bookingId) {
+        notify("Missing booking ID. Refresh the page and try again.");
+        return;
+      }
+      if (checkOutBtn.disabled) return;
+
+      checkOutBtn.disabled = true;
+      try {
+        await postAttendanceAction("check_out", bookingId);
+        if (attStatusEl) {
+          attStatusEl.textContent = "Checked Out";
+          attStatusEl.className = "tag green";
+        }
+        notify("Checked out of session.");
+      } catch (err) {
+        console.error(err);
+        checkOutBtn.disabled = false;
+        notify(err.message);
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initAttendance);
+  } else {
+    initAttendance();
+  }
+})();
