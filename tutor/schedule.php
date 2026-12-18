@@ -133,9 +133,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggl
 $slots = [];
 $listStmt = $conn->prepare(
     "SELECT s.slot_id, s.`date`, s.`time`, s.end_time, s.`status`, s.venue, s.agenda, s.material_file,
-            sub.subject_id, sub.subject_code, sub.subject_name
+            sub.subject_id, sub.subject_code, sub.subject_name,
+            up.full_name AS student_name, up.matric_no AS student_code
      FROM subject_timeslots s
      LEFT JOIN subject sub ON sub.subject_id = s.subject_id
+     LEFT JOIN (
+         SELECT b1.slot_id, b1.student_id
+         FROM booking_attendance b1
+         WHERE UPPER(b1.booking_status) IN ('PENDING', 'CONFIRMED', 'COMPLETED')
+           AND b1.booking_id = (
+               SELECT MAX(b2.booking_id)
+               FROM booking_attendance b2
+               WHERE b2.slot_id = b1.slot_id
+                 AND UPPER(b2.booking_status) IN ('PENDING', 'CONFIRMED', 'COMPLETED')
+           )
+     ) b ON b.slot_id = s.slot_id
+     LEFT JOIN user_profiles up ON up.user_id = b.student_id
      WHERE s.tutor_id = ?
      ORDER BY s.`date` ASC, s.`time` ASC"
 );
