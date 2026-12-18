@@ -8,11 +8,67 @@ if ($tutorId <= 0) {
     header('Location: ../login.php');
     exit;
 }
-peerlearn_session_start();
 
-$tutorId = (int) current_user_id();
-if ($tutorId <= 0) {
-    header('Location: ../login.php');
+$tutorName = 'Tutor';
+$nameStmt = $conn->prepare("SELECT full_name FROM user_profiles WHERE user_id = ? LIMIT 1");
+if ($nameStmt) {
+    $nameStmt->bind_param("i", $tutorId);
+    $nameStmt->execute();
+    $nameRes = $nameStmt->get_result();
+    if ($nameRow = $nameRes->fetch_assoc()) {
+        $tutorName = trim((string) ($nameRow['full_name'] ?? 'Tutor'));
+    }
+    $nameStmt->close();
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '') {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $bookingId = (int) ($_POST['booking_id'] ?? 0);
+    $action    = strtolower(trim((string) ($_POST['ajax_action'] ?? '')));
+
+    if ($bookingId <= 0 || !in_array($action, ['confirm', 'reject'], true)) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Invalid booking or action']);
+        exit;
+    }
+
+    $newStatus = $action === 'confirm' ? 'CONFIRMED' : 'CANCELLED';
+
+    $conn->begin_transaction();
+    try {
+        $stmt = $conn->prepare('UPDATE booking_attendance SET booking_status = ? WHERE booking_id = ?');
+        if (!$stmt) {
+            throw new RuntimeException('DB prepare failed');
+        }
+        $stmt->bind_param('si', $newStatus, $bookingId);
+        if (!$stmt->execute()) {
+            throw new RuntimeException('Booking update failed');
+        }
+        $stmt->close();
+
+        if ($action === 'reject') {
+            $slotSql = '
+                UPDATE subject_timeslots s
+                INNER JOIN booking_attendance b ON b.slot_id = s.slot_id
+                SET s.status = "Available", s.material_file = NULL
+                WHERE b.booking_id = ?
+            ';
+            $slotStmt = $conn->prepare($slotSql);
+            if ($slotStmt) {
+                $slotStmt->bind_param('i', $bookingId);
+                $slotStmt->execute();
+                $slotStmt->close();
+            }
+        }
+
+        $conn->commit();
+        echo json_encode(['ok' => true, 'status' => $newStatus]);
+    } catch (Throwable $e) {
+        $conn->rollback();
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+    }
     exit;
 }
 ?>
@@ -28,6 +84,131 @@ if ($tutorId <= 0) {
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
+    <style>
+        .stu-cell {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .stu-box {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: #e6eefb;
+            color: #1d4ed8;
+            font-size: 13px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .stu-info {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.3;
+        }
+
+        .stu-info b {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+
+        .stu-info small {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+
+        #bkPanel .pstudent {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        #bkPanel .pav.big {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: #e6eefb;
+            color: #1d4ed8;
+            font-size: 14px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        #bkPanel .kv {
+            list-style: none;
+            padding: 0;
+            margin: 12px 0;
+        }
+
+        #bkPanel .kv li {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 16px;
+            padding: 8px 0;
+            border-bottom: 1px solid #eef2f7;
+        }
+
+        #bkPanel .kv li span {
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        #bkPanel .kv li b {
+            color: #1e293b;
+            font-size: 13px;
+            font-weight: 600;
+            text-align: right;
+        }
+
+        #bkPanel .total {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-top: 1px solid #e2e8f0;
+            border-bottom: 1px solid #e2e8f0;
+            margin: 10px 0 14px;
+        }
+
+        #bkPanel .card-h {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        #bkPanel #pClose {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 4px 8px !important;
+            margin: 0 !important;
+            width: auto !important;
+            height: auto !important;
+            min-width: 0 !important;
+            transform: none !important;
+            color: #64748b;
+            font-size: 22px;
+            line-height: 1;
+            cursor: pointer;
+            border-radius: 8px;
+        }
+
+        #bkPanel #pClose:hover {
+            background: #f1f5f9 !important;
+            color: #0f172a;
+        }
+    </style>
 </head>
 
 <body>
@@ -77,7 +258,15 @@ if ($tutorId <= 0) {
                     <h1>Manage Bookings</h1>
                     <p>View and manage student booking requests and session reservations.</p>
                 </div>
-                <span class="tag green">● Muhammad Faris Bin Hasbullah · PT2024-001</span>
+                <?php
+                $rawName = $tutorName;
+                $nameParts = preg_split('/\s+/', $rawName) ?: ['Tutor'];
+                $shortName = ucwords(strtolower(implode(' ', array_slice($nameParts, 0, 2))));
+
+                $dbTutorId = trim((string) ($tutorId ?? ($tutorRow['tutor_id'] ?? ($user['tutor_id'] ?? '2'))));
+                $formattedTutorId = $dbTutorId !== '' ? 'ID#' . $dbTutorId : '';
+                ?>
+                <span class="tag green">&bull; <?= htmlspecialchars($shortName !== '' ? $shortName : 'Tutor', ENT_QUOTES, 'UTF-8') ?><?php if ($formattedTutorId !== ''): ?> &nbsp; <?= htmlspecialchars($formattedTutorId, ENT_QUOTES, 'UTF-8') ?><?php endif; ?></span>
             </div>
 
             <div class="grid c4">
@@ -148,6 +337,47 @@ if ($tutorId <= 0) {
                     <small id="bkCount" class="right-note">5 records</small>
                 </div>
             </section>
+
+            <?php
+            $bookingsDb = [];
+            $sql = "
+    SELECT
+        ba.booking_id,
+        ba.student_id,
+        ba.slot_id,
+        ba.booking_status,
+        ba.attendance_status,
+        ba.payment_status,
+        st.date AS session_date,
+        st.time AS start_time,
+        st.end_time,
+        st.venue,
+        st.agenda,
+        sub.subject_id,
+        sub.subject_code,
+        sub.subject_name,
+        up.full_name AS student_name,
+        up.matric_no AS student_matric,
+        t.hourly_rate
+    FROM booking_attendance ba
+    INNER JOIN subject_timeslots st ON st.slot_id = ba.slot_id
+    LEFT JOIN subject sub ON sub.subject_id = st.subject_id
+    LEFT JOIN user_profiles up ON up.user_id = ba.student_id
+    LEFT JOIN tutor t ON t.user_id = st.tutor_id
+    WHERE st.tutor_id = ?
+    ORDER BY ba.booking_id DESC
+";
+            $stmt = $conn->prepare($sql);
+            if ($stmt) {
+                $stmt->bind_param("i", $tutorId);
+                $stmt->execute();
+                $res = $stmt->get_result();
+                while ($row = $res->fetch_assoc()) {
+                    $bookingsDb[] = $row;
+                }
+                $stmt->close();
+            }
+            ?>
 
             <div class="split" id="bkSplit">
                 <section class="card">
@@ -304,286 +534,245 @@ if ($tutorId <= 0) {
 
     <script src="../assets/js/tutor.js" defer></script>
     <script>
-        (function () {
-            let bookings = [
-                {
-                    id: 1,
-                    code: 'BK-2026-001',
-                    grp: 'Pending',
-                    label: 'Pending',
-                    color: 'amber',
-                    st: 'PENDING',
-                    name: 'Siti Sarah',
-                    ini: 'SS',
-                    matric: 'CA22018',
-                    faculty: 'Faculty of Computing',
-                    subject_id: 1,
-                    scode: 'BUM1113',
-                    sname: 'Elementary Mathematics',
-                    date: '10 Dec 2026',
-                    time: '10:00 AM – 11:30 AM',
-                    ts: 1796868000,
-                    venue: 'UMPSA Library Discussion Room 1',
-                    rate: 18.00,
-                    min: 90,
-                    total: 27.00,
-                    notes: 'Need help with quadratic equations and algebraic fractions before quiz.',
-                    req: '07 Dec 2026'
-                },
-                {
-                    id: 2,
-                    code: 'BK-2026-002',
-                    grp: 'Pending',
-                    label: 'Pending',
-                    color: 'amber',
-                    st: 'PENDING',
-                    name: 'Ahmad Daniel',
-                    ini: 'AD',
-                    matric: 'CB21045',
-                    faculty: 'Faculty of Mechanical Engineering',
-                    subject_id: 3,
-                    scode: 'BSP1123',
-                    sname: 'Physics',
-                    date: '11 Dec 2026',
-                    time: '2:00 PM – 3:00 PM',
-                    ts: 1796968800,
-                    venue: 'UMPSA Library Discussion Room 2',
-                    rate: 18.00,
-                    min: 60,
-                    total: 18.00,
-                    notes: 'Focusing on projectile motion and Newton second law tutorial questions.',
-                    req: '07 Dec 2026'
-                },
-                {
-                    id: 3,
-                    code: 'BK-2026-003',
-                    grp: 'Confirmed',
-                    label: 'Confirmed',
-                    color: 'green',
-                    st: 'CONFIRMED',
-                    name: 'Nurul Aina Binti Ahmad',
-                    ini: 'NA',
-                    matric: 'CA22042',
-                    faculty: 'Faculty of Computing',
-                    subject_id: 2,
-                    scode: 'BUM1223',
-                    sname: 'Basic Mathematics',
-                    date: '12 Dec 2026',
-                    time: '4:00 PM – 5:00 PM',
-                    ts: 1797062400,
-                    venue: 'UMPSA Library Discussion Room 1',
-                    rate: 18.00,
-                    min: 60,
-                    total: 18.00,
-                    notes: 'Revision for limits, continuity, and basic differentiation rules.',
-                    req: '06 Dec 2026'
-                },
-                {
-                    id: 4,
-                    code: 'BK-2026-004',
-                    grp: 'CancelReq',
-                    label: 'Cancel Requested',
-                    color: 'amber',
-                    st: 'CANCEL_REQUESTED',
-                    name: 'Nur Izzati',
-                    ini: 'NI',
-                    matric: 'CB21087',
-                    faculty: 'Faculty of Industrial Sciences & Technology',
-                    subject_id: 1,
-                    scode: 'BUM1113',
-                    sname: 'Elementary Mathematics',
-                    date: '13 Dec 2026',
-                    time: '10:00 AM – 11:00 AM',
-                    ts: 1797127200,
-                    venue: 'UMPSA Library Discussion Room 3',
-                    rate: 18.00,
-                    min: 60,
-                    total: 18.00,
-                    notes: 'Schedule clash with faculty lab replacement session.',
-                    req: '08 Dec 2026'
-                },
-                {
-                    id: 5,
-                    code: 'BK-2026-005',
-                    grp: 'Completed',
-                    label: 'Completed',
-                    color: 'blue',
-                    st: 'COMPLETED',
-                    name: 'Daniel Lee',
-                    ini: 'DL',
-                    matric: 'CB22064',
-                    faculty: 'Faculty of Electrical & Electronics Engineering',
-                    subject_id: 3,
-                    scode: 'BSP1123',
-                    sname: 'Physics',
-                    date: '05 Dec 2026',
-                    time: '2:00 PM – 3:30 PM',
-                    ts: 1796450400,
-                    venue: 'UMPSA Library Discussion Room 1',
-                    rate: 18.00,
-                    min: 90,
-                    total: 27.00,
-                    notes: 'Completed wave superposition and standing wave exercises.',
-                    req: '01 Dec 2026'
-                }
-            ];
+        let bookings = <?= json_encode(array_map(function ($b) {
+                            $id          = (int) ($b['booking_id'] ?? 0);
+                            $name        = trim((string) ($b['student_name'] ?? 'Student'));
+                            $parts       = preg_split('/\s+/', $name) ?: ['S'];
+                            $ini         = strtoupper(substr($parts[0], 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : ''));
+                            $rawStatus   = strtoupper(trim((string) ($b['booking_status'] ?? 'PENDING')));
 
-            const freeSlots = [
-                { slot_id: 101, subject_id: 1, label: 'BUM1113 · 14 Dec 2026 · 10:00 AM – 11:30 AM · UMPSA Library Discussion Room 1', date: '14 Dec 2026', time: '10:00 AM – 11:30 AM', venue: 'UMPSA Library Discussion Room 1' },
-                { slot_id: 102, subject_id: 2, label: 'BUM1223 · 15 Dec 2026 · 2:00 PM – 3:00 PM · UMPSA Library Discussion Room 2', date: '15 Dec 2026', time: '2:00 PM – 3:00 PM', venue: 'UMPSA Library Discussion Room 2' },
-                { slot_id: 103, subject_id: 3, label: 'BSP1123 · 16 Dec 2026 · 4:00 PM – 5:00 PM · UMPSA Library Discussion Room 1', date: '16 Dec 2026', time: '4:00 PM – 5:00 PM', venue: 'UMPSA Library Discussion Room 1' }
-            ];
+                            $statusMap = [
+                                'PENDING'          => ['Pending', 'Pending', 'amber'],
+                                'CONFIRMED'        => ['Confirmed', 'Confirmed', 'green'],
+                                'COMPLETED'        => ['Completed', 'Completed', 'blue'],
+                                'CANCELLED'        => ['Cancelled', 'Cancelled', 'red'],
+                                'CANCEL_REQUESTED' => ['Cancel Requested', 'Cancel Requested', 'amber'],
+                            ];
+                            [$grp, $label, $color] = $statusMap[$rawStatus] ?? ['Pending', ucfirst(strtolower($rawStatus)), 'amber'];
 
-            let currentTab = 'All';
-            let selectedId = null;
+                            $dateStr  = !empty($b['session_date']) ? date('d M Y', strtotime($b['session_date'])) : '-';
+                            $startStr = !empty($b['start_time']) ? date('g:i A', strtotime($b['start_time'])) : '';
+                            $endStr   = !empty($b['end_time']) ? date('g:i A', strtotime($b['end_time'])) : '';
+                            $timeStr  = ($startStr && $endStr) ? ($startStr . ' - ' . $endStr) : $startStr;
+                            $ts       = !empty($b['session_date']) ? strtotime($b['session_date'] . ' ' . ($b['start_time'] ?? '00:00:00')) : 0;
 
-            const tbody = document.getElementById('bkTableBody');
-            const cancelReqBody = document.getElementById('cancelReqBody');
-            const bkSubject = document.getElementById('bkSubject');
-            const bkSort = document.getElementById('bkSort');
-            const bkCount = document.getElementById('bkCount');
-            const bkShown = document.getElementById('bkShown');
-            const searchInput = document.getElementById('tutorSearch');
+                            $rate = (float) ($b['hourly_rate'] ?? 0);
+                            $min  = (!empty($b['start_time']) && !empty($b['end_time']))
+                                ? max(30, (int) round((strtotime($b['end_time']) - strtotime($b['start_time'])) / 60))
+                                : 60;
+                            $total = round($rate * ($min / 60), 2);
 
-            const bkPanel = document.getElementById('bkPanel');
-            const pId = document.getElementById('pId');
-            const pAccept = document.getElementById('pAccept');
-            const pDecline = document.getElementById('pDecline');
-            const pResched = document.getElementById('pResched');
+                            return [
+                                'id'         => $id,
+                                'code'       => 'BK-' . date('Y') . '-' . str_pad((string) $id, 3, '0', STR_PAD_LEFT),
+                                'grp'        => $grp,
+                                'label'      => $label,
+                                'color'      => $color,
+                                'st'         => $rawStatus,
+                                'name'       => $name,
+                                'ini'        => $ini,
+                                'matric'     => trim((string) ($b['student_matric'] ?? '-')),
+                                'faculty'    => '',
+                                'subject_id' => (int) ($b['subject_id'] ?? 0),
+                                'scode'      => (string) ($b['subject_code'] ?? ''),
+                                'sname'      => (string) ($b['subject_name'] ?? ''),
+                                'date'       => $dateStr,
+                                'time'       => $timeStr,
+                                'ts'         => $ts,
+                                'venue'      => (string) ($b['venue'] ?? '-'),
+                                'rate'       => $rate,
+                                'min'        => $min,
+                                'total'      => $total,
+                                'notes'      => (string) ($b['agenda'] ?? ''),
+                                'req'        => $dateStr,
+                            ];
+                        }, $bookingsDb), JSON_UNESCAPED_UNICODE) ?>;
 
-            const reschedModal = document.getElementById('reschedModal');
-            const reschedForm = document.getElementById('reschedForm');
-            const rId = document.getElementById('rId');
-            const rSlot = document.getElementById('rSlot');
-            const rNone = document.getElementById('rNone');
-            const rGo = document.getElementById('rGo');
+        const freeSlots = [{
+                slot_id: 101,
+                subject_id: 1,
+                label: 'BUM1113 · 14 Dec 2026 · 10:00 AM – 11:30 AM · UMPSA Library Discussion Room 1',
+                date: '14 Dec 2026',
+                time: '10:00 AM – 11:30 AM',
+                venue: 'UMPSA Library Discussion Room 1'
+            },
+            {
+                slot_id: 102,
+                subject_id: 2,
+                label: 'BUM1223 · 15 Dec 2026 · 2:00 PM – 3:00 PM · UMPSA Library Discussion Room 2',
+                date: '15 Dec 2026',
+                time: '2:00 PM – 3:00 PM',
+                venue: 'UMPSA Library Discussion Room 2'
+            },
+            {
+                slot_id: 103,
+                subject_id: 3,
+                label: 'BSP1123 · 16 Dec 2026 · 4:00 PM – 5:00 PM · UMPSA Library Discussion Room 1',
+                date: '16 Dec 2026',
+                time: '4:00 PM – 5:00 PM',
+                venue: 'UMPSA Library Discussion Room 1'
+            }
+        ];
 
-            function showToast(msg) {
-                const toast = document.querySelector('.toast');
-                if (!toast) return;
-                toast.textContent = msg;
-                toast.classList.add('show');
-                setTimeout(() => toast.classList.remove('show'), 2200);
+        let currentTab = 'All';
+        let selectedId = null;
+
+        const tbody = document.getElementById('bkTableBody');
+        const cancelReqBody = document.getElementById('cancelReqBody');
+        const bkSubject = document.getElementById('bkSubject');
+        const bkSort = document.getElementById('bkSort');
+        const bkCount = document.getElementById('bkCount');
+        const bkShown = document.getElementById('bkShown');
+        const searchInput = document.getElementById('tutorSearch');
+
+        const bkPanel = document.getElementById('bkPanel');
+        const pId = document.getElementById('pId');
+        const pAccept = document.getElementById('pAccept');
+        const pDecline = document.getElementById('pDecline');
+        const pResched = document.getElementById('pResched');
+
+        const reschedModal = document.getElementById('reschedModal');
+        const reschedForm = document.getElementById('reschedForm');
+        const rId = document.getElementById('rId');
+        const rSlot = document.getElementById('rSlot');
+        const rNone = document.getElementById('rNone');
+        const rGo = document.getElementById('rGo');
+
+        function showToast(msg) {
+            const toast = document.querySelector('.toast');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2200);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function renderStats() {
+            const total = bookings.length;
+            const pending = bookings.filter((b) => b.grp === 'Pending').length;
+            const confirmed = bookings.filter((b) => b.grp === 'Confirmed').length;
+            const completed = bookings.filter((b) => b.grp === 'Completed').length;
+
+            document.getElementById('statTotal').textContent = String(total);
+            document.getElementById('statPending').textContent = String(pending).padStart(2, '0');
+            document.getElementById('statConfirmed').textContent = String(confirmed).padStart(2, '0');
+            document.getElementById('statCompleted').textContent = String(completed);
+        }
+
+        function openPanel(id) {
+            const item = bookings.find((b) => b.id === id);
+            if (!item || !bkPanel) return;
+            selectedId = item.id;
+            bkPanel.hidden = false;
+            if (pId) pId.value = item.id;
+
+            document.getElementById('pCode').textContent = item.code;
+            document.getElementById('pIni').textContent = item.ini;
+            document.getElementById('pName').textContent = item.name;
+            document.getElementById('pSub2').textContent = `${item.matric} · ${item.faculty}`;
+            document.getElementById('pSubj').textContent = `${item.scode} · ${item.sname}`;
+            document.getElementById('pWhen').textContent = `${item.date} (${item.time})`;
+            document.getElementById('pVenue').textContent = item.venue;
+            document.getElementById('pRate').textContent = `RM ${item.rate.toFixed(2)} / hour`;
+            document.getElementById('pDur').textContent = `${item.min} minutes`;
+            document.getElementById('pTotal').textContent = `RM ${item.total.toFixed(2)}`;
+            document.getElementById('pStage').textContent = item.label;
+            document.getElementById('pNotes').textContent = item.notes || 'No intake notes provided.';
+
+            const isPending = item.st === 'PENDING';
+            const canResched = item.st === 'PENDING' || item.st === 'CONFIRMED';
+            if (pAccept) pAccept.style.display = isPending ? '' : 'none';
+            if (pDecline) pDecline.style.display = isPending ? '' : 'none';
+            if (pResched) pResched.style.display = canResched ? '' : 'none';
+        }
+
+        function renderTable() {
+            if (!tbody) return;
+            const subj = (bkSubject ? bkSubject.value : '').trim();
+            const sort = bkSort ? bkSort.value : 'new';
+            const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+
+            let list = bookings.filter((b) => {
+                const okTab = currentTab === 'All' || b.grp === currentTab;
+                const okSubj = !subj || b.scode === subj;
+                const blob = `${b.code} ${b.name} ${b.matric} ${b.scode} ${b.sname}`.toLowerCase();
+                const okQ = !q || blob.includes(q);
+                return okTab && okSubj && okQ;
+            });
+
+            list.sort((a, b) => sort === 'old' ? a.ts - b.ts : b.ts - a.ts);
+
+            if (bkCount) bkCount.textContent = `${list.length} records`;
+            if (bkShown) bkShown.textContent = `Showing ${list.length}`;
+
+            if (list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty">No bookings match these filters.</td></tr>';
+                return;
             }
 
-            function escapeHtml(str) {
-                return String(str)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;');
-            }
-
-            function renderStats() {
-                const total = bookings.length;
-                const pending = bookings.filter((b) => b.grp === 'Pending').length;
-                const confirmed = bookings.filter((b) => b.grp === 'Confirmed').length;
-                const completed = bookings.filter((b) => b.grp === 'Completed').length;
-
-                document.getElementById('statTotal').textContent = String(total);
-                document.getElementById('statPending').textContent = String(pending).padStart(2, '0');
-                document.getElementById('statConfirmed').textContent = String(confirmed).padStart(2, '0');
-                document.getElementById('statCompleted').textContent = String(completed);
-            }
-
-            function openPanel(id) {
-                const item = bookings.find((b) => b.id === id);
-                if (!item || !bkPanel) return;
-                selectedId = item.id;
-                bkPanel.hidden = false;
-                if (pId) pId.value = item.id;
-
-                document.getElementById('pCode').textContent = item.code;
-                document.getElementById('pIni').textContent = item.ini;
-                document.getElementById('pName').textContent = item.name;
-                document.getElementById('pSub2').textContent = `${item.matric} · ${item.faculty}`;
-                document.getElementById('pSubj').textContent = `${item.scode} · ${item.sname}`;
-                document.getElementById('pWhen').textContent = `${item.date} (${item.time})`;
-                document.getElementById('pVenue').textContent = item.venue;
-                document.getElementById('pRate').textContent = `RM ${item.rate.toFixed(2)} / hour`;
-                document.getElementById('pDur').textContent = `${item.min} minutes`;
-                document.getElementById('pTotal').textContent = `RM ${item.total.toFixed(2)}`;
-                document.getElementById('pStage').textContent = item.label;
-                document.getElementById('pNotes').textContent = item.notes || 'No intake notes provided.';
-
-                const isPending = item.st === 'PENDING';
-                const canResched = item.st === 'PENDING' || item.st === 'CONFIRMED';
-                if (pAccept) pAccept.style.display = isPending ? '' : 'none';
-                if (pDecline) pDecline.style.display = isPending ? '' : 'none';
-                if (pResched) pResched.style.display = canResched ? '' : 'none';
-            }
-
-            function renderTable() {
-                if (!tbody) return;
-                const subj = (bkSubject ? bkSubject.value : '').trim();
-                const sort = bkSort ? bkSort.value : 'new';
-                const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
-
-                let list = bookings.filter((b) => {
-                    const okTab = currentTab === 'All' || b.grp === currentTab;
-                    const okSubj = !subj || b.scode === subj;
-                    const blob = `${b.code} ${b.name} ${b.matric} ${b.scode} ${b.sname}`.toLowerCase();
-                    const okQ = !q || blob.includes(q);
-                    return okTab && okSubj && okQ;
-                });
-
-                list.sort((a, b) => sort === 'old' ? a.ts - b.ts : b.ts - a.ts);
-
-                if (bkCount) bkCount.textContent = `${list.length} records`;
-                if (bkShown) bkShown.textContent = `Showing ${list.length}`;
-
-                if (list.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="7" class="empty">No bookings match these filters.</td></tr>';
-                    return;
-                }
-
-                tbody.innerHTML = list.map((b) => `
+            tbody.innerHTML = list.map((b) => `
                     <tr>
                         <td><b>${escapeHtml(b.code)}</b></td>
                         <td>
-                            <div class="who">
-                                <span class="pav">${escapeHtml(b.ini)}</span>
-                                <div><b>${escapeHtml(b.name)}</b><br><small>${escapeHtml(b.matric)}</small></div>
+                        <div class="stu-cell">
+                            <span class="stu-box">${escapeHtml(b.ini)}</span>
+                            <div class="stu-info">
+                                <b>${escapeHtml(b.name)}</b>
+                                <small>${escapeHtml(b.matric)}</small>
                             </div>
-                        </td>
+                        </div>
+                    </td>
                         <td><b>${escapeHtml(b.scode)}</b><br><small>${escapeHtml(b.sname)}</small></td>
                         <td>${escapeHtml(b.date)}<br><small>${escapeHtml(b.time)}</small></td>
-                        <td>RM ${b.rate.toFixed(2)} / hr</td>
+                        
+                        <td style="white-space: nowrap;">
+                            <b>RM ${b.total.toFixed(2)}</b><br>
+                            <small>${b.min} min · RM ${b.rate.toFixed(2)}/hr</small>
+                        </td>
                         <td><span class="tag ${escapeHtml(b.color)}">● ${escapeHtml(b.label)}</span></td>
                         <td>
                             <div class="tbl-actions">
                                 <button type="button" class="btn ghost sm view-bk-btn" data-id="${b.id}">View Details</button>
-                                ${b.st === 'PENDING' ? `<button type="button" class="btn ok sm quick-confirm-btn" data-id="${b.id}">Confirm</button>` : ''}
+                               ${b.st === 'PENDING'
+                                    ? `<button type="button" class="btn ok sm quick-confirm-btn" data-id="${b.id}">Confirm</button>`
+                                    : (b.st === 'CONFIRMED' ? `<span class="status-active"> • Active</span>` : '')}
                             </div>
                         </td>
                     </tr>
                 `).join('');
 
-                tbody.querySelectorAll('.view-bk-btn').forEach((btn) => {
-                    btn.addEventListener('click', function () {
-                        openPanel(Number(this.dataset.id));
-                    });
+            tbody.querySelectorAll('.view-bk-btn').forEach((btn) => {
+                btn.addEventListener('click', function() {
+                    openPanel(Number(this.dataset.id));
                 });
+            });
 
-                tbody.querySelectorAll('.quick-confirm-btn').forEach((btn) => {
-                    btn.addEventListener('click', function () {
-                        confirmBooking(Number(this.dataset.id));
-                    });
+            tbody.querySelectorAll('.quick-confirm-btn').forEach((btn) => {
+                btn.addEventListener('click', function() {
+                    confirmBooking(Number(this.dataset.id));
                 });
+            });
+        }
+
+        function renderCancelRequests() {
+            if (!cancelReqBody) return;
+            const reqs = bookings.filter((b) => b.grp === 'CancelReq');
+            const badge = document.getElementById('cancelReqCount');
+            if (badge) badge.textContent = `${reqs.length} pending`;
+
+            if (reqs.length === 0) {
+                cancelReqBody.innerHTML = '<tr><td colspan="6" class="empty">No cancellation requests.</td></tr>';
+                return;
             }
 
-            function renderCancelRequests() {
-                if (!cancelReqBody) return;
-                const reqs = bookings.filter((b) => b.grp === 'CancelReq');
-                const badge = document.getElementById('cancelReqCount');
-                if (badge) badge.textContent = `${reqs.length} pending`;
-
-                if (reqs.length === 0) {
-                    cancelReqBody.innerHTML = '<tr><td colspan="6" class="empty">No cancellation requests.</td></tr>';
-                    return;
-                }
-
-                cancelReqBody.innerHTML = reqs.map((b) => `
+            cancelReqBody.innerHTML = reqs.map((b) => `
                     <tr>
                         <td><b>${escapeHtml(b.name)}</b><br><small>${escapeHtml(b.matric)}</small></td>
                         <td><b>${escapeHtml(b.scode)}</b><br><small>${escapeHtml(b.sname)}</small></td>
@@ -599,116 +788,125 @@ if ($tutorId <= 0) {
                     </tr>
                 `).join('');
 
-                cancelReqBody.querySelectorAll('.app-cancel-btn').forEach((btn) => {
-                    btn.addEventListener('click', function () {
-                        if (!confirm('Approve this cancellation? The slot becomes available again.')) return;
-                        const item = bookings.find((b) => b.id === Number(this.dataset.id));
-                        if (!item) return;
-                        item.grp = 'Cancelled';
-                        item.label = 'Cancelled';
-                        item.color = 'grey';
-                        item.st = 'CANCELLED';
-                        refreshAll();
-                        showToast('Cancellation approved. The slot is available again.');
-                    });
-                });
-
-                cancelReqBody.querySelectorAll('.rej-cancel-btn').forEach((btn) => {
-                    btn.addEventListener('click', function () {
-                        const item = bookings.find((b) => b.id === Number(this.dataset.id));
-                        if (!item) return;
-                        item.grp = 'Confirmed';
-                        item.label = 'Confirmed';
-                        item.color = 'green';
-                        item.st = 'CONFIRMED';
-                        refreshAll();
-                        showToast('Cancellation request rejected. The booking stays confirmed.');
-                    });
-                });
-            }
-
-            function confirmBooking(id) {
-                const item = bookings.find((b) => b.id === id);
-                if (!item) return;
-                item.grp = 'Confirmed';
-                item.label = 'Confirmed';
-                item.color = 'green';
-                item.st = 'CONFIRMED';
-                refreshAll();
-                if (selectedId === id) openPanel(id);
-                showToast('Booking confirmed.');
-            }
-
-            function declineBooking(id) {
-                const item = bookings.find((b) => b.id === id);
-                if (!item) return;
-                if (!confirm('Reject this booking? The slot will be released.')) return;
-                item.grp = 'Cancelled';
-                item.label = 'Declined';
-                item.color = 'grey';
-                item.st = 'DECLINED';
-                refreshAll();
-                if (selectedId === id) openPanel(id);
-                showToast('Booking rejected and the slot is available again.');
-            }
-
-            function refreshAll() {
-                renderStats();
-                renderTable();
-                renderCancelRequests();
-            }
-
-            document.querySelectorAll('#bkTabs button').forEach((btn) => {
-                btn.addEventListener('click', function () {
-                    currentTab = this.dataset.tab || 'All';
-                    document.querySelectorAll('#bkTabs button').forEach((b) => b.classList.toggle('on', b === this));
-                    renderTable();
+            cancelReqBody.querySelectorAll('.app-cancel-btn').forEach((btn) => {
+                btn.addEventListener('click', function() {
+                    if (!confirm('Approve this cancellation? The slot becomes available again.')) return;
+                    const item = bookings.find((b) => b.id === Number(this.dataset.id));
+                    if (!item) return;
+                    item.grp = 'Cancelled';
+                    item.label = 'Cancelled';
+                    item.color = 'grey';
+                    item.st = 'CANCELLED';
+                    refreshAll();
+                    showToast('Cancellation approved. The slot is available again.');
                 });
             });
 
-            bkSubject?.addEventListener('change', renderTable);
-            bkSort?.addEventListener('change', renderTable);
-            searchInput?.addEventListener('input', renderTable);
-
-            document.getElementById('pClose')?.addEventListener('click', () => { if (bkPanel) bkPanel.hidden = true; });
-            document.getElementById('pClose2')?.addEventListener('click', () => { if (bkPanel) bkPanel.hidden = true; });
-            pAccept?.addEventListener('click', () => { if (selectedId) confirmBooking(selectedId); });
-            pDecline?.addEventListener('click', () => { if (selectedId) declineBooking(selectedId); });
-
-            pResched?.addEventListener('click', () => {
-                const item = bookings.find((b) => b.id === selectedId);
-                if (!item || !reschedModal || !rSlot) return;
-                if (rId) rId.value = item.id;
-
-                const matching = freeSlots.filter((s) => s.subject_id === item.subject_id);
-                rSlot.innerHTML = '<option value="">Choose an available slot</option>' +
-                    matching.map((s) => `<option value="${s.slot_id}">${escapeHtml(s.label)}</option>`).join('');
-
-                if (rNone) rNone.hidden = matching.length > 0;
-                if (rGo) rGo.disabled = matching.length === 0;
-                reschedModal.hidden = false;
+            cancelReqBody.querySelectorAll('.rej-cancel-btn').forEach((btn) => {
+                btn.addEventListener('click', function() {
+                    const item = bookings.find((b) => b.id === Number(this.dataset.id));
+                    if (!item) return;
+                    item.grp = 'Confirmed';
+                    item.label = 'Confirmed';
+                    item.color = 'green';
+                    item.st = 'CONFIRMED';
+                    refreshAll();
+                    showToast('Cancellation request rejected. The booking stays confirmed.');
+                });
             });
+        }
 
-            reschedForm?.addEventListener('submit', function (e) {
-                e.preventDefault();
-                const item = bookings.find((b) => b.id === Number(rId.value));
-                const slot = freeSlots.find((s) => s.slot_id === Number(rSlot.value));
-                if (!item || !slot) return;
-                item.date = slot.date;
-                item.time = slot.time;
-                item.venue = slot.venue;
-                reschedModal.hidden = true;
-                refreshAll();
-                openPanel(item.id);
-                showToast('Booking moved to the new slot.');
-            });
-
-            [document.getElementById('rClose'), document.getElementById('rCancel')].forEach((b) => {
-                b?.addEventListener('click', () => { if (reschedModal) reschedModal.hidden = true; });
-            });
-
+        function confirmBooking(id) {
+            const item = bookings.find((b) => b.id === id);
+            if (!item) return;
+            item.grp = 'Confirmed';
+            item.label = 'Confirmed';
+            item.color = 'green';
+            item.st = 'CONFIRMED';
             refreshAll();
-        })();
+            if (selectedId === id) openPanel(id);
+            showToast('Booking confirmed.');
+        }
+
+        function declineBooking(id) {
+            const item = bookings.find((b) => b.id === id);
+            if (!item) return;
+            if (!confirm('Reject this booking? The slot will be released.')) return;
+            item.grp = 'Cancelled';
+            item.label = 'Declined';
+            item.color = 'grey';
+            item.st = 'DECLINED';
+            refreshAll();
+            if (selectedId === id) openPanel(id);
+            showToast('Booking rejected and the slot is available again.');
+        }
+
+        function refreshAll() {
+            renderStats();
+            renderTable();
+            renderCancelRequests();
+        }
+
+        document.querySelectorAll('#bkTabs button').forEach((btn) => {
+            btn.addEventListener('click', function() {
+                currentTab = this.dataset.tab || 'All';
+                document.querySelectorAll('#bkTabs button').forEach((b) => b.classList.toggle('on', b === this));
+                renderTable();
+            });
+        });
+
+        bkSubject?.addEventListener('change', renderTable);
+        bkSort?.addEventListener('change', renderTable);
+        searchInput?.addEventListener('input', renderTable);
+
+        document.getElementById('pClose')?.addEventListener('click', () => {
+            if (bkPanel) bkPanel.hidden = true;
+        });
+        document.getElementById('pClose2')?.addEventListener('click', () => {
+            if (bkPanel) bkPanel.hidden = true;
+        });
+        pAccept?.addEventListener('click', () => {
+            if (selectedId) confirmBooking(selectedId);
+        });
+        pDecline?.addEventListener('click', () => {
+            if (selectedId) declineBooking(selectedId);
+        });
+
+        pResched?.addEventListener('click', () => {
+            const item = bookings.find((b) => b.id === selectedId);
+            if (!item || !reschedModal || !rSlot) return;
+            if (rId) rId.value = item.id;
+
+            const matching = freeSlots.filter((s) => s.subject_id === item.subject_id);
+            rSlot.innerHTML = '<option value="">Choose an available slot</option>' +
+                matching.map((s) => `<option value="${s.slot_id}">${escapeHtml(s.label)}</option>`).join('');
+
+            if (rNone) rNone.hidden = matching.length > 0;
+            if (rGo) rGo.disabled = matching.length === 0;
+            reschedModal.hidden = false;
+        });
+
+        reschedForm?.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const item = bookings.find((b) => b.id === Number(rId.value));
+            const slot = freeSlots.find((s) => s.slot_id === Number(rSlot.value));
+            if (!item || !slot) return;
+            item.date = slot.date;
+            item.time = slot.time;
+            item.venue = slot.venue;
+            reschedModal.hidden = true;
+            refreshAll();
+            openPanel(item.id);
+            showToast('Booking moved to the new slot.');
+        });
+
+        [document.getElementById('rClose'), document.getElementById('rCancel')].forEach((b) => {
+            b?.addEventListener('click', () => {
+                if (reschedModal) reschedModal.hidden = true;
+            });
+        });
+
+        refreshAll();
     </script>
 </body>
 
