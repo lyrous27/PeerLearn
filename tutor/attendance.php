@@ -365,6 +365,65 @@ $auditConfirmSub  = $isVerified
         ? 'Flagged for review by ' . $fullName
         : 'Awaiting confirmation by ' . $fullName);
 
+if (isset($_GET['export']) && $_GET['export'] === 'csv') {
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="peerlearn-attendance-log.csv"');
+    header('Pragma: no-cache');
+    header('Expires: 0');
+
+    $out = fopen('php://output', 'w');
+    // UTF-8 BOM so Excel / WPS Office opens symbols and accents cleanly
+    fwrite($out, "\xEF\xBB\xBF");
+
+    fputcsv($out, [
+        'Student Name',
+        'Matric Number',
+        'Subject',
+        'Session Date',
+        'Student Check-In',
+        'Student Check-Out',
+        'Tutor Attendance',
+        'Status',
+    ]);
+
+    $exportRows = $filteredRecords ?? $records;
+
+    foreach ($exportRows as $row) {
+        $studentName = $row['student_name'] ?? '';
+        $matricNo    = $row['matric_no'] ?? '';
+
+        $subjectCode = trim((string)($row['subject_code'] ?? ''));
+        $subjectName = trim((string)($row['subject_name'] ?? ''));
+        $subject     = trim($subjectCode . ' ' . $subjectName);
+
+        $sessionDate = !empty($row['date_label'])
+            ? (string)$row['date_label']
+            : (!empty($row['session_date']) ? date('j-M-y', strtotime($row['session_date'])) : '');
+
+        $rawCheckIn  = trim((string)($row['check_in'] ?? ''));
+        $rawCheckOut = trim((string)($row['check_out'] ?? ''));
+        $checkIn     = ($rawCheckIn !== '' && $rawCheckIn !== '-') ? $rawCheckIn : '—';
+        $checkOut    = ($rawCheckOut !== '' && $rawCheckOut !== '-') ? $rawCheckOut : '—';
+
+        $tutorAtt = (string)($row['tutor_status'] ?? (!empty($row['tutor_verified']) ? 'Verified' : 'Pending review'));
+        $status   = (string)($row['status'] ?? 'Incomplete');
+
+        fputcsv($out, [
+            $studentName,
+            $matricNo,
+            $subject,
+            $sessionDate,
+            $checkIn,
+            $checkOut,
+            $tutorAtt,
+            $status,
+        ]);
+    }
+
+    fclose($out);
+    exit;
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -860,7 +919,7 @@ $auditConfirmSub  = $isVerified
                 </div>
 
                 <div class="att-actions-top">
-                    <button type="button" class="btn ghost" onclick="window.print();">Export Attendance Log</button>
+                    <a href="attendance.php?<?= htmlspecialchars(http_build_query(array_merge($_GET, ['export' => 'csv'])), ENT_QUOTES, 'UTF-8') ?>" class="btn ghost">Export Attendance Log</a>
                     <button type="button" class="btn" id="openSaveAttendanceBtn">Save Attendance</button>
                 </div>
             </div>
