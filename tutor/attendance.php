@@ -74,10 +74,64 @@ foreach (['ATTENDANCE', 'SESSION_ATTENDANCE', 'BOOKING_ATTENDANCE'] as $tbl) {
     }
 }
 
-// Proses tindakan Tutor Verification Actions if ada jadual attendance
+// Proses tindakan Tutor Verification Actions jadual attendance dengan mengunakkan radio button
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $attendanceTable !== null) {
     $recordId = (int) ($_POST['record_id'] ?? 0);
     $verifyAction = (string) ($_POST['verify_action'] ?? '');
+
+    // Batch save from the "Save Attendance by Date" modal
+    if (isset($_POST['save_attendance']) && !empty($_POST['attendance']) && is_array($_POST['attendance'])) {
+        $allowedStatuses = ['CHECKED_OUT', 'CHECKED_IN', 'PENDING'];
+        $updated = 0;
+
+
+        $sqlBatch = "UPDATE booking_attendance ba
+                     INNER JOIN subject_timeslots s ON s.slot_id = ba.slot_id
+                     SET ba.attendance_status = ?,
+                         ba.checked_in_at = CASE
+                             WHEN ? = 'CHECKED_IN' OR ? = 'CHECKED_OUT'
+                                 THEN COALESCE(ba.checked_in_at, NOW())
+                             ELSE ba.checked_in_at
+                         END,
+                         ba.checked_out_at = CASE
+                             WHEN ? = 'CHECKED_OUT'
+                                 THEN COALESCE(ba.checked_out_at, NOW())
+                             ELSE ba.checked_out_at
+                         END
+                     WHERE ba.booking_id = ? AND s.tutor_id = ? AND COALESCE(ba.attendance_status, '') <> 'VERIFIED'";
+
+        if ($batchStmt = $conn->prepare($sqlBatch)) {
+            foreach ($_POST['attendance'] as $bookingId => $newStatus) {
+                $bId = (int) $bookingId;
+                $newStatus = trim((string) $newStatus);
+                $newStatus = strtoupper($newStatus);
+                if ($newStatus === 'VERIFIED') {
+                    $newStatus = 'CHECKED_OUT';
+                }
+                if ($bId <= 0 || !in_array($newStatus, $allowedStatuses, true)) {
+                    continue;
+                }
+
+                $batchStmt->bind_param(
+                    'ssssii',
+                    $newStatus,
+                    $newStatus,
+                    $newStatus,
+                    $newStatus,
+                    $bId,
+                    $tutorId
+                );
+
+                if ($batchStmt->execute()) {
+                    $updated++;
+                }
+            }
+            $batchStmt->close();
+            $message = "Attendance updated for {$updated} session(s).";
+        } else {
+            $error = 'Unable to update attendance records.';
+        }
+    }
 
     if ($recordId > 0 && in_array($verifyAction, ['complete_session', 'flag_issue'], true)) {
         if ($verifyAction === 'complete_session') {
@@ -171,12 +225,16 @@ if ($conn instanceof mysqli) {
 
             $attUpper = strtoupper(trim((string) ($row['attendance_status'] ?? '')));
             if (in_array($attUpper, ['CHECKED_OUT', 'VERIFIED', 'COMPLETED'], true)) {
-                $status        = 'Checked Out';
-                $tutorStatus   = ($attUpper === 'VERIFIED') ? 'Verified' : 'Pending review';
+                $status = 'Checked Out';
+                $tutorStatus = ($attUpper === 'VERIFIED') ? 'Verified' : 'Pending review';
                 $tutorVerified = ($attUpper === 'VERIFIED');
+            } elseif ($attUpper === 'CHECKED_IN') {
+                $status = 'Checked In';
+                $tutorStatus = 'Pending review';
+                $tutorVerified = false;
             } else {
-                $status        = 'Incomplete';
-                $tutorStatus   = 'Pending review';
+                $status = 'Incomplete';
+                $tutorStatus = 'Pending review';
                 $tutorVerified = false;
             }
 
@@ -184,7 +242,7 @@ if ($conn instanceof mysqli) {
             $rawCheckOut = $row['check_out_time'] ?? $row['checked_out_at'] ?? null;
 
             $checkIn  = !empty($rawCheckIn)  ? date('g:i A', strtotime((string) $rawCheckIn))  : '-';
-            $checkOut = !empty($rawCheckOut) ? date('g:i A', strtotime((string) $rawCheckOut)) : '-';
+            $checkOut = (!empty($rawCheckOut) && $attUpper !== 'CHECKED_IN') ? date('g:i A', strtotime((string) $rawCheckOut)) : '-';
 
             $dateTs    = !empty($row['session_date']) ? strtotime((string) $row['session_date']) : false;
             $dateLabel = $dateTs ? date('d M Y', $dateTs) : (string) ($row['session_date'] ?? '-');
@@ -659,6 +717,87 @@ $auditConfirmSub  = $isVerified
                 grid-template-columns: 1fr;
             }
         }
+
+        .tutor-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+
+        .tutor-status svg {
+            flex-shrink: 0;
+        }
+
+        .tutor-status--pending {
+            color: #9b9107;
+        }
+
+        .tutor-status--verified {
+            color: #05591e;
+        }
+
+        .timeline-item.is-done .timeline-icon {
+            color: #16a34a;
+            background: #dcfce7;
+            border-color: #86efac;
+        }
+
+        .timeline-item.is-pending .timeline-icon {
+            color: #d97706;
+            background: #fef3c7;
+            border-color: #fcd34d;
+        }
+
+
+        .audit-list .audit-dot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            opacity: 1 !important;
+        }
+
+        .audit-list .audit-dot.is-done {
+            background: #dcfce7 !important;
+            color: #16a34a !important;
+            border: 1px solid #86efac !important;
+        }
+
+        .audit-list .audit-dot.is-pending {
+            background: #fef3c7 !important;
+            color: #d97706 !important;
+            border: 1px solid #fcd34d !important;
+        }
+
+        #verifyActionForm .btn-complete-soft,
+        button.btn.wide.btn-complete-soft {
+            background: #2563eb;
+            border-color: #2563eb;
+            color: #ffffff;
+        }
+
+        #verifyActionForm .btn-complete-soft:hover,
+        button.btn.wide.btn-complete-soft:hover {
+            background: #1d4ed8;
+            border-color: #1d4ed8;
+            color: #ffffff;
+        }
+
+        #verifyActionForm .btn-complete-soft:disabled,
+        button.btn.wide.btn-complete-soft:disabled {
+            background: #93c5fd;
+            border-color: #93c5fd;
+            color: #ffffff;
+            opacity: 0.85;
+        }
     </style>
 </head>
 
@@ -722,7 +861,7 @@ $auditConfirmSub  = $isVerified
 
                 <div class="att-actions-top">
                     <button type="button" class="btn ghost" onclick="window.print();">Export Attendance Log</button>
-                    <button type="button" class="btn" id="openQrModalBtn">Generate QR Code</button>
+                    <button type="button" class="btn" id="openSaveAttendanceBtn">Save Attendance</button>
                 </div>
             </div>
 
@@ -886,11 +1025,32 @@ $auditConfirmSub  = $isVerified
                                         <td><?= htmlspecialchars($rec['check_in']) ?></td>
                                         <td><?= htmlspecialchars($rec['check_out']) ?></td>
                                         <td>
-                                            <small><?= htmlspecialchars($rec['tutor_status']) ?></small>
+                                            <?php if (!empty($rec['tutor_verified'])): ?>
+                                                <span class="tutor-status tutor-status--verified">
+                                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                        <circle cx="12" cy="12" r="9"></circle>
+                                                        <path d="M8.5 12.5l2.2 2.2 4.8-5.2"></path>
+                                                    </svg>
+                                                    <span><?= htmlspecialchars((string) ($rec['tutor_status'] ?: 'Verified')) ?></span>
+                                                </span>
+                                            <?php else: ?>
+                                                <span class="tutor-status tutor-status--pending">
+                                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                        <circle cx="12" cy="12" r="9"></circle>
+                                                        <path d="M12 7v5l3 2"></path>
+                                                    </svg>
+                                                    <span><?= htmlspecialchars((string) ($rec['tutor_status'] ?: 'Pending review')) ?></span>
+                                                </span>
+                                            <?php endif; ?>
                                         </td>
                                         <td>
-                                            <button type="button" class="btn ghost view-details-btn"
-                                                data-id="<?= (int) $rec['id'] ?>">
+                                            <button type="button"
+                                                class="btn ghost view-details-btn"
+                                                data-id="<?= (int) $rec['id'] ?>"
+                                                data-status="<?= htmlspecialchars((string) ($rec['status'] ?? '')) ?>"
+                                                data-checkin="<?= htmlspecialchars((string) ($rec['check_in'] ?? '')) ?>"
+                                                data-checkout="<?= htmlspecialchars((string) ($rec['check_out'] ?? '')) ?>"
+                                                data-verified="<?= !empty($rec['tutor_verified']) ? '1' : '0' ?>">
                                                 View Details
                                             </button>
                                         </td>
@@ -960,7 +1120,17 @@ $auditConfirmSub  = $isVerified
                                     id="panelStudentMeta"><?= htmlspecialchars($selectedRecord['matric_no'] . ' · ' . $selectedRecord['faculty']) ?></small>
                             </div>
                         </div>
-                        <span class="qr-pill">✓ QR verified</span>
+                        <?php
+                        $panelStatus = trim((string) ($selectedRecord['status'] ?? ''));
+                        $isNotCheckedIn = ($panelStatus === '' || strcasecmp($panelStatus, 'Not Checked In') === 0);
+                        ?>
+                        <?php if ($isNotCheckedIn): ?>
+                            <span class="qr-pill qr-pill--none" id="panelQrPill">✕ Not Checked In</span>
+                        <?php elseif (!empty($selectedRecord['tutor_verified']) || (($selectedRecord['tutor_status'] ?? '') === 'Verified')): ?>
+                            <span class="qr-pill qr-pill--verified" id="panelQrPill">✓ Attendance verified</span>
+                        <?php else: ?>
+                            <span class="qr-pill qr-pill--pending" id="panelQrPill">Awaiting verification</span>
+                        <?php endif; ?>
                     </div>
 
                     <div class="inspect-rows">
@@ -988,37 +1158,39 @@ $auditConfirmSub  = $isVerified
                     </div>
 
                     <small class="eyebrow">TIMESTAMP LOGS &amp; AUDIT TRAIL</small>
+                    <?php
+                    $status = strtoupper((string) ($selectedRecord['attendance_status'] ?? ''));
+                    $checkInDone  = !empty($selectedRecord['checked_in_at']) || in_array($status, ['CHECKED_IN', 'CHECKED_OUT', 'VERIFIED'], true);
+                    $checkOutDone = !empty($selectedRecord['checked_out_at']) || in_array($status, ['CHECKED_OUT', 'VERIFIED'], true);
+                    $confirmed    = ($status === 'VERIFIED') || !empty($selectedRecord['tutor_verified']);
+                    ?>
                     <ul class="audit-list">
-                        <li>
-                            <span class="audit-dot">✓</span>
+                        <li class="audit-item is-done">
+                            <span class="audit-dot is-done">✓</span>
                             <div>
                                 <b>Session record created</b>
-                                <small
-                                    id="panelCreatedNote"><?= htmlspecialchars($selectedRecord['created_note']) ?></small>
+                                <small id="panelCreatedNote"><?= htmlspecialchars($selectedRecord['created_note']) ?></small>
                             </div>
                         </li>
-                        <li>
-                            <span class="audit-dot">✓</span>
+                        <li class="audit-item <?= $checkInDone ? 'is-done' : 'is-pending' ?>">
+                            <span class="audit-dot <?= $checkInDone ? 'is-done' : 'is-pending' ?>"><?= $checkInDone ? '✓' : '⌛' ?></span>
                             <div>
-                                <b>Student QR check-in</b>
-                                <small
-                                    id="panelCheckinNote"><?= htmlspecialchars($selectedRecord['checkin_note']) ?></small>
+                                <b>Student check-in</b>
+                                <small id="panelCheckinNote"><?= htmlspecialchars($selectedRecord['checkin_note']) ?></small>
                             </div>
                         </li>
-                        <li>
-                            <span class="audit-dot">✓</span>
+                        <li class="audit-item <?= $checkOutDone ? 'is-done' : 'is-pending' ?>">
+                            <span class="audit-dot <?= $checkOutDone ? 'is-done' : 'is-pending' ?>"><?= $checkOutDone ? '✓' : '⌛' ?></span>
                             <div>
                                 <b>Student check-out</b>
-                                <small
-                                    id="panelCheckoutNote"><?= htmlspecialchars($selectedRecord['checkout_note']) ?></small>
+                                <small id="panelCheckoutNote"><?= htmlspecialchars($selectedRecord['checkout_note']) ?></small>
                             </div>
                         </li>
-                        <li>
-                            <span class="audit-dot">✓</span>
+                        <li class="audit-item <?= $confirmed ? 'is-done' : 'is-pending' ?>">
+                            <span class="audit-dot <?= $confirmed ? 'is-done' : 'is-pending' ?>"><?= $confirmed ? '✓' : '⌛' ?></span>
                             <div>
                                 <b>Tutor attendance confirmation</b>
-                                <small
-                                    id="panelConfirmNote"><?= htmlspecialchars($selectedRecord['confirm_note']) ?></small>
+                                <small id="panelConfirmNote"><?= htmlspecialchars($selectedRecord['confirm_note']) ?></small>
                             </div>
                         </li>
                     </ul>
@@ -1030,20 +1202,12 @@ $auditConfirmSub  = $isVerified
                     </div>
 
                     <small class="eyebrow">TUTOR VERIFICATION ACTIONS</small>
-                    <form method="post" action="attendance.php" class="verify-stack" style="margin-top:8px;">
-                        <input type="hidden" name="record_id" id="panelRecordId"
-                            value="<?= (int) $selectedRecord['id'] ?>">
-                        <button type="submit" name="verify_action" value="complete_session" id="panelCompleteBtn"
-                            class="btn wide btn-complete-soft <?= !empty($selectedRecord['tutor_verified']) ? '' : 'is-active' ?>">
-                            <?= !empty($selectedRecord['tutor_verified']) ? '◷ Session Completed' : '✓ Tutor Check Out / Complete Session' ?>
-                        </button>
-                        <button type="submit" name="verify_action" value="flag_issue"
-                            class="btn btn-outline-danger wide">
-                            ⚑ Flag Attendance Issue
-                        </button>
+                    <form method="post" action="attendance.php" id="verifyActionForm">
+                        <input type="hidden" name="record_id" id="verifyRecordId" value="<?= (int)($selectedRecord['id'] ?? 0) ?>">
+                        <label><input type="radio" name="verify_action" value="complete_session" <?= !empty($selectedRecord['tutor_verified']) ? 'checked' : '' ?>> Complete Session</label>
+                        <label><input type="radio" name="verify_action" value="flag_issue"> Flag Attendance Issue</label>
+                        <button type="submit" name="apply_verification" value="1" class="btn wide btn-complete-soft">Apply Verification</button>
                     </form>
-                    <small style="display:block;text-align:center;margin-top:8px;color:#64748b;">
-                        Verification actions are recorded under <?= htmlspecialchars($fullName) ?>.
                     </small>
                 </aside>
             </div>
@@ -1051,6 +1215,30 @@ $auditConfirmSub  = $isVerified
             <footer>
                 &copy; 2026 PeerLearn · Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA)
             </footer>
+
+            <div class="modal-backdrop" id="saveAttendanceModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);align-items:center;justify-content:center;z-index:999;">
+                <div class="modal-card" style="background:#fff;border-radius:12px;padding:20px;width:min(640px,92vw);max-height:85vh;overflow:auto;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;">
+                        <h3 style="margin:0;">Save Attendance by Date</h3>
+                        <button type="button" class="btn ghost" id="closeSaveAttendanceBtn">✕</button>
+                    </div>
+
+                    <label style="display:block;margin-bottom:12px;">
+                        Session Date
+                        <input type="date" id="modalAttendanceDate" value="<?= htmlspecialchars($filterDate ?: date('Y-m-d'), ENT_QUOTES, 'UTF-8') ?>">
+                    </label>
+
+                    <form method="post" action="attendance.php" id="modalAttendanceForm">
+                        <input type="hidden" name="save_attendance" value="1">
+                        <input type="hidden" name="attendance_date" id="modalAttendanceDateHidden" value="">
+                        <div id="modalSessionList"></div>
+                        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+                            <button type="button" class="btn ghost" id="cancelSaveAttendanceBtn">Cancel</button>
+                            <button type="submit" class="btn">Save Attendance</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </main>
     </div>
 
@@ -1064,6 +1252,60 @@ $auditConfirmSub  = $isVerified
             recordsData.forEach((item) => {
                 recordsById[Number(item.id)] = item;
             });
+
+            const modal = document.getElementById('saveAttendanceModal');
+            const openBtn = document.getElementById('openSaveAttendanceBtn');
+            const closeBtn = document.getElementById('closeSaveAttendanceBtn');
+            const cancelBtn = document.getElementById('cancelSaveAttendanceBtn');
+            const dateInput = document.getElementById('modalAttendanceDate');
+            const dateHidden = document.getElementById('modalAttendanceDateHidden');
+            const listEl = document.getElementById('modalSessionList');
+
+            function escapeHtml(value) {
+                return String(value ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function renderSessionsForDate(targetDate) {
+                dateHidden.value = targetDate;
+                const matches = recordsData.filter((r) => String(r.session_date || '') === targetDate);
+
+                if (!matches.length) {
+                    listEl.innerHTML = '<p>No subjects/sessions scheduled on this date.</p>';
+                    return;
+                }
+
+                listEl.innerHTML = matches.map((r) => {
+                    const id = Number(r.id);
+                    const cur = String(r.status || '').toUpperCase();
+                    return `
+      
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #e5e7eb;">
+                   <div>
+                   <strong>${escapeHtml(r.subject_code)}</strong> — ${escapeHtml(r.subject_name)}<br>
+                        <small>${escapeHtml(r.student_name)} (${escapeHtml(r.matric_no)}) · ${escapeHtml(r.time_label || '')}</small>
+                   </div>
+                   <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        <label><input type="radio" name="attendance[${id}]" value="VERIFIED" ${(cur === 'CHECKED OUT' || cur === 'VERIFIED' || cur === 'COMPLETED') ? 'checked' : ''}> Present</label>
+                        <label><input type="radio" name="attendance[${id}]" value="CHECKED_IN" ${(cur === 'CHECKED IN' || cur === 'CHECKED_IN') ? 'checked' : ''}> Late</label>
+                        <label><input type="radio" name="attendance[${id}]" value="Pending" ${(cur === 'INCOMPLETE' || cur === 'PENDING') ? 'checked' : ''}> Absent</label>
+                    </div> 
+                    </div>`;
+                }).join('');
+            }
+
+            openBtn?.addEventListener('click', () => {
+                modal.style.display = 'flex';
+                renderSessionsForDate(dateInput.value);
+            });
+            dateInput?.addEventListener('change', () => renderSessionsForDate(dateInput.value));
+            [closeBtn, cancelBtn].forEach((btn) => btn?.addEventListener('click', () => {
+                modal.style.display = 'none';
+            }));
 
             const form = document.getElementById('attendanceFilterForm');
             const subjEl = document.getElementById('filterSubject');
@@ -1079,6 +1321,47 @@ $auditConfirmSub  = $isVerified
             const perPage = 5;
             let currentPage = 1;
             let activeRecordId = Number(document.getElementById('panelRecordId')?.value || 1);
+
+            function setAuditStep(index, isDone) {
+                const items = document.querySelectorAll('.audit-list .audit-item');
+                const item = items[index];
+                if (!item) return;
+
+                const dot = item.querySelector('.audit-dot');
+                item.classList.toggle('is-done', isDone);
+                item.classList.toggle('is-pending', !isDone);
+
+                if (dot) {
+                    dot.classList.toggle('is-done', isDone);
+                    dot.classList.toggle('is-pending', !isDone);
+                    dot.textContent = isDone ? '✓' : '⏰';
+                }
+            }
+
+            function syncAuditTrail(rec) {
+                const statusText = String(rec.status || '').trim().toLowerCase();
+                const tutorStatus = String(rec.tutor_status || '').trim().toLowerCase();
+                const checkInNote = String(rec.checkin_note || '').trim().toLowerCase();
+                const checkoutNote = String(rec.checkout_note || '').trim().toLowerCase();
+
+                const hasCheckIn =
+                    (checkInNote !== '' && !checkInNote.includes('no check-in') && !checkInNote.includes('awaiting')) ||
+                    statusText.includes('checked in') ||
+                    statusText.includes('checked out') ||
+                    tutorStatus === 'verified';
+
+                const hasCheckOut =
+                    (checkoutNote !== '' && !checkoutNote.includes('awaiting') && !checkoutNote.includes('no check-out')) ||
+                    statusText.includes('checked out') ||
+                    tutorStatus === 'verified';
+
+                const isVerified = Boolean(rec.tutor_verified) || tutorStatus === 'verified';
+
+                setAuditStep(0, true);
+                setAuditStep(1, hasCheckIn);
+                setAuditStep(2, hasCheckOut);
+                setAuditStep(3, isVerified);
+            }
 
             function selectSession(id) {
                 const rec = recordsById[Number(id)];
@@ -1096,6 +1379,25 @@ $auditConfirmSub  = $isVerified
                         rec.status === 'Checked Out' ? 'pill-out' :
                         rec.status === 'Incomplete' ? 'pill-inc' : 'pill-in'
                     );
+                }
+
+                const qrPill = document.getElementById('panelQrPill');
+                if (qrPill) {
+                    const statusText = String(rec.status || '').trim();
+                    const isNotCheckedIn = statusText === '' || statusText.toLowerCase() === 'not checked in';
+                    const isVerified = Boolean(rec.tutor_verified) || rec.tutor_status === 'Verified';
+
+                    qrPill.classList.remove('qr-pill--none', 'qr-pill--verified', 'qr-pill--pending');
+                    if (isNotCheckedIn) {
+                        qrPill.classList.add('qr-pill--none');
+                        qrPill.textContent = '✕ Not Checked In';
+                    } else if (isVerified) {
+                        qrPill.classList.add('qr-pill--verified');
+                        qrPill.textContent = '✓ Attendance verified';
+                    } else {
+                        qrPill.classList.add('qr-pill--pending');
+                        qrPill.textContent = 'Awaiting verification';
+                    }
                 }
 
                 const setText = (elId, val) => {
@@ -1118,6 +1420,9 @@ $auditConfirmSub  = $isVerified
                 const idInput = document.getElementById('panelRecordId');
                 if (idInput) idInput.value = rec.id;
 
+                const verifyIdInput = document.getElementById('verifyRecordId');
+                if (verifyIdInput) verifyIdInput.value = rec.id;
+
                 const completeBtn = document.getElementById('panelCompleteBtn');
                 if (completeBtn) {
                     if (rec.tutor_verified) {
@@ -1128,6 +1433,7 @@ $auditConfirmSub  = $isVerified
                         completeBtn.classList.add('is-active');
                     }
                 }
+                syncAuditTrail(rec);
             }
 
             viewDetailBtns.forEach((btn) => {
