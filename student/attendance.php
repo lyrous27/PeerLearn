@@ -57,11 +57,26 @@ $activeSql = "
            up.full_name AS tutor_name
     FROM booking_attendance ba
     INNER JOIN subject_timeslots s ON s.slot_id = ba.slot_id
-    INNER JOIN subject sub ON sub.subject_id = s.subject_id
+    LEFT JOIN subject sub ON sub.subject_id = s.subject_id
     LEFT JOIN user_profiles up ON up.user_id = s.tutor_id
     WHERE ba.student_id = ?
-      AND ba.booking_status IN ('CONFIRMED', 'CANCEL_REQUESTED')
-    ORDER BY s.date ASC, s.time ASC
+      AND (
+        s.date = CURDATE()
+        OR ba.booking_status IN ('CONFIRMED', 'CANCEL_REQUESTED')
+      )
+    ORDER BY
+      CASE
+        WHEN s.date = CURDATE()
+         AND (
+           (s.end_time > s.time AND CURTIME() BETWEEN s.time AND s.end_time)
+           OR (s.end_time <= s.time AND (CURTIME() >= s.time OR CURTIME() <= s.end_time))
+         ) THEN 0
+        WHEN s.date = CURDATE() THEN 1
+        WHEN s.date > CURDATE() THEN 2
+        ELSE 3
+      END ASC,
+      s.date ASC,
+      s.time ASC
     LIMIT 1
 ";
 if ($stmt = $conn->prepare($activeSql)) {
@@ -190,26 +205,58 @@ if ($stmt = $conn->prepare($histSql)) {
                 $dateText = $dateTs ? date('d M Y', $dateTs) : '-';
                 $dayText  = $dateTs ? date('l', $dateTs) : '-';
 
-                $startTs  = !empty($activeSession['time']) ? strtotime((string)$activeSession['time']) : false;
-                $endTs    = !empty($activeSession['end_time']) ? strtotime((string)$activeSession['end_time']) : false;
+                $startTs = !empty($activeSession['time']) ? strtotime((string) $activeSession['time']) : false;
+                $endTs   = !empty($activeSession['end_time']) ? strtotime((string) $activeSession['end_time']) : false;
+                $endTsAdj = $endTs;
+                if ($startTs && $endTs && $endTsAdj <= $startTs) {
+                    $endTsAdj += 86400; // 12:00 AM next day
+                }
                 $timeText = ($startTs && $endTs)
-                    ? date('g:i A', $startTs) . ' – ' . date('g:i A', $endTs)
+                    ? date('g:i A', $startTs) . ' - ' . date('g:i A', $endTs)
                     : ($startTs ? date('g:i A', $startTs) : '-');
-                $durText  = ($startTs && $endTs && $endTs > $startTs)
-                    ? ((int)round(($endTs - $startTs) / 60)) . ' minutes'
+                $durText = ($startTs && $endTs)
+                    ? (int) round(($endTsAdj - $startTs) / 60) . ' minutes'
                     : '-';
+
+                $nowTs = time();
+                $sessionDate = (string) ($activeSession['date'] ?? '');
+                $startDt = ($sessionDate && $startTs) ? strtotime($sessionDate . ' ' . date('H:i:s', $startTs)) : false;
+                $endDt   = ($sessionDate && $endTs)   ? strtotime($sessionDate . ' ' . date('H:i:s', $endTs))   : false;
+
+                if ($startDt && $endDt && $endDt <= $startDt) {
+                    $endDt += 86400;
+                }
+
+                $sessionPhase = 'none';
+                $phaseBanner  = 'No active class right now.';
+                if ($startDt && $endDt) {
+                    if ($nowTs < $startDt) {
+                        $sessionPhase = 'upcoming';
+                        $phaseBanner  = 'Upcoming class — check-in opens closer to start time.';
+                    } elseif ($nowTs <= $endDt) {
+                        $sessionPhase = 'live';
+                        $phaseBanner  = 'Class in progress — confirm your attendance.';
+                    } else {
+                        $sessionPhase = 'ended';
+                        $phaseBanner  = 'Scheduled class time has ended.';
+                    }
+                }
 
                 $inDisabled  = ($bookingId <= 0 || $isCheckedIn) ? 'disabled' : '';
                 $outDisabled = ($bookingId <= 0 || !$isCheckedIn || $isCheckedOut) ? 'disabled' : '';
                 ?>
 
-                <section class="card">
+                <section class="card session-phase-<?= htmlspecialchars($sessionPhase, ENT_QUOTES, 'UTF-8') ?>" data-session-phase="<?= htmlspecialchars($sessionPhase, ENT_QUOTES, 'UTF-8') ?>">
                     <div class="card-h">
                         <div>
                             <small class="eyebrow">PART 1 · ACTIVE SESSION PANEL</small>
                             <h2>My Session</h2>
                         </div>
                         <span class="<?= $attClass ?>" id="attStatus"><?= htmlspecialchars($attLabel, ENT_QUOTES, 'UTF-8') ?></span>
+                    </div>
+
+                    <div class="phase-banner phase-<?= htmlspecialchars($sessionPhase, ENT_QUOTES, 'UTF-8') ?>">
+                        <?= htmlspecialchars($phaseBanner, ENT_QUOTES, 'UTF-8') ?>
                     </div>
 
                     <?php if (!$activeSession): ?>
@@ -237,6 +284,43 @@ if ($stmt = $conn->prepare($histSql)) {
                                 #att .grid.c4>.box {
                                     height: 100%;
                                     box-sizing: border-box;
+                                }
+
+                                #att .phase-banner {
+                                    margin: 0 0 12px;
+                                    padding: 8px 12px;
+                                    border-radius: 8px;
+                                    font-size: 13px;
+                                    font-weight: 500;
+                                    border: 1px solid #d0d7de;
+                                    background: #f6f8fa;
+                                    color: #24292f;
+                                }
+
+                                #att .phase-upcoming {
+                                    background: #eff6ff;
+                                    border-color: #bfdbfe;
+                                    color: #1d4ed8;
+                                }
+
+                                #att .phase-live {
+                                    background: #ecfdf5;
+                                    border-color: #a7f3d0;
+                                    color: #047857;
+                                }
+
+                                #att .phase-ended {
+                                    background: #f4f4f5;
+                                    border-color: #d4d4d8;
+                                    color: #52525b;
+                                }
+
+                                #att .card.session-phase-live {
+                                    border-color: #10b981;
+                                }
+
+                                #att .card.session-phase-ended {
+                                    opacity: 0.94;
                                 }
                             </style>
                             <div class="box">
