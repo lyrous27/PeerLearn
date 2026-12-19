@@ -22,7 +22,7 @@ const defaultMetrics = {
   students: 0,
   tutors: 0,
   admins: 0,
-  bookings: 48,
+  bookings: 0,
 };
 
 function getMetrics(){
@@ -63,8 +63,9 @@ function renderMetrics() {
     else if (label.includes("total students")) valEl.textContent = m.students;
     else if (label.includes("peer tutor")) valEl.textContent = fmt(m.tutors);
     else if (label.includes("administrator")) valEl.textContent = fmt(m.admins);
-    else if (label.includes("total bookings") && !$("#reportsPage"))
-      valEl.textContent = m.bookings;
+   else if (label.includes("total bookings") && !$("#reportStartDate")) {
+  valEl.textContent = n.bookings;
+}
   });
 
   if ($("#usersTable")) {
@@ -357,36 +358,10 @@ if ($("#subsTable")) {
     };
   }
 }
-
-// Reports & Analytics CSV export
-function exportCSV() {
-  const rows = [
-    [
-      "Subject Code",
-      "Subject Name",
-      "Total Bookings",
-      "Completed Sessions",
-      "Completion Rate",
-    ],
-    ["BUM1113", "Elementary Mathematics", "9", "6", "66.7%"],
-    ["BUM1223", "Basic Mathematics", "8", "5", "62.5%"],
-    ["BSP1123", "Physics", "7", "3", "42.9%"],
-  ];
-  const csv =
-    "data:text/csv;charset=utf-8," + rows.map((e) => e.join(",")).join("\n");
-  const a = document.createElement("a");
-  a.href = encodeURI(csv);
-  a.download = "PeerLearn_Admin_Report.csv";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  showToast("CSV report downloaded.");
-}
-}
-
 function syncAccessLabel() {
     if (!statusToggle || !statusText) return;
     const isActive = statusToggle.checked;
     statusText.textContent = isActive ? 'Active' : 'Inactive';
     statusText.style.color = isActive ? '#16a34a' : '#dc2626';
+}
 }
