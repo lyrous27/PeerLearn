@@ -8,13 +8,6 @@ if ($tutorId <= 0) {
     header('Location: ../login.php');
     exit;
 }
-peerlearn_session_start();
-
-$tutorId = (int) current_user_id();
-if ($tutorId <= 0) {
-    header('Location: ../login.php');
-    exit;
-}
 
 $checkStmt = $conn->prepare("SELECT role, full_name, matric_no FROM USER_PROFILES WHERE user_id = ? LIMIT 1");
 if (!$checkStmt) {
@@ -51,9 +44,17 @@ $error = '';
 
 // Ambil senarai subjek untuk dropdown filter
 $subjects = [];
-$subjRes = $conn->query("SELECT subject_id, subject_code, subject_name FROM SUBJECT ORDER BY subject_name ASC");
+$seenSubj = [];
+$subjRes = $conn->query("SELECT DISTINCT subject_id, subject_code, subject_name FROM SUBJECT ORDER BY subject_name ASC");
 if ($subjRes) {
     while ($sRow = $subjRes->fetch_assoc()) {
+        $codeKey = strtoupper(trim((string) ($sRow['subject_code'] ?? '')));
+        if ($codeKey !== '' && isset($seenSubj[$codeKey])) {
+            continue;
+        }
+        if ($codeKey !== '') {
+            $seenSubj[$codeKey] = true;
+        }
         $subjects[] = $sRow;
     }
     $subjRes->free();
@@ -73,408 +74,239 @@ foreach (['ATTENDANCE', 'SESSION_ATTENDANCE', 'BOOKING_ATTENDANCE'] as $tbl) {
     }
 }
 
-// Proses tindakan Tutor Verification Actions if ada jadual attendance 
+// Proses tindakan Tutor Verification Actions if ada jadual attendance
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $attendanceTable !== null) {
     $recordId = (int) ($_POST['record_id'] ?? 0);
     $verifyAction = (string) ($_POST['verify_action'] ?? '');
 
     if ($recordId > 0 && in_array($verifyAction, ['complete_session', 'flag_issue'], true)) {
-        $newTutorStatus = ($verifyAction === 'complete_session') ? 'VERIFIED' : 'FLAGGED';
-        $updStmt = $conn->prepare("UPDATE `$attendanceTable` SET tutor_status = ? WHERE attendance_id = ?");
-        if ($updStmt) {
-            $updStmt->bind_param("si", $newTutorStatus, $recordId);
-            if ($updStmt->execute()) {
-                $message = ($verifyAction === 'complete_session')
-                    ? 'Tutor check-out & session completion recorded.'
-                    : 'Attendance issue flagged for review.';
-            } else {
-                $error = 'Unable to update attendance verification status.';
+        if ($verifyAction === 'complete_session') {
+            $sqlUpd = "UPDATE booking_attendance ba
+                       INNER JOIN subject_timeslots s ON s.slot_id = ba.slot_id
+                       SET ba.attendance_status = 'VERIFIED',
+                           ba.booking_status = 'COMPLETED',
+                           ba.checked_in_at = COALESCE(ba.checked_in_at, TIMESTAMP(s.date, s.time)),
+                           ba.checked_out_at = COALESCE(ba.checked_out_at, NOW())
+                       WHERE ba.booking_id = ? AND s.tutor_id = ?";
+            if ($updStmt = $conn->prepare($sqlUpd)) {
+                $updStmt->bind_param('ii', $recordId, $tutorId);
+                if ($updStmt->execute()) {
+                    $message = 'Tutor check-out & session completion recorded.';
+                } else {
+                    $error = 'Unable to update attendance verification status.';
+                }
+                $updStmt->close();
             }
-            $updStmt->close();
+        } else {
+            $sqlFlag = "UPDATE booking_attendance ba
+                        INNER JOIN subject_timeslots s ON s.slot_id = ba.slot_id
+                        SET ba.attendance_status = 'FLAGGED'
+                        WHERE ba.booking_id = ? AND s.tutor_id = ?";
+            if ($updStmt = $conn->prepare($sqlFlag)) {
+                $updStmt->bind_param('ii', $recordId, $tutorId);
+                if ($updStmt->execute()) {
+                    $message = 'Attendance issue flagged for review.';
+                } else {
+                    $error = 'Unable to update attendance verification status.';
+                }
+                $updStmt->close();
+            }
         }
     }
 }
 
-// Contoh data untuk interface je
-$records = [
-    [
-        'id' => 1,
-        'student_name' => 'Nurul Aina Binti Ahmad',
-        'matric_no' => 'CA23042',
-        'faculty' => 'Faculty of Computing',
-        'initials' => 'NA',
-        'subject_id' => 0,
-        'subject_code' => 'BOPT123',
-        'subject_name' => 'Physics',
-        'session_date' => '2026-10-24',
-        'date_label' => '24 Oct 2026',
-        'time_label' => '10:00 AM - 11:00 AM',
-        'venue' => 'UMPSA Library',
-        'check_in' => '9:54 AM',
-        'check_out' => '-',
-        'status' => 'Checked In',
-        'tutor_status' => 'Pending review',
-        'tutor_verified' => false,
-        'created_note' => '20 Oct 2026 · Approved via booking system',
-        'checkin_note' => '9:54 AM · QR verified',
-        'checkout_note' => 'Awaiting student check-out',
-        'confirm_note' => 'Awaiting confirmation by ' . $fullName,
-    ],
-    [
-        'id' => 2,
-        'student_name' => 'Siti Sarah',
-        'matric_no' => 'CB23019',
-        'faculty' => 'Faculty of Computing',
-        'initials' => 'SS',
-        'subject_id' => 0,
-        'subject_code' => 'BUM1113',
-        'subject_name' => 'Elementary Mathematics',
-        'session_date' => '2026-10-23',
-        'date_label' => '23 Oct 2026',
-        'time_label' => '10:00 AM - 11:00 AM',
-        'venue' => 'FK Block B · Room 2.4',
-        'check_in' => '9:56 AM',
-        'check_out' => '-',
-        'status' => 'Checked In',
-        'tutor_status' => 'Pending review',
-        'tutor_verified' => false,
-        'created_note' => '19 Oct 2026 · Approved via booking system',
-        'checkin_note' => '9:56 AM · QR verified',
-        'checkout_note' => 'Awaiting student check-out',
-        'confirm_note' => 'Awaiting confirmation by ' . $fullName,
-    ],
-    [
-        'id' => 3,
-        'student_name' => 'Nur Izzati',
-        'matric_no' => 'CD23088',
-        'faculty' => 'Faculty of Industrial Sciences and Technology',
-        'initials' => 'NI',
-        'subject_id' => 0,
-        'subject_code' => 'BUM1223',
-        'subject_name' => 'Basic Mathematics',
-        'session_date' => '2026-10-22',
-        'date_label' => '22 Oct 2026',
-        'time_label' => '4:00 PM - 5:00 PM',
-        'venue' => 'UMPSA Library',
-        'check_in' => '3:56 PM',
-        'check_out' => '5:02 PM',
-        'status' => 'Checked Out',
-        'tutor_status' => 'Verified',
-        'tutor_verified' => true,
-        'created_note' => '18 Oct 2026 · Approved via booking system',
-        'checkin_note' => '3:56 PM · QR verified',
-        'checkout_note' => '5:02 PM · Session completed',
-        'confirm_note' => 'Verified by ' . $fullName,
-    ],
-    [
-        'id' => 4,
-        'student_name' => 'Hafiz Rahman',
-        'matric_no' => 'CE23051',
-        'faculty' => 'Faculty of Computing',
-        'initials' => 'HR',
-        'subject_id' => 0,
-        'subject_code' => 'BUM1113',
-        'subject_name' => 'Elementary Mathematics',
-        'session_date' => '2026-10-22',
-        'date_label' => '22 Oct 2026',
-        'time_label' => '4:00 PM - 5:00 PM',
-        'venue' => 'FK Block A · Room 1.2',
-        'check_in' => '4:03 PM',
-        'check_out' => '-',
-        'status' => 'Incomplete',
-        'tutor_status' => 'Pending review',
-        'tutor_verified' => false,
-        'created_note' => '18 Oct 2026 · Approved via booking system',
-        'checkin_note' => '4:03 PM · QR verified',
-        'checkout_note' => 'Missing check-out timestamp',
-        'confirm_note' => 'Awaiting confirmation by ' . $fullName,
-    ],
-    [
-        'id' => 5,
-        'student_name' => 'Aina Sofea',
-        'matric_no' => 'CA23104',
-        'faculty' => 'Faculty of Computing',
-        'initials' => 'AS',
-        'subject_id' => 0,
-        'subject_code' => 'BOPT123',
-        'subject_name' => 'Physics',
-        'session_date' => '2026-10-21',
-        'date_label' => '21 Oct 2026',
-        'time_label' => '2:00 PM - 3:00 PM',
-        'venue' => 'UMPSA Library',
-        'check_in' => '-',
-        'check_out' => '-',
-        'status' => 'Incomplete',
-        'tutor_status' => 'Pending review',
-        'tutor_verified' => false,
-        'created_note' => '17 Oct 2026 · Approved via booking system',
-        'checkin_note' => 'No check-in recorded',
-        'checkout_note' => 'No check-out recorded',
-        'confirm_note' => 'Awaiting confirmation by ' . $fullName,
-    ],
-    [
-        'id' => 6,
-        'student_name' => 'Amir Hakim',
-        'matric_no' => 'CB23044',
-        'faculty' => 'Faculty of Computing',
-        'initials' => 'AH',
-        'subject_id' => 0,
-        'subject_code' => 'BUM1223',
-        'subject_name' => 'Basic Mathematics',
-        'session_date' => '2026-10-19',
-        'date_label' => '19 Oct 2026',
-        'time_label' => '5:00 PM - 6:00 PM',
-        'venue' => 'UMPSA Library',
-        'check_in' => '4:59 PM',
-        'check_out' => '6:04 PM',
-        'status' => 'Checked Out',
-        'tutor_status' => 'Verified',
-        'tutor_verified' => true,
-        'created_note' => '19 Oct 2026 · PeerLearn booking system',
-        'checkin_note' => '4:59 PM · QR verified',
-        'checkout_note' => '6:04 PM · Session completed',
-        'confirm_note' => 'Verified by ' . $fullName,
-    ],
-    [
-        'id' => 7,
-        'student_name' => 'Farah Nabila',
-        'matric_no' => 'CA23118',
-        'faculty' => 'Faculty of Computing',
-        'initials' => 'FN',
-        'subject_id' => 0,
-        'subject_code' => 'BOPT123',
-        'subject_name' => 'Physics',
-        'session_date' => '2026-10-19',
-        'date_label' => '19 Oct 2026',
-        'time_label' => '2:00 PM - 3:00 PM',
-        'venue' => 'FK Block B · Room 2.1',
-        'check_in' => '1:55 PM',
-        'check_out' => '3:00 PM',
-        'status' => 'Checked Out',
-        'tutor_status' => 'Verified',
-        'tutor_verified' => true,
-        'created_note' => '15 Oct 2026 · Approved via booking system',
-        'checkin_note' => '1:55 PM · QR verified',
-        'checkout_note' => '3:00 PM · Session completed',
-        'confirm_note' => 'Verified by ' . $fullName,
-    ],
-    [
-        'id' => 8,
-        'student_name' => 'Luqman Zaki',
-        'matric_no' => 'CD23045',
-        'faculty' => 'Faculty of Industrial Sciences and Technology',
-        'initials' => 'LZ',
-        'subject_id' => 0,
-        'subject_code' => 'BUM1223',
-        'subject_name' => 'Basic Mathematics',
-        'session_date' => '2026-10-18',
-        'date_label' => '18 Oct 2026',
-        'time_label' => '4:00 PM - 5:00 PM',
-        'venue' => 'UMPSA Library',
-        'check_in' => '3:59 PM',
-        'check_out' => '5:00 PM',
-        'status' => 'Checked Out',
-        'tutor_status' => 'Verified',
-        'tutor_verified' => true,
-        'created_note' => '14 Oct 2026 · Approved via booking system',
-        'checkin_note' => '3:59 PM · QR verified',
-        'checkout_note' => '5:00 PM · Session completed',
-        'confirm_note' => 'Verified by ' . $fullName,
-    ],
-    [
-        'id' => 9,
-        'student_name' => 'Wan Syafiqah',
-        'matric_no' => 'CB23092',
-        'faculty' => 'Faculty of Computing',
-        'initials' => 'WS',
-        'subject_id' => 0,
-        'subject_code' => 'BUM1113',
-        'subject_name' => 'Elementary Mathematics',
-        'session_date' => '2026-10-17',
-        'date_label' => '17 Oct 2026',
-        'time_label' => '10:00 AM - 11:00 AM',
-        'venue' => 'FK Block A · Room 1.5',
-        'check_in' => '9:52 AM',
-        'check_out' => '11:03 AM',
-        'status' => 'Checked Out',
-        'tutor_status' => 'Verified',
-        'tutor_verified' => true,
-        'created_note' => '13 Oct 2026 · Approved via booking system',
-        'checkin_note' => '9:52 AM · QR verified',
-        'checkout_note' => '11:03 AM · Session completed',
-        'confirm_note' => 'Verified by ' . $fullName,
-    ],
-    [
-        'id' => 10,
-        'student_name' => 'Amirul Irfan',
-        'matric_no' => 'CA23130',
-        'faculty' => 'Faculty of Computing',
-        'initials' => 'AI',
-        'subject_id' => 0,
-        'subject_code' => 'BOPT123',
-        'subject_name' => 'Physics',
-        'session_date' => '2026-10-16',
-        'date_label' => '16 Oct 2026',
-        'time_label' => '2:00 PM - 3:00 PM',
-        'venue' => 'UMPSA Library',
-        'check_in' => '1:58 PM',
-        'check_out' => '3:02 PM',
-        'status' => 'Checked Out',
-        'tutor_status' => 'Verified',
-        'tutor_verified' => true,
-        'created_note' => '12 Oct 2026 · Approved via booking system',
-        'checkin_note' => '1:58 PM · QR verified',
-        'checkout_note' => '3:02 PM · Session completed',
-        'confirm_note' => 'Verified by ' . $fullName,
-    ],
-    [
-        'id' => 11,
-        'student_name' => 'Nadia Batrisyia',
-        'matric_no' => 'CD23061',
-        'faculty' => 'Faculty of Industrial Sciences and Technology',
-        'initials' => 'NB',
-        'subject_id' => 0,
-        'subject_code' => 'BUM1223',
-        'subject_name' => 'Basic Mathematics',
-        'session_date' => '2026-10-15',
-        'date_label' => '15 Oct 2026',
-        'time_label' => '4:00 PM - 5:00 PM',
-        'venue' => 'UMPSA Library',
-        'check_in' => '4:01 PM',
-        'check_out' => '5:00 PM',
-        'status' => 'Checked Out',
-        'tutor_status' => 'Verified',
-        'tutor_verified' => true,
-        'created_note' => '11 Oct 2026 · Approved via booking system',
-        'checkin_note' => '4:01 PM · QR verified',
-        'checkout_note' => '5:00 PM · Session completed',
-        'confirm_note' => 'Verified by ' . $fullName,
-    ],
-    [
-        'id' => 12,
-        'student_name' => 'Zulhilmi Azman',
-        'matric_no' => 'CB23033',
-        'faculty' => 'Faculty of Computing',
-        'initials' => 'ZA',
-        'subject_id' => 0,
-        'subject_code' => 'BUM1113',
-        'subject_name' => 'Elementary Mathematics',
-        'session_date' => '2026-10-14',
-        'date_label' => '14 Oct 2026',
-        'time_label' => '10:00 AM - 11:00 AM',
-        'venue' => 'FK Block B · Room 2.4',
-        'check_in' => '9:55 AM',
-        'check_out' => '11:00 AM',
-        'status' => 'Checked Out',
-        'tutor_status' => 'Verified',
-        'tutor_verified' => true,
-        'created_note' => '10 Oct 2026 · Approved via booking system',
-        'checkin_note' => '9:55 AM · QR verified',
-        'checkout_note' => '11:00 AM · Session completed',
-        'confirm_note' => 'Verified by ' . $fullName,
-    ],
-    [
-        'id' => 13,
-        'student_name' => 'Puteri Balqis',
-        'matric_no' => 'CA23084',
-        'faculty' => 'Faculty of Computing',
-        'initials' => 'PB',
-        'subject_id' => 0,
-        'subject_code' => 'BOPT123',
-        'subject_name' => 'Physics',
-        'session_date' => '2026-10-13',
-        'date_label' => '13 Oct 2026',
-        'time_label' => '2:00 PM - 3:00 PM',
-        'venue' => 'UMPSA Library',
-        'check_in' => '1:57 PM',
-        'check_out' => '3:00 PM',
-        'status' => 'Checked Out',
-        'tutor_status' => 'Verified',
-        'tutor_verified' => true,
-        'created_note' => '09 Oct 2026 · Approved via booking system',
-        'checkin_note' => '1:57 PM · QR verified',
-        'checkout_note' => '3:00 PM · Session completed',
-        'confirm_note' => 'Verified by ' . $fullName,
-    ],
-    [
-        'id' => 14,
-        'student_name' => 'Iskandar Zulkarnain',
-        'matric_no' => 'CD23019',
-        'faculty' => 'Faculty of Industrial Sciences and Technology',
-        'initials' => 'IZ',
-        'subject_id' => 0,
-        'subject_code' => 'BUM1223',
-        'subject_name' => 'Basic Mathematics',
-        'session_date' => '2026-10-12',
-        'date_label' => '12 Oct 2026',
-        'time_label' => '4:00 PM - 5:00 PM',
-        'venue' => 'UMPSA Library',
-        'check_in' => '3:57 PM',
-        'check_out' => '5:01 PM',
-        'status' => 'Checked Out',
-        'tutor_status' => 'Verified',
-        'tutor_verified' => true,
-        'created_note' => '08 Oct 2026 · Approved via booking system',
-        'checkin_note' => '3:57 PM · QR verified',
-        'checkout_note' => '5:01 PM · Session completed',
-        'confirm_note' => 'Verified by ' . $fullName,
-    ],
-    [
-        'id' => 15,
-        'student_name' => 'Maisarah Aqilah',
-        'matric_no' => 'CB23058',
-        'faculty' => 'Faculty of Computing',
-        'initials' => 'MA',
-        'subject_id' => 0,
-        'subject_code' => 'BUM1113',
-        'subject_name' => 'Elementary Mathematics',
-        'session_date' => '2026-10-11',
-        'date_label' => '11 Oct 2026',
-        'time_label' => '10:00 AM - 11:00 AM',
-        'venue' => 'FK Block A · Room 1.2',
-        'check_in' => '9:54 AM',
-        'check_out' => '11:00 AM',
-        'status' => 'Checked Out',
-        'tutor_status' => 'Verified',
-        'tutor_verified' => true,
-        'created_note' => '07 Oct 2026 · Approved via booking system',
-        'checkin_note' => '9:54 AM · QR verified',
-        'checkout_note' => '11:00 AM · Session completed',
-        'confirm_note' => 'Verified by ' . $fullName,
-    ],
-    [
-        'id' => 16,
-        'student_name' => 'Syakir Danial',
-        'matric_no' => 'CA23142',
-        'faculty' => 'Faculty of Computing',
-        'initials' => 'SD',
-        'subject_id' => 0,
-        'subject_code' => 'BOPT123',
-        'subject_name' => 'Physics',
-        'session_date' => '2026-10-10',
-        'date_label' => '10 Oct 2026',
-        'time_label' => '2:00 PM - 3:00 PM',
-        'venue' => 'UMPSA Library',
-        'check_in' => '1:56 PM',
-        'check_out' => '3:00 PM',
-        'status' => 'Checked Out',
-        'tutor_status' => 'Verified',
-        'tutor_verified' => true,
-        'created_note' => '06 Oct 2026 · Approved via booking system',
-        'checkin_note' => '1:56 PM · QR verified',
-        'checkout_note' => '3:00 PM · Session completed',
-        'confirm_note' => 'Verified by ' . $fullName,
-    ],
+// The real data of the student
+$records = [];
+
+if ($conn instanceof mysqli) {
+    $sql = "
+        SELECT
+            ba.booking_id,
+            ba.student_id,
+            ba.booking_status,
+            ba.attendance_status,
+            s.date AS session_date,
+            ba.checked_in_at AS check_in_time,
+            ba.checked_out_at AS check_out_time,
+            s.time AS start_time,
+            s.end_time,
+            s.venue,
+            sub.subject_id,
+            sub.subject_code,
+            sub.subject_name,
+            up.full_name AS student_name,
+            up.matric_no,
+            up.faculty
+        FROM booking_attendance ba
+        INNER JOIN subject_timeslots s ON s.slot_id = ba.slot_id
+        INNER JOIN subject sub ON sub.subject_id = s.subject_id
+        LEFT JOIN user_profiles up ON up.user_id = ba.student_id
+        WHERE s.tutor_id = ?
+          AND ba.booking_status IN ('CONFIRMED', 'CANCEL_REQUESTED', 'COMPLETED')
+        ORDER BY s.date DESC, s.time DESC
+    ";
+
+    if ($stmt = $conn->prepare($sql)) {
+        $stmt->bind_param('i', $tutorId);
+        $stmt->execute();
+        $res = $stmt->get_result();
+
+        while ($row = $res->fetch_assoc()) {
+            $studentName = !empty($row['student_name']) ? (string) $row['student_name'] : 'Student #' . (int) $row['student_id'];
+            $matric      = !empty($row['matric_no']) ? (string) $row['matric_no'] : '-';
+            $faculty     = !empty($row['faculty']) ? (string) $row['faculty'] : 'Faculty of Computing';
+
+            $initials = '';
+            foreach (preg_split('/\s+/', trim($studentName)) as $part) {
+                if ($part !== '') {
+                    $initials .= strtoupper(mb_substr($part, 0, 1));
+                }
+                if (strlen($initials) >= 2) {
+                    break;
+                }
+            }
+            if ($initials === '') {
+                $initials = 'ST';
+            }
+
+            $attUpper = strtoupper(trim((string) ($row['attendance_status'] ?? '')));
+            if (in_array($attUpper, ['CHECKED_OUT', 'VERIFIED', 'COMPLETED'], true)) {
+                $status        = 'Checked Out';
+                $tutorStatus   = ($attUpper === 'VERIFIED') ? 'Verified' : 'Pending review';
+                $tutorVerified = ($attUpper === 'VERIFIED');
+            } else {
+                $status        = 'Incomplete';
+                $tutorStatus   = 'Pending review';
+                $tutorVerified = false;
+            }
+
+            $rawCheckIn  = $row['check_in_time']  ?? $row['checked_in_at']  ?? null;
+            $rawCheckOut = $row['check_out_time'] ?? $row['checked_out_at'] ?? null;
+
+            $checkIn  = !empty($rawCheckIn)  ? date('g:i A', strtotime((string) $rawCheckIn))  : '-';
+            $checkOut = !empty($rawCheckOut) ? date('g:i A', strtotime((string) $rawCheckOut)) : '-';
+
+            $dateTs    = !empty($row['session_date']) ? strtotime((string) $row['session_date']) : false;
+            $dateLabel = $dateTs ? date('d M Y', $dateTs) : (string) ($row['session_date'] ?? '-');
+
+            $startFmt  = !empty($row['start_time']) ? date('g:i A', strtotime((string) $row['start_time'])) : '';
+            $endFmt    = !empty($row['end_time']) ? date('g:i A', strtotime((string) $row['end_time'])) : '';
+            $timeLabel = ($startFmt && $endFmt) ? ($startFmt . ' - ' . $endFmt) : ($startFmt ?: '-');
+
+            $records[] = [
+                'id'             => (int) $row['booking_id'],
+                'student_name'   => $studentName,
+                'matric_no'      => $matric,
+                'faculty'        => $faculty,
+                'initials'       => $initials,
+                'subject_id'     => (int) ($row['subject_id'] ?? 0),
+                'subject_code'   => (string) ($row['subject_code'] ?? ''),
+                'subject_name'   => (string) ($row['subject_name'] ?? ''),
+                'session_date'   => (string) ($row['session_date'] ?? ''),
+                'date_label'     => $dateLabel,
+                'time_label'     => $timeLabel,
+                'venue'          => (string) ($row['venue'] ?? '-'),
+                'check_in'       => $checkIn,
+                'check_out'      => $checkOut,
+                'status'         => $status,
+                'tutor_status'   => $tutorStatus,
+                'tutor_verified' => $tutorVerified,
+                'created_note'   => 'Booked via PeerLearn (' . ($row['booking_status'] ?? 'CONFIRMED') . ')',
+                'checkin_note'   => ($checkIn !== '-') ? 'Check-in recorded' : 'No check-in recorded',
+                'checkout_note'  => ($checkOut !== '-') ? 'Check-out recorded' : 'Awaiting check-out',
+                'confirm_note'   => $tutorVerified ? ('Verified by ' . $fullName) : ('Awaiting confirmation by ' . $fullName),
+            ];
+        }
+        $stmt->close();
+    }
+}
+
+$totalSessions   = count($records);
+$checkedInCount  = count(array_filter($records, static fn($r) => ($r['status'] ?? '') === 'Checked In'));
+$checkedOutCount = count(array_filter($records, static fn($r) => ($r['status'] ?? '') === 'Checked Out'));
+$incompleteCount = count(array_filter($records, static fn($r) => ($r['status'] ?? '') === 'Incomplete'));
+
+$selectedId = isset($_GET['id']) ? (int) $_GET['id'] : (int) ($records[0]['id'] ?? 0);
+$selectedRecord = $records[0] ?? [
+    'id'             => 0,
+    'student_name'   => 'No session selected',
+    'matric_no'      => '-',
+    'faculty'        => '-',
+    'initials'       => '--',
+    'subject_id'     => 0,
+    'subject_code'   => '-',
+    'subject_name'   => '',
+    'session_date'   => '',
+    'date_label'     => '-',
+    'time_label'     => '-',
+    'venue'          => '-',
+    'check_in'       => '-',
+    'check_out'      => '-',
+    'status'         => 'Incomplete',
+    'tutor_status'   => 'Pending review',
+    'tutor_verified' => false,
+    'created_note'   => '-',
+    'checkin_note'   => '-',
+    'checkout_note'  => '-',
+    'confirm_note'   => '-',
 ];
 
-$selectedId = isset($_GET['id']) ? (int) $_GET['id'] : (int) ($records[0]['id'] ?? 1);
-$selectedRecord = $records[0];
-foreach ($records as $rec) {
+$filterSubject = trim((string) ($_GET['subject'] ?? ''));
+$filterDate    = trim((string) ($_GET['date'] ?? ''));
+$filterStatus  = trim((string) ($_GET['status'] ?? ''));
+$filterQuery   = trim((string) ($_GET['q'] ?? ''));
+
+$filteredRecords = array_values(array_filter(
+    $records,
+    static function (array $r) use ($filterSubject, $filterDate, $filterStatus, $filterQuery): bool {
+        if ($filterSubject !== '' && strcasecmp((string) ($r['subject_code'] ?? ''), $filterSubject) !== 0) {
+            return false;
+        }
+        if ($filterDate !== '' && (string) ($r['session_date'] ?? '') !== $filterDate) {
+            return false;
+        }
+        if ($filterStatus !== '' && strcasecmp((string) ($r['status'] ?? ''), $filterStatus) !== 0) {
+            return false;
+        }
+        if ($filterQuery !== '') {
+            $haystack = strtolower(
+                (string) ($r['student_name'] ?? '') . ' ' . (string) ($r['matric_no'] ?? '')
+            );
+            if (strpos($haystack, strtolower($filterQuery)) === false) {
+                return false;
+            }
+        }
+        return true;
+    }
+));
+
+$selectedRecord = $filteredRecords[0] ?? $selectedRecord;
+foreach ($filteredRecords as $rec) {
     if ((int) $rec['id'] === $selectedId) {
         $selectedRecord = $rec;
         break;
     }
 }
+
+$hasCheckIn  = !empty($selectedRecord['check_in']) && $selectedRecord['check_in'] !== '-';
+$hasCheckOut = !empty($selectedRecord['check_out']) && $selectedRecord['check_out'] !== '-';
+$isVerified  = !empty($selectedRecord['tutor_verified']) || strcasecmp((string) ($selectedRecord['tutor_status'] ?? ''), 'Verified') === 0;
+$isFlagged   = strcasecmp((string) ($selectedRecord['tutor_status'] ?? ''), 'Flagged') === 0;
+
+$auditCheckInSub  = $hasCheckIn
+    ? $selectedRecord['check_in'] . ' · QR verified'
+    : 'No check-in recorded';
+
+$auditCheckOutSub = $hasCheckOut
+    ? $selectedRecord['check_out'] . ' · Check-out recorded'
+    : 'Check-out log is pending';
+
+$auditConfirmSub  = $isVerified
+    ? 'Verified by ' . $fullName
+    : ($isFlagged
+        ? 'Flagged for review by ' . $fullName
+        : 'Awaiting confirmation by ' . $fullName);
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -838,7 +670,7 @@ foreach ($records as $rec) {
 
         <small>TUTOR NAVIGATION</small>
 
-       <nav>
+        <nav>
             <a href="dashboard.php"><i>▦</i>Dashboard</a>
             <a href="profile.php"><i>☺</i>Manage Tutor Profile</a>
             <a href="schedule.php"><i>◷</i>Manage Schedule</a>
@@ -899,7 +731,7 @@ foreach ($records as $rec) {
                 <div class="att-kpi">
                     <div>
                         <small class="k-title">Total Sessions</small>
-                        <div class="k-num">16</div>
+                        <div class="k-num"><?= $totalSessions ?></div>
                         <small class="k-sub">Semester attendance records</small>
                     </div>
                     <div class="k-ico">▤</div>
@@ -908,8 +740,8 @@ foreach ($records as $rec) {
                 <div class="att-kpi">
                     <div>
                         <small class="k-title">Students Checked in</small>
-                        <div class="k-num">02</div>
-                        <small class="k-sub">2 Active</small>
+                        <div class="k-num"><?= sprintf('%02d', $checkedInCount) ?></div>
+                        <small class="k-sub"><?= $checkedInCount ?> Active</small>
                     </div>
                     <div class="k-ico">◷</div>
                 </div>
@@ -917,8 +749,8 @@ foreach ($records as $rec) {
                 <div class="att-kpi">
                     <div>
                         <small class="k-title">Students Checked Out</small>
-                        <div class="k-num">12</div>
-                        <small class="k-sub">12 Completed</small>
+                        <div class="k-num"><?= sprintf('%02d', $checkedOutCount) ?></div>
+                        <small class="k-sub"><?= $checkedOutCount ?> Completed</small>
                     </div>
                     <div class="k-ico">✓</div>
                 </div>
@@ -926,8 +758,8 @@ foreach ($records as $rec) {
                 <div class="att-kpi">
                     <div>
                         <small class="k-title">Incomplete Attendance</small>
-                        <div class="k-num">02</div>
-                        <small class="k-sub">2 Missing log</small>
+                        <div class="k-num"><?= sprintf('%02d', $incompleteCount) ?></div>
+                        <small class="k-sub"><?= $incompleteCount ?> Missing log</small>
                     </div>
                     <div class="k-ico">!</div>
                 </div>
@@ -949,34 +781,33 @@ foreach ($records as $rec) {
                         <select name="subject" id="filterSubject">
                             <option value="">All subjects</option>
                             <?php foreach ($subjects as $subj): ?>
-                                <option value="<?= htmlspecialchars((string) ($subj['subject_code'] ?? '')) ?>">
-                                    <?= htmlspecialchars(trim(($subj['subject_code'] ?? '') . ' ' . ($subj['subject_name'] ?? ''))) ?>
+                                <?php $subjCode = trim((string) ($subj['subject_code'] ?? '')); ?>
+                                <option value="<?= htmlspecialchars($subjCode, ENT_QUOTES, 'UTF-8') ?>"
+                                    <?= strcasecmp($subjCode, $filterSubject) === 0 ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($subjCode . ' · ' . ($subj['subject_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
                                 </option>
                             <?php endforeach; ?>
-                            <option value="BSP1123">BSP1123 Physics</option>
-                            <option value="BUM1113">BUM1113 Elementary Mathematics</option>
-                            <option value="BUM1223">BUM1223 Basic Mathematics</option>
                         </select>
                     </label>
 
                     <label>
                         Session Date
-                        <input type="date" name="date" id="filterDate">
+                        <input type="date" name="date" id="filterDate" value="<?= htmlspecialchars($filterDate, ENT_QUOTES, 'UTF-8') ?>">
                     </label>
 
                     <label>
                         Attendance Status
                         <select name="status" id="filterStatus">
                             <option value="">All statuses</option>
-                            <option value="Checked In">Checked In</option>
-                            <option value="Checked Out">Checked Out</option>
-                            <option value="Incomplete">Incomplete</option>
+                            <option value="Checked In" <?= strcasecmp($filterStatus, 'Checked In') === 0 ? 'selected' : '' ?>>Checked In</option>
+                            <option value="Checked Out" <?= strcasecmp($filterStatus, 'Checked Out') === 0 ? 'selected' : '' ?>>Checked Out</option>
+                            <option value="Incomplete" <?= strcasecmp($filterStatus, 'Incomplete') === 0 ? 'selected' : '' ?>>Incomplete</option>
                         </select>
                     </label>
 
                     <label>
                         Student Search
-                        <input type="text" name="q" id="filterStudent" placeholder="Name or matric number...">
+                        <input type="text" name="q" id="filterStudent" placeholder="Name or matric number..." value="<?= htmlspecialchars($filterQuery, ENT_QUOTES, 'UTF-8') ?>">
                     </label>
 
                     <button type="reset" class="btn ghost" id="resetFilterBtn">Reset</button>
@@ -1020,11 +851,11 @@ foreach ($records as $rec) {
                                     }
                                     $searchBlob = strtolower(
                                         $rec['student_name'] . ' ' .
-                                        $rec['matric_no'] . ' ' .
-                                        $rec['subject_code'] . ' ' .
-                                        $rec['subject_name'] . ' ' .
-                                        $rec['session_date'] . ' ' .
-                                        $rec['status']
+                                            $rec['matric_no'] . ' ' .
+                                            $rec['subject_code'] . ' ' .
+                                            $rec['subject_name'] . ' ' .
+                                            $rec['session_date'] . ' ' .
+                                            $rec['status']
                                     );
                                     $isSel = ((int) $rec['id'] === (int) $selectedRecord['id']);
                                     ?>
@@ -1069,14 +900,27 @@ foreach ($records as $rec) {
                         </table>
                     </div>
 
-                    <div
-                        style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:#64748b;">
-                        <span id="showingRangeText">Showing 1–5 of <?= count($records) ?></span>
+                    <!-- Fixing the total pages at the buttom to of session attendance records to be automatically insert from the database !-->
+                    <?php
+                    $perPage    = 5;
+                    $totalCount = count($records);
+                    $totalPages = max(1, (int) ceil($totalCount / $perPage));
+                    $rangeEnd   = min($totalCount, $perPage);
+
+                    if ($totalCount === 0) {
+                        $rangeText = 'Showing 0 of 0';
+                    } elseif ($totalCount === 1) {
+                        $rangeText = 'Showing 1 of 1';
+                    } else {
+                        $rangeText = "Showing 1–{$rangeEnd} of {$totalCount}";
+                    }
+                    ?>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:#64748b;">
+                        <span id="showingRangeText"><?= htmlspecialchars($rangeText, ENT_QUOTES, 'UTF-8') ?></span>
                         <div class="page-btns" id="paginationButtons">
-                            <button type="button" class="page-btn active" data-page="1">1</button>
-                            <button type="button" class="page-btn" data-page="2">2</button>
-                            <button type="button" class="page-btn" data-page="3">3</button>
-                            <button type="button" class="page-btn" data-page="4">4</button>
+                            <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+                                <button type="button" class="page-btn<?= $p === 1 ? ' active' : '' ?>" data-page="<?= $p ?>"><?= $p ?></button>
+                            <?php endfor; ?>
                         </div>
                     </div>
                 </section>
@@ -1214,7 +1058,7 @@ foreach ($records as $rec) {
 
     <script src="../assets/js/tutor.js" defer></script>
     <script>
-        (function () {
+        (function() {
             const recordsData = <?= json_encode($records, JSON_UNESCAPED_UNICODE) ?>;
             const recordsById = {};
             recordsData.forEach((item) => {
@@ -1228,7 +1072,7 @@ foreach ($records as $rec) {
             const studEl = document.getElementById('filterStudent');
             const resetBtn = document.getElementById('resetFilterBtn');
             const rows = Array.from(document.querySelectorAll('#attendanceTable tbody tr'));
-            const pageBtns = Array.from(document.querySelectorAll('#paginationButtons .page-btn'));
+            let pageBtns = Array.from(document.querySelectorAll('#paginationButtons .page-btn'));
             const rangeText = document.getElementById('showingRangeText');
             const viewDetailBtns = Array.from(document.querySelectorAll('.view-details-btn'));
 
@@ -1250,7 +1094,7 @@ foreach ($records as $rec) {
                     badgeEl.textContent = rec.status;
                     badgeEl.className = 'pill-status ' + (
                         rec.status === 'Checked Out' ? 'pill-out' :
-                            rec.status === 'Incomplete' ? 'pill-inc' : 'pill-in'
+                        rec.status === 'Incomplete' ? 'pill-inc' : 'pill-in'
                     );
                 }
 
@@ -1287,7 +1131,7 @@ foreach ($records as $rec) {
             }
 
             viewDetailBtns.forEach((btn) => {
-                btn.addEventListener('click', function () {
+                btn.addEventListener('click', function() {
                     const id = Number(this.dataset.id || 0);
                     selectSession(id);
                 });
@@ -1319,6 +1163,24 @@ foreach ($records as $rec) {
                     currentPage = 1;
                 }
 
+                const paginationWrap = document.getElementById('paginationButtons');
+                if (paginationWrap) {
+                    paginationWrap.innerHTML = '';
+                    for (let p = 1; p <= totalPages; p++) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'page-btn' + (p === currentPage ? ' active' : '');
+                        btn.dataset.page = String(p);
+                        btn.textContent = String(p);
+                        btn.addEventListener('click', function() {
+                            currentPage = p;
+                            renderTable();
+                        });
+                        paginationWrap.appendChild(btn);
+                    }
+                    pageBtns = Array.from(paginationWrap.querySelectorAll('.page-btn'));
+                }
+
                 const startIdx = (currentPage - 1) * perPage;
                 const endIdx = startIdx + perPage;
 
@@ -1336,40 +1198,34 @@ foreach ($records as $rec) {
                     const p = parseInt(btn.dataset.page || '1', 10);
                     btn.classList.toggle('active', p === currentPage);
                 });
-
                 if (rangeText) {
                     if (totalMatched === 0) {
                         rangeText.textContent = 'Showing 0 of 0';
+                    } else if (totalMatched === 1) {
+                        rangeText.textContent = 'Showing 1 of 1';
                     } else {
                         const fromNum = startIdx + 1;
                         const toNum = Math.min(endIdx, totalMatched);
-                        rangeText.textContent = `Showing ${fromNum}–${toNum} of ${totalMatched}`;
+                        rangeText.textContent = `Showing ${fromNum}-${toNum} of ${totalMatched}`;
                     }
                 }
             }
 
-            pageBtns.forEach((btn) => {
-                btn.addEventListener('click', function () {
-                    currentPage = parseInt(this.dataset.page || '1', 10) || 1;
-                    renderTable();
-                });
-            });
-
             if (form) {
-                form.addEventListener('submit', function (e) {
+                form.addEventListener('submit', function(e) {
                     e.preventDefault();
                     currentPage = 1;
                     renderTable();
                 });
             }
             if (resetBtn) {
-                resetBtn.addEventListener('click', function () {
+                resetBtn.addEventListener('click', function() {
                     currentPage = 1;
                     setTimeout(renderTable, 0);
                 });
             }
             if (studEl) {
-                studEl.addEventListener('input', function () {
+                studEl.addEventListener('input', function() {
                     currentPage = 1;
                     renderTable();
                 });
