@@ -564,9 +564,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
                             $ts       = !empty($b['session_date']) ? strtotime($b['session_date'] . ' ' . ($b['start_time'] ?? '00:00:00')) : 0;
 
                             $rate = (float) ($b['hourly_rate'] ?? 0);
-                            $min  = (!empty($b['start_time']) && !empty($b['end_time']))
-                                ? max(30, (int) round((strtotime($b['end_time']) - strtotime($b['start_time'])) / 60))
-                                : 60;
+                            $startTs = !empty($b['start_time']) ? strtotime((string) $b['start_time']) : false;
+                            $endTs   = !empty($b['end_time'])   ? strtotime((string) $b['end_time'])   : false;
+                            if ($startTs && $endTs) {
+                                if ($endTs <= $startTs) {
+                                    $endTs += 86400; // wrap 12:00 AM / overnight to next day
+                                }
+                                $min = max(30, (int) round(($endTs - $startTs) / 60));
+                            } else {
+                                $min = 60;
+                            }
                             $total = round($rate * ($min / 60), 2);
 
                             return [
