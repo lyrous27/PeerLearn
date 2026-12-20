@@ -8,6 +8,205 @@ if (!isset($_SESSION['user_id'])) {
     header("Location: ../login.php");
     exit();
 }
+
+$studentUserId = (int) $_SESSION['user_id'];
+$flashSuccess = '';
+$flashError = '';
+
+// 1. Handle feedback submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $bookingId = (int) ($_POST['booking_id'] ?? $_POST['session'] ?? 0);
+    $rating    = (int) ($_POST['rating'] ?? 0);
+    $teaching  = (int) ($_POST['teaching'] ?? 0);
+    $materials = (int) ($_POST['materials'] ?? 0);
+    $comment   = trim((string) ($_POST['comment'] ?? ''));
+
+    if ($bookingId <= 0 || $rating < 1 || $rating > 5) {
+        $flashError = 'Please select a completed session and an overall rating (1–5).';
+    } else {
+        // Optional: append teaching/materials scores if you only have `comments` in feedback_report
+        $metaParts = [];
+        if ($teaching >= 1 && $teaching <= 5) {
+            $metaParts[] = "Teaching: {$teaching}/5";
+        }
+        if ($materials >= 1 && $materials <= 5) {
+            $metaParts[] = "Materials: {$materials}/5";
+        }
+        $storedComment = $comment;
+        if (!empty($metaParts)) {
+            $prefix = '[' . implode(' | ', $metaParts) . ']';
+            $storedComment = $storedComment !== '' ? "{$prefix} {$storedComment}" : $prefix;
+        }
+
+        if (isset($conn) && $conn instanceof mysqli) {
+            try {
+                $stmt = $conn->prepare(
+                    'INSERT INTO feedback_report (booking_id, rating, comments, timestamps) VALUES (?, ?, ?, NOW())'
+                );
+                $stmt->bind_param('iis', $bookingId, $rating, $storedComment);
+                $stmt->execute();
+                $stmt->close();
+                header('Location: feedback.php?submitted=1');
+                exit;
+            } catch (mysqli_sql_exception $e) {
+                $flashError = 'Could not save feedback: ' . $e->getMessage();
+            }
+        }
+    }
+}
+
+if (isset($_GET['submitted'])) {
+    $flashSuccess = 'Feedback submitted and saved.';
+}
+
+// 2. Load completed sessions for the dropdown (adjust table/column names if your bookings table differs)
+$completedSessions = [];
+$previousFeedback  = [];
+$headerTutorName   = 'Tutor';
+
+if (isset($conn) && $conn instanceof mysqli) {
+    $sessionOptions = [];
+    try {
+        $sqlAtt = "
+            SELECT
+                ba.booking_id AS option_id,
+                ba.booking_id,
+                s.subject_id,
+                s.subject_code,
+                s.subject_name,
+                COALESCE(up.full_name, 'Tutor') AS tutor_name
+            FROM booking_attendance ba
+            LEFT JOIN subject_timeslots st ON st.slot_id = ba.slot_id
+            LEFT JOIN subject s ON s.subject_id = COALESCE(ba.subject_id, st.subject_id)
+            LEFT JOIN tutor t ON t.tutor_id = COALESCE(ba.tutor_id, st.tutor_id)
+            LEFT JOIN user_profiles up ON up.user_id = COALESCE(t.user_id, ba.tutor_id, st.tutor_id)
+            WHERE ba.student_id = ?
+            ORDER BY ba.booking_id DESC
+        ";
+        if ($stmt = $conn->prepare($sqlAtt)) {
+            $stmt->bind_param('i', $studentUserId);
+            if ($stmt->execute()) {
+                $res = $stmt->get_result();
+                while ($row = $res->fetch_assoc()) {
+                    $sessionOptions[] = $row;
+                }
+            }
+            $stmt->close();
+        }
+    } catch (mysqli_sql_exception $e) {
+        // Fallback to student_subjects below if booking_attendance columns differ
+    }
+    if (empty($sessionOptions)) {
+        try {
+            $sqlSubj = "
+                SELECT
+                    ss.subject_id AS option_id,
+                    0 AS booking_id,
+                    s.subject_id,
+                    s.subject_code,
+                    s.subject_name,
+                    COALESCE(up.full_name, 'Tutor') AS tutor_name
+                FROM student_subjects ss
+                INNER JOIN subject s ON s.subject_id = ss.subject_id
+                LEFT JOIN tutor_subjects ts ON ts.subject_id = s.subject_id
+                LEFT JOIN tutor t ON t.tutor_id = ts.tutor_id
+                LEFT JOIN user_profiles up ON up.user_id = t.user_id
+                WHERE ss.user_id = ?
+                ORDER BY s.subject_name ASC
+            ";
+            if ($stmt = $conn->prepare($sqlSubj)) {
+                $stmt->bind_param('i', $studentUserId);
+                if ($stmt->execute()) {
+                    $res = $stmt->get_result();
+                    while ($row = $res->fetch_assoc()) {
+                        $sessionOptions[] = $row;
+                    }
+                }
+                $stmt->close();
+            }
+        } catch (mysqli_sql_exception $e) {
+            // Keep page loading if student_subjects column name differs
+        }
+    }
+    $completedSessions = $sessionOptions;
+
+    try {
+        $sqlPrev = "
+    SELECT
+        fr.feedback_id,
+        fr.booking_id,
+        fr.rating,
+        fr.comments,
+        fr.timestamps,
+        COALESCE(DATE(ba.checked_in_at), DATE(ba.checked_out_at)) AS booking_date,
+        s.subject_code,
+        s.subject_name,
+        COALESCE(up.full_name, 'Tutor') AS tutor_name
+    FROM feedback_report fr
+    LEFT JOIN booking_attendance ba ON ba.booking_id = fr.booking_id
+    LEFT JOIN subject_timeslots st ON st.slot_id = ba.slot_id
+    LEFT JOIN subject s ON s.subject_id = st.subject_id
+    LEFT JOIN tutor t ON t.tutor_id = st.tutor_id
+    LEFT JOIN user_profiles up ON up.user_id = t.user_id
+    WHERE ba.student_id = ?
+    ORDER BY COALESCE(ba.checked_in_at, ba.checked_out_at, fr.timestamps) DESC, fr.feedback_id DESC
+";
+        if ($stmt = $conn->prepare($sqlPrev)) {
+            $stmt->bind_param('i', $studentUserId);
+            if ($stmt->execute()) {
+                $res = $stmt->get_result();
+                while ($row = $res->fetch_assoc()) {
+                    $previousFeedback[] = $row;
+                }
+            }
+            $stmt->close();
+        }
+    } catch (mysqli_sql_exception $e) {
+        $flashError = 'History query error: ' . $e->getMessage();
+        // Fallback if bookings join fails: read feedback_report directly
+        $res = $conn->query('SELECT feedback_id, booking_id, rating, comments, timestamps FROM feedback_report ORDER BY feedback_id DESC');
+        if ($res) {
+            while ($row = $res->fetch_assoc()) {
+                $previousFeedback[] = $row;
+            }
+        }
+    }
+}
+
+if (!empty($completedSessions[0]['tutor_name'])) {
+    $headerTutorName = (string) $completedSessions[0]['tutor_name'];
+}
+
+$feedbackError = '';
+$feedbackSuccess = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $bookingId = (int) ($_POST['booking_id'] ?? $_POST['session'] ?? 0);
+    $rating    = (float) ($_POST['rating'] ?? 0);
+    $teaching  = (int) ($_POST['teaching'] ?? 0);
+    $materials = (int) ($_POST['materials'] ?? 0);
+    $comments  = trim((string) ($_POST['comments'] ?? ''));
+
+    try {
+        // Adjust column names to match feedback_report Structure in phpMyAdmin
+        $sqlIns = "
+            INSERT INTO feedback_report
+                (booking_id, rating, comments, timestamps)
+            VALUES
+                (?, ?, ?, NOW())
+        ";
+        $stmt = $conn->prepare($sqlIns);
+        $stmt->bind_param('ids', $bookingId, $rating, $comments);
+        if (!$stmt->execute()) {
+            $feedbackError = 'Insert failed: ' . $stmt->error;
+        } else {
+            $feedbackSuccess = 'Feedback submitted and saved.';
+        }
+        $stmt->close();
+    } catch (mysqli_sql_exception $e) {
+        $feedbackError = 'DB error: ' . $e->getMessage();
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -20,6 +219,109 @@ if (!isset($_SESSION['user_id'])) {
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
+    <style>
+        .fb-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .fb-modal-backdrop.open {
+            display: flex;
+        }
+
+        .fb-modal {
+            width: 100%;
+            max-width: 640px;
+            background: #fff;
+            border-radius: 14px;
+            padding: 24px 28px;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+        }
+
+        .fb-modal-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+
+        .fb-eyebrow {
+            display: block;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            color: #64748b;
+            font-weight: 700;
+        }
+
+        .fb-modal-head h3 {
+            margin: 4px 0 2px;
+            font-size: 22px;
+        }
+
+        .fb-tutor {
+            margin: 0;
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .fb-close {
+            border: 0;
+            background: transparent;
+            font-size: 26px;
+            line-height: 1;
+            cursor: pointer;
+            color: #64748b;
+        }
+
+        .fb-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .fb-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px 14px;
+        }
+
+        .fb-box small {
+            display: block;
+            font-size: 11px;
+            color: #64748b;
+            margin-bottom: 4px;
+        }
+
+        .fb-box strong {
+            font-size: 15px;
+            color: #0f172a;
+        }
+
+        .fb-full {
+            margin-bottom: 16px;
+        }
+
+        .fb-comments h4 {
+            margin: 0 0 6px;
+            font-size: 14px;
+            color: #334155;
+        }
+
+        .fb-comments p {
+            margin: 0;
+            color: #475569;
+            font-size: 14px;
+        }
+    </style>
 </head>
 
 <body>
@@ -59,10 +361,15 @@ if (!isset($_SESSION['user_id'])) {
                     <p>Share your experience and help improve future tutoring sessions.</p>
                 </div>
 
-                <span class="chip">Tutor: Muhammad Faris Bin Hasbullah</span>
+                <span class="chip">Tutor: <?= htmlspecialchars($headerTutorName, ENT_QUOTES, 'UTF-8') ?></span>
             </div>
 
             <section class="card">
+                <?php if (!empty($feedbackError)): ?>
+                    <div class="notice warn"><?= htmlspecialchars($feedbackError, ENT_QUOTES, 'UTF-8') ?></div>
+                <?php elseif (!empty($feedbackSuccess)): ?>
+                    <div class="notice blue"><?= htmlspecialchars($feedbackSuccess, ENT_QUOTES, 'UTF-8') ?></div>
+                <?php endif; ?>
                 <div class="card-h">
                     <div>
                         <small class="eyebrow">VERIFIED ATTENDED SESSIONS</small>
@@ -75,15 +382,26 @@ if (!isset($_SESSION['user_id'])) {
                 <form id="fb" method="post">
                     <label>
                         Select Completed Session
-                        <select name="session">
-                            <option>Physics - BSP1123</option>
-                            <option>Basic Mathematics - BUM1223</option>
-                            <option>Elementary Mathematics - BUM1113</option>
+                        <select name="session" id="sessionSelect" required>
+                            <?php if (!empty($completedSessions)): ?>
+                                <?php foreach ($completedSessions as $sess): ?>
+                                    <?php
+                                    $optVal = (int) (($sess['booking_id'] ?? 0) ?: ($sess['subject_id'] ?? 0));
+                                    $label = trim(($sess['subject_name'] ?? 'Session') . ' - ' . ($sess['subject_code'] ?? ''));
+                                    $tutor = htmlspecialchars((string) ($sess['tutor_name'] ?? 'Tutor'), ENT_QUOTES, 'UTF-8');
+                                    ?>
+                                    <option value="<?= $optVal ?>" data-tutor="<?= $tutor ?>">
+                                        <?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <option value="">No completed sessions found</option>
+                            <?php endif; ?>
                         </select>
                     </label>
 
                     <div class="box">
-                        Tutor: <b>Muhammad Faris Bin Hasbullah</b>
+                        Tutor: <b id="tutorNameLabel"><?= htmlspecialchars($headerTutorName, ENT_QUOTES, 'UTF-8') ?></b>
                     </div>
 
                     <fieldset>
@@ -214,44 +532,92 @@ if (!isset($_SESSION['user_id'])) {
                         </thead>
 
                         <tbody>
-                            <tr>
-                                <td><b>BSP1123 · Physics</b></td>
-                                <td>24 Oct 2026</td>
-                                <td>★ 5.0 / 5.0</td>
-                                <td>26 Oct 2026</td>
-                                <td>
-                                    <button type="button" class="btn ghost"
-                                        data-msg="BSP1123 · Physics: rated ★ 5.0 / 5.0">
-                                        View Details
-                                    </button>
-                                </td>
-                            </tr>
+                            <?php if (!empty($previousFeedback)): ?>
+                                <?php foreach ($previousFeedback as $fb): ?>
+                                    <?php
+                                    $subjLabel = trim(($fb['subject_code'] ?? '') . ' · ' . ($fb['subject_name'] ?? 'Session'), ' ·');
+                                    $rawDate  = $fb['booking_date'] ?? $fb['checked_in_at'] ?? $fb['checked_out_at'] ?? '';
+                                    $sessDate = !empty($rawDate) ? date('d M Y', strtotime((string) $rawDate)) : '-';
+                                    $fbDate    = !empty($fb['timestamps']) ? date('d M Y', strtotime((string) $fb['timestamps'])) : '-';
+                                    $ratingVal = number_format((float) ($fb['rating'] ?? 0), 1);
+                                    $detailMsg = ($subjLabel ?: 'Session') . ' (' . ($fb['tutor_name'] ?? 'Tutor') . ') — ★ ' . $ratingVal . ' / 5.0: ' . (string) ($fb['comments'] ?? '');
+                                    ?>
+                                    <tr>
+                                        <td><b><?= htmlspecialchars($subjLabel ?: 'Session', ENT_QUOTES, 'UTF-8') ?></b></td>
+                                        <td><?= htmlspecialchars($sessDate, ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td>★ <?= htmlspecialchars($ratingVal, ENT_QUOTES, 'UTF-8') ?> / 5.0</td>
+                                        <td><?= htmlspecialchars($fbDate, ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td>
+                                            <?php
+                                            $teachingNum  = (int) ($fb['teaching'] ?? 0);
+                                            $materialsNum = (int) ($fb['materials'] ?? 0);
+                                            if ((!$teachingNum || !$materialsNum) && preg_match('/Teaching:\s*(\d)\/5\s*\|\s*Materials:\s*(\d)\/5/', (string) ($fb['comments'] ?? ''), $m)) {
+                                                $teachingNum  = $teachingNum ?: (int) $m[1];
+                                                $materialsNum = $materialsNum ?: (int) $m[2];
+                                            }
+                                            $cleanComment = preg_replace('/^\[Teaching:\s*\d\/5\s*\|\s*Materials:\s*\d\/5\]\s*/', '', (string) ($fb['comments'] ?? ''));
+                                            ?>
+                                            <button
+                                                type="button"
+                                                class="btn ghost view-fb-btn"
+                                                data-subject="<?= htmlspecialchars($subjLabel ?: 'Session', ENT_QUOTES, 'UTF-8') ?>"
+                                                data-tutor="<?= htmlspecialchars((string) ($fb['tutor_name'] ?? 'Tutor'), ENT_QUOTES, 'UTF-8') ?>"
+                                                data-session-date="<?= htmlspecialchars($sessDate, ENT_QUOTES, 'UTF-8') ?>"
+                                                data-feedback-date="<?= htmlspecialchars($fbDate, ENT_QUOTES, 'UTF-8') ?>"
+                                                data-rating="<?= htmlspecialchars(number_format((float) ($fb['rating'] ?? 0), 1), ENT_QUOTES, 'UTF-8') ?>"
+                                                data-teaching="<?= $teachingNum ?>"
+                                                data-materials="<?= $materialsNum ?>"
+                                                data-comments="<?= htmlspecialchars($cleanComment, ENT_QUOTES, 'UTF-8') ?>">View Details</button>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <tr>
+                                    <td colspan="5">No feedback submitted yet.</td>
+                                </tr>
+                            <?php endif; ?>
 
-                            <tr>
-                                <td><b>BUM1223 · Basic Mathematics</b></td>
-                                <td>22 Oct 2026</td>
-                                <td>★ 4.0 / 5.0</td>
-                                <td>23 Oct 2026</td>
-                                <td>
-                                    <button type="button" class="btn ghost"
-                                        data-msg="BUM1223 · Basic Mathematics: rated ★ 4.0 / 5.0">
-                                        View Details
-                                    </button>
-                                </td>
-                            </tr>
+                            <div id="feedbackModal" class="fb-modal-backdrop" aria-hidden="true">
+                                <div class="fb-modal" role="dialog" aria-modal="true" aria-labelledby="fbModalTitle">
+                                    <div class="fb-modal-head">
+                                        <div>
+                                            <small class="fb-eyebrow">SUBMITTED FEEDBACK</small>
+                                            <h3 id="fbModalTitle"></h3>
+                                            <p id="fbModalTutor" class="fb-tutor"></p>
+                                        </div>
+                                        <button type="button" id="fbModalClose" class="fb-close" aria-label="Close">×</button>
+                                    </div>
 
-                            <tr>
-                                <td><b>BUM1113 · Elementary Mathematics</b></td>
-                                <td>19 Oct 2026</td>
-                                <td>★ 4.0 / 5.0</td>
-                                <td>20 Oct 2026</td>
-                                <td>
-                                    <button type="button" class="btn ghost"
-                                        data-msg="BUM1113 · Elementary Mathematics: rated ★ 4.0 / 5.0">
-                                        View Details
-                                    </button>
-                                </td>
-                            </tr>
+                                    <div class="fb-grid">
+                                        <div class="fb-box">
+                                            <small>SESSION DATE</small>
+                                            <strong id="fbSessionDate">-</strong>
+                                        </div>
+                                        <div class="fb-box">
+                                            <small>FEEDBACK DATE</small>
+                                            <strong id="fbFeedbackDate">-</strong>
+                                        </div>
+                                        <div class="fb-box">
+                                            <small>OVERALL RATING</small>
+                                            <strong id="fbOverallRating">-</strong>
+                                        </div>
+                                        <div class="fb-box">
+                                            <small>TEACHING EFFECTIVENESS</small>
+                                            <strong id="fbTeaching">-</strong>
+                                        </div>
+                                    </div>
+
+                                    <div class="fb-box fb-full">
+                                        <small>MATERIALS & PREPARATION</small>
+                                        <strong id="fbMaterials">-</strong>
+                                    </div>
+
+                                    <div class="fb-comments">
+                                        <h4>Comments / Suggestions</h4>
+                                        <p id="fbComments">-</p>
+                                    </div>
+                                </div>
+                            </div>
                         </tbody>
                     </table>
                 </div>
@@ -266,6 +632,86 @@ if (!isset($_SESSION['user_id'])) {
     <div class="toast" role="status"></div>
 
     <script src="../assets/js/student.js"></script>
+
+    <script>
+        (() => {
+            const sessionSelect = document.getElementById('sessionSelect');
+            const tutorLabel = document.getElementById('tutorNameLabel');
+            const ratingInput = document.getElementById('rating');
+            const scoreEl = document.getElementById('score');
+            const starBtns = Array.from(document.querySelectorAll('.stars button[data-v]'));
+            const commentEl = document.getElementById('comment');
+            const charsEl = document.getElementById('chars');
+
+            function syncTutor() {
+                const opt = sessionSelect?.selectedOptions?.[0];
+                if (tutorLabel && opt?.dataset?.tutor) {
+                    tutorLabel.textContent = opt.dataset.tutor;
+                }
+            }
+
+            starBtns.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const val = Number(btn.dataset.v || 0);
+                    if (ratingInput) ratingInput.value = String(val);
+                    if (scoreEl) scoreEl.textContent = `${val.toFixed(1)} / 5.0`;
+                    starBtns.forEach((b) => b.classList.toggle('on', Number(b.dataset.v) <= val));
+                });
+            });
+
+            commentEl?.addEventListener('input', () => {
+                if (charsEl) charsEl.textContent = String(commentEl.value.length);
+            });
+
+            sessionSelect?.addEventListener('change', syncTutor);
+            syncTutor();
+
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('.view-fb-btn');
+                if (!btn) return;
+
+                const modal = document.getElementById('feedbackModal');
+                if (!modal) return;
+
+                const ratingLabels = {
+                    1: 'Needs Improvement',
+                    2: 'Developing',
+                    3: 'Satisfactory',
+                    4: 'Very Good',
+                    5: 'Exceptional'
+                };
+
+                const tVal = parseInt(btn.dataset.teaching || '0', 10);
+                const mVal = parseInt(btn.dataset.materials || '0', 10);
+
+                document.getElementById('fbModalTitle').textContent = btn.dataset.subject || 'Session';
+                document.getElementById('fbModalTutor').textContent = 'Tutor: ' + (btn.dataset.tutor || 'Tutor');
+                document.getElementById('fbSessionDate').textContent = btn.dataset.sessionDate || '-';
+                document.getElementById('fbFeedbackDate').textContent = btn.dataset.feedbackDate || '-';
+                document.getElementById('fbOverallRating').textContent = (btn.dataset.rating || '0.0') + ' / 5.0';
+                document.getElementById('fbTeaching').textContent = ratingLabels[tVal] || (tVal ? tVal + ' / 5' : '-');
+                document.getElementById('fbMaterials').textContent = ratingLabels[mVal] || (mVal ? mVal + ' / 5' : '-');
+                document.getElementById('fbComments').textContent = btn.dataset.comments || 'No comments provided.';
+
+                modal.classList.add('open');
+                modal.setAttribute('aria-hidden', 'false');
+            });
+
+            const fbModal = document.getElementById('feedbackModal');
+            const closeFbModal = () => {
+                if (!fbModal) return;
+                fbModal.classList.remove('open');
+                fbModal.setAttribute('aria-hidden', 'true');
+            };
+            document.getElementById('fbModalClose')?.addEventListener('click', closeFbModal);
+            fbModal?.addEventListener('click', (e) => {
+                if (e.target === fbModal) closeFbModal();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeFbModal();
+            });
+        })();
+    </script>
 </body>
 
 </html>
