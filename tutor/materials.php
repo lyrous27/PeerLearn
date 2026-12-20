@@ -345,6 +345,44 @@ $quotaLimitBytes = $quotaLimitMb * 1024 * 1024;
 $usedMb = $totalBytes / (1024 * 1024);
 $usedPct = min(100, ($usedMb / $quotaLimitMb) * 100);
 
+$receivedMaterials = [];
+$receivedError = '';
+
+if (isset($conn) && $conn instanceof mysqli) {
+    try {
+        $sqlRecv = "
+    SELECT
+        lm.material_id,
+        lm.title,
+        lm.file_name,
+        lm.file_type,
+        lm.stored_path,
+        lm.description,
+        lm.created_at,
+        lm.subject_id,
+        s.subject_code,
+        s.subject_name,
+        up.full_name AS student_name
+    FROM learning_materials lm
+    LEFT JOIN subject s ON s.subject_id = lm.subject_id
+    LEFT JOIN user_profiles up ON up.user_id = lm.student_id
+    WHERE lm.source_type = 'STUDENT_UPLOAD'
+      AND (lm.tutor_id = ? OR lm.tutor_id IS NULL)
+    ORDER BY lm.created_at DESC, lm.material_id DESC";
+
+        $stmtRecv = $conn->prepare($sqlRecv);
+        $stmtRecv->bind_param('i', $tutorId);
+        $stmtRecv->execute();
+        $resRecv = $stmtRecv->get_result();
+        while ($row = $resRecv->fetch_assoc()) {
+            $receivedMaterials[] = $row;
+        }
+        $stmtRecv->close();
+    } catch (mysqli_sql_exception $e) {
+        $receivedError = $e->getMessage();
+    }
+}
+
 ?>
 
 <!DOCTYPE html>
@@ -1003,8 +1041,10 @@ $usedPct = min(100, ($usedMb / $quotaLimitMb) * 100);
                                         <tr
                                             data-material-id="<?= $mid ?>"
                                             data-subject-id="<?= $subjId ?>"
-                                            data-title="<?= strtolower($title) ?>"
-                                            data-file="<?= strtolower($fileName) ?>"
+                                            data-title="<?= $title ?>"
+                                            data-file="<?= $fileName ?>"
+                                            data-search="<?= strtolower($title . ' ' . $fileName . ' ' . $subjCode . ' ' . $subjName) ?>"
+                                            data-order="<?= $mid ?>"
                                             data-ts="<?= $ts ?: 0 ?>">
                                             <td>
                                                 <div class="mat-title"><?= $title ?></div>
@@ -1260,42 +1300,90 @@ $usedPct = min(100, ($usedMb / $quotaLimitMb) * 100);
                             <small class="eyebrow">TWO-WAY PEER ACCESS</small>
                             <h2>Materials Received from Students</h2>
                         </div>
-                        <span class="tag blue">3 files</span>
+                        <span class="tag blue" id="recvCountBadge"><?= count($receivedMaterials) ?> <?= count($receivedMaterials) === 1 ? 'file' : 'files' ?></span>
+                    </div>
+
+                    <div class="filters">
+                        <input type="search" id="recvSearch" placeholder="Search material title, student, or file...">
+                        <select id="recvSubjectFilter">
+                            <option value="">All subjects</option>
+                            <?php foreach ($subjects as $subj): ?>
+                                <?php
+                                $sid = (int) ($subj['subject_id'] ?? 0);
+                                $scode = htmlspecialchars((string) ($subj['subject_code'] ?? ''), ENT_QUOTES, 'UTF-8');
+                                $sname = htmlspecialchars((string) ($subj['subject_name'] ?? ''), ENT_QUOTES, 'UTF-8');
+                                ?>
+                                <option value="<?= $sid ?>"><?= $scode ?> · <?= $sname ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <select id="recvSort">
+                            <option value="newest">Newest first</option>
+                            <option value="oldest">Oldest first</option>
+                            <option value="title">Title (A–Z)</option>
+                        </select>
                     </div>
 
                     <div class="scroll">
                         <table id="recvTable">
                             <thead>
                                 <tr>
-                                    <th>Student</th>
+                                    <th>Material Name</th>
                                     <th>Subject</th>
-                                    <th>Session</th>
-                                    <th>Booking</th>
-                                    <th>Material</th>
+                                    <th>Type</th>
+                                    <th>Upload Date</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <tr>
-                                    <td><b>Nurul Aina Binti Ahmad</b></td>
-                                    <td><b>BUM1113</b><br><small>Elementary Mathematics</small></td>
-                                    <td>07 Nov 2026<br><small>10:00 AM</small></td>
-                                    <td><span class="tag green">Confirmed</span></td>
-                                    <td><a href="#" class="preview-link">aina-linear-equations-notes.pdf</a></td>
-                                </tr>
-                                <tr>
-                                    <td><b>Siti Sarah</b></td>
-                                    <td><b>BUM1223</b><br><small>Basic Mathematics</small></td>
-                                    <td>06 Nov 2026<br><small>02:00 PM</small></td>
-                                    <td><span class="tag green">Confirmed</span></td>
-                                    <td><a href="#" class="preview-link">sarah-chain-rule-attempt.png</a></td>
-                                </tr>
-                                <tr>
-                                    <td><b>Nur Izzati</b></td>
-                                    <td><b>BSP1123</b><br><small>Physics</small></td>
-                                    <td>04 Nov 2026<br><small>04:00 PM</small></td>
-                                    <td><span class="tag blue">Completed</span></td>
-                                    <td><a href="#" class="preview-link">izzati-projectile-draft.docx</a></td>
-                                </tr>
+                            <tbody id="recvTableBody">
+                                <?php if (!empty($receivedMaterials)): ?>
+                                    <?php foreach ($receivedMaterials as $rm): ?>
+                                        <?php
+                                        $rmid = (int) ($rm['material_id'] ?? 0);
+                                        $rTitleRaw = (string) ($rm['title'] ?: $rm['file_name'] ?: 'Untitled');
+                                        $rFileRaw = (string) ($rm['file_name'] ?? '');
+                                        $rStudentRaw = (string) ($rm['student_name'] ?? 'Student');
+                                        $rSubjId = (int) ($rm['subject_id'] ?? 0);
+                                        $rSubjCodeRaw = (string) ($rm['subject_code'] ?? '');
+                                        $rSubjNameRaw = (string) ($rm['subject_name'] ?? '');
+                                        $rType = strtoupper(trim((string) ($rm['file_type'] ?? '')));
+                                        if ($rType === '' && $rFileRaw !== '') {
+                                            $rType = strtoupper(pathinfo($rFileRaw, PATHINFO_EXTENSION));
+                                        }
+                                        $rTs = !empty($rm['created_at']) ? strtotime((string) $rm['created_at']) : 0;
+                                        $rDate = $rTs ? date('d M Y', $rTs) : '-';
+                                        $rStored = ltrim((string) ($rm['stored_path'] ?? ''), '/');
+                                        $rHref = $rStored !== '' ? '../' . $rStored : '#';
+                                        $rSearch = strtolower($rTitleRaw . ' ' . $rFileRaw . ' ' . $rStudentRaw . ' ' . $rSubjCodeRaw . ' ' . $rSubjNameRaw);
+                                        ?>
+                                        <tr
+                                            data-subject-id="<?= $rSubjId ?>"
+                                            data-title="<?= htmlspecialchars(strtolower($rTitleRaw), ENT_QUOTES, 'UTF-8') ?>"
+                                            data-search="<?= htmlspecialchars($rSearch, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-order="<?= $rmid ?>">
+                                            <td>
+                                                <div class="mat-title"><?= htmlspecialchars($rTitleRaw, ENT_QUOTES, 'UTF-8') ?></div>
+                                                <small class="mat-file"><?= htmlspecialchars($rStudentRaw, ENT_QUOTES, 'UTF-8') ?><?= $rFileRaw !== '' ? ' · ' . htmlspecialchars($rFileRaw, ENT_QUOTES, 'UTF-8') : '' ?></small>
+                                            </td>
+                                            <td>
+                                                <div class="subj-code"><?= htmlspecialchars($rSubjCodeRaw ?: '-', ENT_QUOTES, 'UTF-8') ?></div>
+                                                <small class="subj-name"><?= htmlspecialchars($rSubjNameRaw, ENT_QUOTES, 'UTF-8') ?></small>
+                                            </td>
+                                            <td><span class="tag"><?= htmlspecialchars($rType ?: 'FILE', ENT_QUOTES, 'UTF-8') ?></span></td>
+                                            <td><?= htmlspecialchars($rDate, ENT_QUOTES, 'UTF-8') ?></td>
+                                            <td class="row-actions">
+                                                <?php if ($rStored !== ''): ?>
+                                                    <a class="btn ghost sm" href="<?= htmlspecialchars($rHref, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener">Open</a>
+                                                <?php else: ?>
+                                                    <span class="muted">No file</span>
+                                                <?php endif; ?>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <tr>
+                                        <td colspan="5"><?= htmlspecialchars($receivedError ?: 'No materials received from students yet.', ENT_QUOTES, 'UTF-8') ?></td>
+                                    </tr>
+                                <?php endif; ?>
                             </tbody>
                         </table>
                     </div>
@@ -1626,6 +1714,104 @@ $usedPct = min(100, ($usedMb / $quotaLimitMb) * 100);
             });
         })();
     </script>
+    <script>
+        (() => {
+            const searchInput = document.getElementById('matSearch');
+            const subjectSelect = document.getElementById('matSubjectFilter');
+            const sortSelect = document.getElementById('matSort');
+            const tbody = document.getElementById('matTableBody');
+            const badge = document.getElementById('matCountBadge');
+            if (!tbody) return;
+
+            const rows = Array.from(tbody.querySelectorAll('tr[data-order]'));
+
+            function applyFilters() {
+                const q = (searchInput?.value || '').trim().toLowerCase();
+                const subj = (subjectSelect?.value || '').trim();
+                const sortBy = sortSelect?.value || 'newest';
+
+                const visible = rows.filter((row) => {
+                    const matchesSearch = !q || (row.dataset.search || '').includes(q);
+                    const matchesSubject = !subj || (row.dataset.subjectId || '') === subj;
+                    const show = matchesSearch && matchesSubject;
+                    row.style.display = show ? '' : 'none';
+                    return show;
+                });
+
+                visible.sort((a, b) => {
+                    if (sortBy === 'title') {
+                        return (a.dataset.title || '').localeCompare(b.dataset.title || '');
+                    }
+                    const orderA = Number(a.dataset.order || 0);
+                    const orderB = Number(b.dataset.order || 0);
+                    return sortBy === 'oldest' ? orderA - orderB : orderB - orderA;
+                });
+
+                visible.forEach((row) => tbody.appendChild(row));
+                rows.filter((r) => r.style.display === 'none').forEach((row) => tbody.appendChild(row));
+
+                if (badge) {
+                    badge.textContent = `${visible.length} ${visible.length === 1 ? 'file' : 'files'}`;
+                }
+            }
+
+            searchInput?.addEventListener('input', applyFilters);
+            subjectSelect?.addEventListener('change', applyFilters);
+            sortSelect?.addEventListener('change', applyFilters);
+        })();
+    </script>
+    <script>
+        (() => {
+            const searchInput = document.getElementById('recvSearch');
+            const subjectSelect = document.getElementById('recvSubjectFilter');
+            const sortSelect = document.getElementById('recvSort');
+            const tbody = document.getElementById('recvTableBody');
+            const badge = document.getElementById('recvCountBadge');
+            if (!tbody) return;
+
+            const rows = Array.from(tbody.querySelectorAll('tr[data-order]'));
+            const emptyRow = tbody.querySelector('tr:not([data-order])');
+
+            function applyRecvFilters() {
+                const q = (searchInput?.value || '').trim().toLowerCase();
+                const subj = (subjectSelect?.value || '').trim();
+                const sortBy = sortSelect?.value || 'newest';
+
+                const visible = rows.filter((row) => {
+                    const okSearch = !q || (row.dataset.search || '').includes(q);
+                    const okSubj = !subj || (row.dataset.subjectId || '') === subj;
+                    const show = okSearch && okSubj;
+                    row.style.display = show ? '' : 'none';
+                    return show;
+                });
+
+                visible.sort((a, b) => {
+                    if (sortBy === 'title') {
+                        return (a.dataset.title || '').localeCompare(b.dataset.title || '');
+                    }
+                    const aOrd = Number(a.dataset.order || 0);
+                    const bOrd = Number(b.dataset.order || 0);
+                    return sortBy === 'oldest' ? aOrd - bOrd : bOrd - aOrd;
+                });
+
+                visible.forEach((r) => tbody.appendChild(r));
+                rows.filter((r) => r.style.display === 'none').forEach((r) => tbody.appendChild(r));
+
+                if (emptyRow) {
+                    emptyRow.style.display = visible.length === 0 && rows.length > 0 ? '' : 'none';
+                }
+
+                if (badge) {
+                    badge.textContent = `${visible.length} ${visible.length === 1 ? 'file' : 'files'}`;
+                }
+            }
+
+            searchInput?.addEventListener('input', applyRecvFilters);
+            subjectSelect?.addEventListener('change', applyRecvFilters);
+            sortSelect?.addEventListener('change', applyRecvFilters);
+        })();
+    </script>
+
 </body>
 
 </html>
