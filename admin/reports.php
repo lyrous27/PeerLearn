@@ -271,7 +271,7 @@ $maxWeek = max(1, max($weekCounts));
 
                     <ul class="list">
                         <li><small>• Two incomplete records require administrator review.</small></li>
-                        <li><small>• QR check-in timestamp verifications are aligned.</small></li>
+                        <li><small>• Attendance check-in timestamp verifications are aligned.</small></li>
                         <li><small>• Single-tutor attendance is 100% compliant.</small></li>
                     </ul>
                 </section>
