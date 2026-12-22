@@ -50,18 +50,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/login-register-bg.css">
 </head>
 
 <body>
     <header>
-        <div class="logo">
+        <div class=" logo">
             <img src="assets/images/logo.jpeg" alt="PeerLearn">
         </div>
         <div>UMPSA Peer Tutoring Portal</div>
     </header>
 
-    <main>
-        <section class="card">
+    <main class="login-register-page">
+        <section class="card login-register-card">
             <div class="card-head">
                 <div class="logo">
                     <img src="assets/images/logo.jpeg" alt="PeerLearn">

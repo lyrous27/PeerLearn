@@ -1,0 +1,37 @@
+.login-register-page {
+  position: relative;
+  min-height: calc(100vh - 120px); /* laras ikut tinggi header + footer */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 24px;
+  z-index: 1;
+}
+
+.login-register-page::before {
+  content: "";
+  position: fixed;
+  inset: -18px;
+  background:
+    linear-gradient(rgba(15, 23, 42, 0.35), rgba(15, 23, 42, 0.55)),
+    url("../images/umpsa-bg.jpeg") center / cover no-repeat;
+  filter: blur(4px);
+  transform: scale(1.05);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.login-register-card {
+  position: relative;
+  z-index: 2;
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+}
+
+header,
+footer {
+  position: relative;
+  z-index: 2;
+}
