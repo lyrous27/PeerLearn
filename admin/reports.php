@@ -14,7 +14,7 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate)) {
     $startDate = '2026-12-01';
 }
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDate)) {
-    $endDate   = '2026-1-31';
+    $endDate   = '2026-12-31';
 }
 
 // 1. Booking status counts in date range
@@ -160,7 +160,7 @@ $maxWeek = max(1, max($weekCounts));
 <body>
     <?php include '../includes/admin_sidebar.php'; ?>
 
-    <div class="wrap">
+    <div class=" wrap">
         <?php include '../includes/admin_header.php'; ?>
 
         <main>

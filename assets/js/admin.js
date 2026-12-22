@@ -25,20 +25,21 @@ const defaultMetrics = {
   bookings: 0,
 };
 
-function getMetrics(){
-  let base = {...defaultMetrics};
+function getMetrics() {
+  let base = { ...defaultMetrics };
 
   try {
     const saved = JSON.parse(localStorage.getItem("pl_admin_metrics") || "{}");
     base = Object.assign({}, base, saved);
-  }catch (e){}
+  } catch (e) {}
 
-  const dbMetrics = window.DB_USER_MATRICS || window.DB_USER_METRICS;
-  if (dbMetrics){
+  const dbMetrics = window.DB_USER_METRICS || window.DB_USER_MATRICS;
+  if (dbMetrics) {
     if (dbMetrics.users !== undefined) base.users = Number(dbMetrics.users);
     if (dbMetrics.students !== undefined) base.students = Number(dbMetrics.students);
     if (dbMetrics.tutors !== undefined) base.tutors = Number(dbMetrics.tutors);
     if (dbMetrics.admins !== undefined) base.admins = Number(dbMetrics.admins);
+    if (dbMetrics.bookings !== undefined) base.bookings = Number(dbMetrics.bookings);
   }
   return base;
 }
@@ -51,21 +52,20 @@ function saveMetrics(m) {
 
 function renderMetrics() {
   const m = getMetrics();
-  const fmt = (n) => String(Math.max(0, n)).padStart(2, "0");
+  const fmt = (n) => String(Math.max(0, Number(n) || 0)).padStart(2, "0");
 
-  // Sync top stat cards on any page by matching label text
   $$(".stat").forEach((card) => {
     const label = (card.querySelector("small")?.innerText || "").toLowerCase();
     const valEl = card.querySelector("strong");
     if (!valEl) return;
 
-    if (label.includes("total users")) valEl.textContent = m.users;
-    else if (label.includes("total students")) valEl.textContent = m.students;
+    if (label.includes("total users")) valEl.textContent = String(m.users);
+    else if (label.includes("total students")) valEl.textContent = String(m.students);
     else if (label.includes("peer tutor")) valEl.textContent = fmt(m.tutors);
     else if (label.includes("administrator")) valEl.textContent = fmt(m.admins);
-   else if (label.includes("total bookings") && !$("#reportStartDate")) {
-  valEl.textContent = n.bookings;
-}
+    else if (label.includes("total bookings") && !$("#reportStartDate")) {
+      valEl.textContent = String(m.bookings);
+    }
   });
 
   if ($("#usersTable")) {
@@ -100,11 +100,13 @@ function openViewModal(title, rows) {
   modal.classList.add("open");
 }
 
-if ($(".menu")) {
+if ($(".menu") && $(".side")) {
   $(".menu").onclick = () => $(".side").classList.toggle("open");
 }
-if ($('.top input[type="search"]')) {
-  $('.top input[type="search"]').oninput = (e) => {
+
+const topSearch = $('.top input[type="search"]');
+if (topSearch) {
+  topSearch.oninput = (e) => {
     const q = e.target.value.toLowerCase();
     $$("main table tbody tr").forEach((tr) => {
       if (!tr.classList.contains("sel")) {
@@ -114,21 +116,25 @@ if ($('.top input[type="search"]')) {
   };
 }
 
-// Apply saved metrics on page load
+// Apply saved/DB metrics on page load
 renderMetrics();
 
-//Admin Dashboard interactions
+// Admin Dashboard interactions
 if ($("#dashTable")) {
-  $("#dashSearch").oninput = (e) => {
-    const q = e.target.value.toLowerCase();
-    $$("#dashTable tbody tr").forEach((r) => {
-      r.style.display = r.innerText.toLowerCase().includes(q) ? "" : "none";
-    });
-  };
+  const dashSearch = $("#dashSearch");
+  if (dashSearch) {
+    dashSearch.oninput = (e) => {
+      const q = e.target.value.toLowerCase();
+      $$("#dashTable tbody tr").forEach((r) => {
+        r.style.display = r.innerText.toLowerCase().includes(q) ? "" : "none";
+      });
+    };
+  }
 
   $$("#dashTable .btn.ghost").forEach((btn) => {
     btn.onclick = () => {
       const tr = btn.closest("tr");
+      if (!tr) return;
       openViewModal(`Session Audit (${tr.cells[0].innerText.trim()})`, [
         ["Session ID", tr.cells[0].innerText.trim()],
         ["Student Name", tr.cells[1].innerText.trim()],
@@ -140,18 +146,13 @@ if ($("#dashTable")) {
     };
   });
 
-  // Allow clicking Total Bookings card to simulate a live new booking increment
   $$(".stat").forEach((card) => {
-    if (
-      (card.querySelector("small")?.innerText || "")
-        .toLowerCase()
-        .includes("total bookings")
-    ) {
+    if ((card.querySelector("small")?.innerText || "").toLowerCase().includes("total bookings")) {
       card.style.cursor = "pointer";
       card.title = "Click to simulate +1 new booking";
       card.onclick = () => {
         const m = getMetrics();
-        m.bookings += 1;
+        m.bookings = (Number(m.bookings) || 0) + 1;
         saveMetrics(m);
         renderMetrics();
         showToast(`New booking recorded! Total Bookings: ${m.bookings}`);
@@ -160,20 +161,14 @@ if ($("#dashTable")) {
   });
 }
 
-// 3. User Management interactions (search, filters, View, Add, Edit & live stat sync)
+// 3. User Management interactions
 if ($("#usersTable")) {
   let editingUserRow = null;
 
-  const adjustRoleMetric = (metrics, role, delta) => {
-    if (role === "STUDENT") metrics.students += delta;
-    else if (role === "PEER TUTOR") metrics.tutors += delta;
-    else if (role === "ADMIN") metrics.admins += delta;
-  };
-
   const filterUsers = () => {
-    const q = $("#uSearch").value.toLowerCase();
-    const r = $("#uRole").value;
-    const s = $("#uStatus").value;
+    const q = ($("#uSearch")?.value || "").toLowerCase();
+    const r = $("#uRole")?.value || "";
+    const s = $("#uStatus")?.value || "";
     $$("#usersTable tbody tr").forEach((row) => {
       const okText = row.innerText.toLowerCase().includes(q);
       const okRole = !r || row.dataset.role === r;
@@ -182,9 +177,9 @@ if ($("#usersTable")) {
     });
   };
 
-  $("#uSearch").oninput = filterUsers;
-  $("#uRole").onchange = filterUsers;
-  $("#uStatus").onchange = filterUsers;
+  if ($("#uSearch")) $("#uSearch").oninput = filterUsers;
+  if ($("#uRole")) $("#uRole").onchange = filterUsers;
+  if ($("#uStatus")) $("#uStatus").onchange = filterUsers;
 
   const bindUserRow = (tr) => {
     const viewBtn = tr.querySelector(".btn.ghost");
@@ -195,37 +190,32 @@ if ($("#usersTable")) {
         openViewModal("User Account Profile", [
           ["User ID", tr.cells[0].innerText.trim()],
           ["Full Name", tr.cells[1].querySelector("b").innerText.trim()],
-          [
-            "Cohort / Dept",
-            tr.cells[1].querySelector("small").innerText.trim(),
-          ],
+          ["Cohort / Dept", tr.cells[1].querySelector("small").innerText.trim()],
           ["Email Address", tr.cells[2].innerText.trim()],
           ["System Role", tr.dataset.role],
           ["Account Status", tr.dataset.status],
         ]);
       };
     }
-  if (editBtn) {
+
+    if (editBtn) {
       editBtn.onclick = () => {
         editingUserRow = tr;
         const modal = $("#editUserModal");
         if (!modal) return;
 
-const addModal = $("#userModal");
-if (addModal){
-    addModal.classList.remove("open");
-    addModal.style.display = "none";
-  }
+        const addModal = $("#userModal");
+        if (addModal) {
+          addModal.classList.remove("open");
+          addModal.style.display = "none";
+        }
 
-
-        modal.querySelector("h3").textContent =`Edit User (${tr.cells[0].innerText.trim()})`;
+        modal.querySelector("h3").textContent = `Edit User (${tr.cells[0].innerText.trim()})`;
         modal.querySelector('input[name="edit_full_name"]').value = tr.cells[1].querySelector("b").innerText.trim();
         modal.querySelector('input[name="edit_email"]').value = tr.cells[2].innerText.trim();
 
-        const idInput = modal.querySelector('input[name="edit_user_id');
-        if (idInput){
-          idInput.value = tr.dataset.id || "";
-        }
+        const idInput = modal.querySelector('input[name="edit_user_id"]');
+        if (idInput) idInput.value = tr.dataset.id || "";
 
         const isActive = (tr.dataset.status || "Active").toLowerCase() === "active";
         const toggle = modal.querySelector('input[type="checkbox"]');
@@ -246,49 +236,29 @@ if (addModal){
     addBtn.onclick = () => {
       editingUserRow = null;
       const modal = $("#userModal");
+      if (!modal) return;
 
       const editModal = $("#editUserModal");
-      if(editModal) {
+      if (editModal) {
         editModal.classList.remove("open");
         editModal.style.display = "none";
       }
 
       modal.style.display = "flex";
-
       modal.querySelector("h2").textContent = "Add New User Account";
       modal.querySelector("form").reset();
       modal.classList.add("open");
     };
   }
+}
 
-
-// 4. Subject Management interactions (tabs, View, Add, Edit, Delete & live counter)
+// 4. Subject Management interactions
 if ($("#subsTable")) {
   let curTab = "";
   let editingSubRow = null;
 
-  const updateCounts = () => {
-    const rows = $$("#subsTable tbody tr");
-    const total = rows.length;
-    const active = rows.filter((r) => r.dataset.status === "Active").length;
-    const inactive = rows.filter((r) => r.dataset.status === "Inactive").length;
-
-    const pills = $$(".pills .pill");
-    if (pills.length === 3) {
-      pills[0].textContent = `ALL (${String(total).padStart(2, "0")})`;
-      pills[1].textContent = `ACTIVE (${String(active).padStart(2, "0")})`;
-      pills[2].textContent = `INACTIVE (${String(inactive).padStart(2, "0")})`;
-    }
-    const statCards = $$(".grid.c3 .stat strong");
-    if (statCards.length === 3) {
-      statCards[0].textContent = String(total).padStart(2, "0");
-      statCards[1].textContent = String(active).padStart(2, "0");
-      statCards[2].textContent = String(inactive).padStart(2, "0");
-    }
-  };
-
   const filterSubs = () => {
-    const q = $("#subSearch").value.toLowerCase();
+    const q = ($("#subSearch")?.value || "").toLowerCase();
     $$("#subsTable tbody tr").forEach((r) => {
       const okText = r.innerText.toLowerCase().includes(q);
       const okTab = !curTab || r.dataset.status === curTab;
@@ -296,7 +266,8 @@ if ($("#subsTable")) {
     });
   };
 
-  $("#subSearch").oninput = filterSubs;
+  if ($("#subSearch")) $("#subSearch").oninput = filterSubs;
+
   $$(".pills .pill").forEach((btn, idx) => {
     const map = ["", "Active", "Inactive"];
     btn.onclick = () => {
@@ -308,7 +279,7 @@ if ($("#subsTable")) {
   });
 
   const bindSubRow = (tr) => {
-    const [viewBtn, editBtn, delBtn] = tr.querySelectorAll("button");
+    const [viewBtn, editBtn] = tr.querySelectorAll("button");
     if (viewBtn) {
       viewBtn.onclick = () => {
         openViewModal(`Subject Details (${tr.cells[1].innerText.trim()})`, [
@@ -324,6 +295,7 @@ if ($("#subsTable")) {
       editBtn.onclick = () => {
         editingSubRow = tr;
         const modal = $("#subModal");
+        if (!modal) return;
         const actionInput = $("#subAction");
         const idInput = $("#subId");
         const rowId = editBtn.dataset.id || tr.querySelector('input[name="subject_id"]')?.value || "";
@@ -347,6 +319,7 @@ if ($("#subsTable")) {
     addSubBtn.onclick = () => {
       editingSubRow = null;
       const modal = $("#subModal");
+      if (!modal) return;
       const actionInput = $("#subAction");
       const idInput = $("#subId");
 
@@ -358,10 +331,25 @@ if ($("#subsTable")) {
     };
   }
 }
-function syncAccessLabel() {
-    if (!statusToggle || !statusText) return;
-    const isActive = statusToggle.checked;
-    statusText.textContent = isActive ? 'Active' : 'Inactive';
-    statusText.style.color = isActive ? '#16a34a' : '#dc2626';
+function toggleAdminNotif(event) {
+  if (event) event.stopPropagation();
+  const menu = document.getElementById("notifMenu");
+  if (!menu) return;
+  menu.hidden = !menu.hidden;
 }
+
+function clearAdminNotif() {
+  const badge = document.getElementById("notifBadge");
+  if (badge) badge.hidden = true;
+  if (typeof showToast === "function") {
+    showToast("All notifications marked as read");
+  }
 }
+
+document.addEventListener("click", (e) => {
+  const menu = document.getElementById("notifMenu");
+  if (!menu || menu.hidden) return;
+  if (!e.target.closest(".top-right")) {
+    menu.hidden = true;
+  }
+});
