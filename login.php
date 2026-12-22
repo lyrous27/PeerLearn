@@ -139,9 +139,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         &copy; 2026 PeerLearn &nbsp;•&nbsp; Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA)
     </footer>
 
-    <button class="help" type="button" aria-label="Help">
-    </button>
-
     <script src="assets/js/script.js"></script>
 </body>
 

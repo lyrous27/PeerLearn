@@ -315,8 +315,6 @@ if (isset($conn)) {
   </main>
 
   <footer>© 2026 PeerLearn &nbsp;•&nbsp; Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA) </footer>
-  <button class="help" type="button" aria-label="Help"
-    onclick="alert('This is a prototype. Do not enter a real password.')">?</button>
 
   <script src="assets/js/register.js"></script>
 </body>
