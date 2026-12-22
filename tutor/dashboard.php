@@ -1,20 +1,49 @@
 <?php
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/slot_functions.php';
-$tutorId = require_tutor();
+$authUserId = (int) require_tutor();
+
+/* Selesaikan pemetaan user_id (cth. 23) ke subject_timeslots.tutor_id (cth. 2) */
+$tutorId = $authUserId;
+if ($stmtMap = mysqli_prepare(
+  $conn,
+  "SELECT tutor_id FROM tutor WHERE user_id = ? LIMIT 1"
+)) {
+  mysqli_stmt_bind_param($stmtMap, 'i', $authUserId);
+  if (mysqli_stmt_execute($stmtMap)) {
+    $resMap = mysqli_stmt_get_result($stmtMap);
+    $rowMap = $resMap ? mysqli_fetch_assoc($resMap) : null;
+    $mappedId = (int) ($rowMap['tutor_id'] ?? 0);
+    if ($mappedId > 0 && ($chk = mysqli_prepare($conn, "SELECT COUNT(*) AS cnt FROM subject_timeslots WHERE tutor_id = ?"))) {
+      mysqli_stmt_bind_param($chk, 'i', $authUserId);
+      mysqli_stmt_execute($chk);
+      $cntAuth = (int) (mysqli_fetch_assoc(mysqli_stmt_get_result($chk))['cnt'] ?? 0);
+
+      mysqli_stmt_bind_param($chk, 'i', $mappedId);
+      mysqli_stmt_execute($chk);
+      $cntMapped = (int) (mysqli_fetch_assoc(mysqli_stmt_get_result($chk))['cnt'] ?? 0);
+      mysqli_stmt_close($chk);
+
+      if ($cntAuth === 0 && $cntMapped > 0) {
+        $tutorId = $mappedId;
+      }
+    }
+  }
+  mysqli_stmt_close($stmtMap);
+}
 
 /* ambik data tutor dlm db */
-$tutorProfile = getMyProfile($conn, $tutorId);
+$tutorProfile = getMyProfile($conn, $authUserId);
 $tutorName = $tutorProfile['full_name'] ?? ($tutorProfile['contact_info'] ?? 'Tutor');
-$tutorMatric = $tutorProfile['matric_no'] ?? ('ID #' . $tutorId);
+$tutorMatric = $tutorProfile['matric_no'] ?? ('ID #' . $authUserId);
 
 $nameParts = preg_split('/\s+/', trim($tutorName)) ?: ['TU'];
 $initials = strtoupper(
   substr($nameParts[0], 0, 1) .
-  (count($nameParts) > 1 ? substr($nameParts[count($nameParts) - 1], 0, 1) : '')
+    (count($nameParts) > 1 ? substr($nameParts[count($nameParts) - 1], 0, 1) : '')
 );
 
-/*  Kira completed session, pending booking request, upcoming session and total students */
+/* Kira completed session, pending booking request, upcoming session and total students */
 $slotSummary = getSlotSummary($conn, $tutorId);
 $completedCount = (int) ($slotSummary['completed'] ?? 0);
 
@@ -96,7 +125,7 @@ if ($stmtPendingList) {
   mysqli_stmt_close($stmtPendingList);
 }
 
-/* 4. Senarai Upcoming / Confirmed Sessions */
+/* Senarai Upcoming / Confirmed Sessions */
 $upcomingSessions = [];
 $stmtUpcomingList = mysqli_prepare(
   $conn,
@@ -108,6 +137,8 @@ $stmtUpcomingList = mysqli_prepare(
           sub.subject_name,
           sl.`date`,
           sl.`time`,
+          sl.end_time,
+          sl.venue,
           b.booking_status
    FROM booking_attendance b
    JOIN subject_timeslots sl ON sl.slot_id = b.slot_id
@@ -124,7 +155,6 @@ if ($stmtUpcomingList) {
   mysqli_stmt_close($stmtUpcomingList);
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -136,6 +166,179 @@ if ($stmtUpcomingList) {
     href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="../assets/css/student.css">
+  <style>
+    header.top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .section-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: #eef4ff;
+      color: #2563eb;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .venue-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #475569;
+      font-size: 13px;
+    }
+
+    .qa-figma {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .qa-figma-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 16px 18px;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      background: #ffffff;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .qa-figma-item:hover {
+      border-color: #bfdbfe;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+
+    .qa-figma-ico {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: #eef4ff;
+      color: #2563eb;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .qa-figma-body {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .qa-figma-body b {
+      font-size: 14px;
+      color: #0f172a;
+    }
+
+    .qa-figma-body small {
+      color: #64748b;
+      font-size: 12.5px;
+    }
+
+    .qa-figma-link {
+      margin-top: 4px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #2563eb;
+    }
+
+    .feed-figma {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .feed-figma li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid #eef2f7;
+      border-radius: 12px;
+      background: #f8fafc;
+    }
+
+    .feed-figma-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .feed-figma-ico {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: #eef4ff;
+      color: #2563eb;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .feed-figma li b {
+      display: block;
+      font-size: 13.5px;
+      color: #0f172a;
+    }
+
+    .feed-figma li small {
+      color: #64748b;
+      font-size: 12px;
+    }
+
+    .feed-figma-time {
+      color: #94a3b8;
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+
+    .guide-figma {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .guide-figma-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .guide-figma-cta {
+      color: #2563eb;
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+  </style>
 </head>
 
 <body>
@@ -166,8 +369,6 @@ if ($stmtUpcomingList) {
   <div class="wrap">
     <header class="top">
       <button class="menu" type="button" aria-label="Menu">☰</button>
-
-      <input type="search" id="tutorSearch" placeholder="Search students, bookings, or tutoring sessions...">
 
       <div class="me">
         <span class="av">
@@ -265,7 +466,7 @@ if ($stmtUpcomingList) {
         </div>
 
         <div class="scroll">
-          <table data-searchable id="pendingTable">
+          <table id="pendingTable">
             <thead>
               <tr>
                 <th>Student</th>
@@ -287,47 +488,25 @@ if ($stmtUpcomingList) {
                   $sParts = preg_split('/\s+/', trim($studentLabel)) ?: ['ST'];
                   $sInit = strtoupper(
                     substr($sParts[0], 0, 1) .
-                    (count($sParts) > 1 ? substr($sParts[count($sParts) - 1], 0, 1) : '')
+                      (count($sParts) > 1 ? substr($sParts[count($sParts) - 1], 0, 1) : '')
                   );
                   $dateFmt = date('d M Y', strtotime((string) $req['date']));
-                  $timeFmt = substr((string) $req['time'], 0, 5);
-                  $searchText = strtolower(
-                    $studentLabel . ' ' .
-                    ($req['matric_no'] ?? '') . ' ' .
-                    ($req['subject_code'] ?? '') . ' ' .
-                    ($req['subject_name'] ?? '') . ' ' .
-                    $dateFmt . ' ' .
-                    $timeFmt
-                  );
-                  ?>
-                  <tr data-search="<?= htmlspecialchars($searchText) ?>">
+                  $timeFmt = date('g:i A', strtotime((string) $req['time']));
+                ?>
+                  <tr>
                     <td>
                       <div class="who">
-                        <span class="pav">
-                          <?= htmlspecialchars($sInit) ?>
-                        </span>
-                        <b>
-                          <?= htmlspecialchars($studentLabel) ?>
-                        </b>
+                        <span class="pav"><?= htmlspecialchars($sInit) ?></span>
+                        <b><?= htmlspecialchars($studentLabel) ?></b>
                       </div>
                     </td>
+                    <td><?= htmlspecialchars($req['matric_no'] ?? '-') ?></td>
                     <td>
-                      <?= htmlspecialchars($req['matric_no'] ?? '-') ?>
+                      <b><?= htmlspecialchars($req['subject_code'] ?? '') ?></b><br>
+                      <small><?= htmlspecialchars($req['subject_name'] ?? '') ?></small>
                     </td>
-                    <td>
-                      <b>
-                        <?= htmlspecialchars($req['subject_code'] ?? '') ?>
-                      </b><br>
-                      <small>
-                        <?= htmlspecialchars($req['subject_name'] ?? '') ?>
-                      </small>
-                    </td>
-                    <td>
-                      <?= htmlspecialchars($dateFmt) ?>
-                    </td>
-                    <td>
-                      <?= htmlspecialchars($timeFmt) ?>
-                    </td>
+                    <td><?= htmlspecialchars($dateFmt) ?></td>
+                    <td><?= htmlspecialchars($timeFmt) ?></td>
                     <td>
                       <div class="tbl-actions">
                         <a class="btn ghost sm" href="bookings.php?id=<?= (int) $req['booking_id'] ?>">View Details</a>
@@ -351,61 +530,45 @@ if ($stmtUpcomingList) {
         </div>
 
         <div class="scroll">
-          <table data-searchable id="upcomingTable">
+          <table id="upcomingTable">
             <thead>
               <tr>
                 <th>Student</th>
                 <th>Subject Module</th>
                 <th>Session Date</th>
                 <th>Time Window</th>
+                <th>Assigned Venue</th>
                 <th>Confirmation Status</th>
               </tr>
             </thead>
             <tbody>
               <?php if (empty($upcomingSessions)): ?>
                 <tr>
-                  <td colspan="5">No upcoming sessions found.</td>
+                  <td colspan="6">No upcoming sessions found.</td>
                 </tr>
               <?php else: ?>
                 <?php foreach ($upcomingSessions as $ses):
                   $studentLabel = $ses['full_name'] ?: ($ses['contact_info'] ?: 'Student');
                   $dateFmt = date('d M Y', strtotime((string) $ses['date']));
-                  $timeFmt = substr((string) $ses['time'], 0, 5);
-                  $searchText = strtolower(
-                    $studentLabel . ' ' .
-                    ($ses['matric_no'] ?? '') . ' ' .
-                    ($ses['subject_code'] ?? '') . ' ' .
-                    ($ses['subject_name'] ?? '') . ' ' .
-                    $dateFmt . ' ' .
-                    $timeFmt
-                  );
-                  ?>
-                  <tr data-search="<?= htmlspecialchars($searchText) ?>">
+                  $startFmt = date('g:i A', strtotime((string) $ses['time']));
+                  $endFmt = !empty($ses['end_time']) ? date('g:i A', strtotime((string) $ses['end_time'])) : '';
+                  $timeWindow = $endFmt ? ($startFmt . ' – ' . $endFmt) : $startFmt;
+                  $venueLabel = trim((string) ($ses['venue'] ?? 'UMPSA Library'));
+                  $statusText = ucfirst(strtolower((string) ($ses['booking_status'] ?? 'Confirmed')));
+                ?>
+                  <tr>
                     <td>
-                      <b>
-                        <?= htmlspecialchars($studentLabel) ?>
-                      </b><br>
-                      <small>
-                        <?= htmlspecialchars($ses['matric_no'] ?? '-') ?>
-                      </small>
+                      <b><?= htmlspecialchars($studentLabel) ?></b><br>
+                      <small><?= htmlspecialchars($ses['matric_no'] ?? '-') ?></small>
                     </td>
                     <td>
-                      <b>
-                        <?= htmlspecialchars($ses['subject_code'] ?? '') ?>
-                      </b><br>
-                      <small>
-                        <?= htmlspecialchars($ses['subject_name'] ?? '') ?>
-                      </small>
+                      <b><?= htmlspecialchars($ses['subject_code'] ?? '') ?></b><br>
+                      <small><?= htmlspecialchars($ses['subject_name'] ?? '') ?></small>
                     </td>
-                    <td>
-                      <?= htmlspecialchars($dateFmt) ?>
-                    </td>
-                    <td>
-                      <?= htmlspecialchars($timeFmt) ?>
-                    </td>
-                    <td><span class="tag green">●
-                        <?= htmlspecialchars($ses['booking_status']) ?>
-                      </span></td>
+                    <td><?= htmlspecialchars($dateFmt) ?></td>
+                    <td><?= htmlspecialchars($timeWindow) ?></td>
+                    <td><span class="venue-cell">⌖ <?= htmlspecialchars($venueLabel !== '' ? $venueLabel : 'UMPSA Library') ?></span></td>
+                    <td><span class="tag green">● <?= htmlspecialchars($statusText) ?></span></td>
                   </tr>
                 <?php endforeach; ?>
               <?php endif; ?>
@@ -417,79 +580,99 @@ if ($stmtUpcomingList) {
       <div class="grid c21">
         <section class="card">
           <div class="card-h">
-            <div>
-              <small class="eyebrow">TUTOR WORKSPACE</small>
-              <h2>Quick Actions</h2>
+            <div class="section-head">
+              <span class="section-icon">✦</span>
+              <div>
+                <small class="eyebrow">TUTOR WORKSPACE</small>
+                <h2>Quick Actions</h2>
+              </div>
             </div>
           </div>
 
-          <div class="qa">
-            <a class="qa-item" href="schedule.php">
-              <b>Manage Schedule</b>
-              <small>Review availability and upcoming tutoring slots.</small>
-              <span>Open schedule ›</span>
+          <div class="qa-figma">
+            <a class="qa-figma-item" href="schedule.php">
+              <span class="qa-figma-ico">◷</span>
+              <div class="qa-figma-body">
+                <b>Manage Schedule</b>
+                <small>Review availability and upcoming tutoring slots.</small>
+                <span class="qa-figma-link">Open schedule ›</span>
+              </div>
             </a>
-            <a class="qa-item" href="profile.php">
-              <b>Manage Tutor Profile</b>
-              <small>Review your academic and tutoring information.</small>
-              <span>Open profile ›</span>
+            <a class="qa-figma-item" href="profile.php">
+              <span class="qa-figma-ico">☺</span>
+              <div class="qa-figma-body">
+                <b>Manage Tutor Profile</b>
+                <small>Review your academic and tutoring information.</small>
+                <span class="qa-figma-link">Open profile ›</span>
+              </div>
             </a>
-            <a class="qa-item" href="materials.php">
-              <b>Manage Learning Materials</b>
-              <small>Upload and organise resources for your students.</small>
-              <span>Open materials ›</span>
+            <a class="qa-figma-item" href="materials.php">
+              <span class="qa-figma-ico">📄</span>
+              <div class="qa-figma-body">
+                <b>Manage Learning Materials</b>
+                <small>Upload and organise resources for your students.</small>
+                <span class="qa-figma-link">Open materials ›</span>
+              </div>
             </a>
           </div>
         </section>
 
         <section class="card">
           <div class="card-h">
-            <div>
-              <small class="eyebrow">REAL-TIME AUDIT LOG</small>
-              <h2>Recent Activities</h2>
+            <div class="section-head">
+              <span class="section-icon">〰</span>
+              <div>
+                <small class="eyebrow">REAL-TIME AUDIT LOG</small>
+                <h2>Recent Activities</h2>
+              </div>
             </div>
             <span class="tag green">● Live</span>
           </div>
 
-          <ul class="feed">
+          <ul class="feed-figma">
             <li>
-              <div>
-                <b>Pending requests</b>
-                <small>
-                  <?= $pendingCount ?> booking request(s) awaiting review.
-                </small>
+              <div class="feed-figma-left">
+                <span class="feed-figma-ico">◷</span>
+                <div>
+                  <b>Pending booking requests</b>
+                  <small><?= $pendingCount ?> booking request(s) awaiting review.</small>
+                </div>
               </div>
-              <small>Now</small>
+              <span class="feed-figma-time">Now</span>
             </li>
             <li>
-              <div>
-                <b>Upcoming sessions</b>
-                <small>
-                  <?= $upcomingCount ?> session(s) scheduled.
-                </small>
+              <div class="feed-figma-left">
+                <span class="feed-figma-ico">✓</span>
+                <div>
+                  <b>Upcoming sessions</b>
+                  <small><?= $upcomingCount ?> session(s) scheduled.</small>
+                </div>
               </div>
-              <small>Now</small>
+              <span class="feed-figma-time">Now</span>
             </li>
             <li>
-              <div>
-                <b>Completed sessions</b>
-                <small>
-                  <?= $completedCount ?> session(s) completed.
-                </small>
+              <div class="feed-figma-left">
+                <span class="feed-figma-ico">▤</span>
+                <div>
+                  <b>Completed sessions</b>
+                  <small><?= $completedCount ?> session(s) completed.</small>
+                </div>
               </div>
-              <small>Now</small>
+              <span class="feed-figma-time">Now</span>
             </li>
           </ul>
         </section>
       </div>
 
-      <a class="card guide" href="#" data-msg="Guidelines are provided by the programme coordinator.">
-        <i class="ico blue">📖</i>
-        <div>
-          <b>PeerLearn Official Tutor Guidelines</b><br>
-          <small>Review attendance, conduct, booking, and academic support requirements.</small>
+      <a class="card guide-figma" href="#" data-msg="Guidelines are provided by the programme coordinator.">
+        <div class="guide-figma-left">
+          <i class="ico blue">📖</i>
+          <div>
+            <b>UMPSA PeerLearn Official Tutor Guidelines</b><br>
+            <small>Review attendance, conduct, booking, and academic support requirements.</small>
+          </div>
         </div>
-        <span>View Official Guidelines ›</span>
+        <span class="guide-figma-cta">View Official Guidelines ›</span>
       </a>
 
       <footer>
@@ -502,9 +685,7 @@ if ($stmtUpcomingList) {
 
   <script src="../assets/js/tutor.js" defer></script>
   <script>
-    (function () {
-      const searchInput = document.getElementById('tutorSearch');
-
+    (function() {
       function showToast(msg) {
         const toast = document.querySelector('.toast');
         if (!toast) return;
@@ -513,18 +694,8 @@ if ($stmtUpcomingList) {
         setTimeout(() => toast.classList.remove('show'), 2200);
       }
 
-      if (searchInput) {
-        searchInput.addEventListener('input', function () {
-          const q = this.value.trim().toLowerCase();
-          document.querySelectorAll('#pendingTable tbody tr, #upcomingTable tbody tr').forEach((tr) => {
-            const haystack = (tr.dataset.search || tr.textContent).toLowerCase();
-            tr.style.display = haystack.includes(q) ? '' : 'none';
-          });
-        });
-      }
-
       document.querySelectorAll('[data-msg]').forEach((el) => {
-        el.addEventListener('click', function (e) {
+        el.addEventListener('click', function(e) {
           e.preventDefault();
           showToast(this.dataset.msg || '');
         });
