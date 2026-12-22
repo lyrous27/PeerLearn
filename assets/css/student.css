@@ -1352,3 +1352,11 @@ body.student-dashboard { margin: 0; font: 13px/1.5 "DM Sans", Arial, sans-serif;
 .student-dashboard .dash-bell {
     margin-left: auto;
 }
+
+.student-dashboard .top .menu {
+    margin-right: auto;
+}
+
+.student-dashboard .top .me {
+    margin-left: 0;
+}
