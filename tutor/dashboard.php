@@ -5,10 +5,12 @@ $authUserId = (int) require_tutor();
 
 /* Selesaikan pemetaan user_id (cth. 23) ke subject_timeslots.tutor_id (cth. 2) */
 $tutorId = $authUserId;
-if ($stmtMap = mysqli_prepare(
-  $conn,
-  "SELECT tutor_id FROM tutor WHERE user_id = ? LIMIT 1"
-)) {
+if (
+  $stmtMap = mysqli_prepare(
+    $conn,
+    "SELECT tutor_id FROM tutor WHERE user_id = ? LIMIT 1"
+  )
+) {
   mysqli_stmt_bind_param($stmtMap, 'i', $authUserId);
   if (mysqli_stmt_execute($stmtMap)) {
     $resMap = mysqli_stmt_get_result($stmtMap);
@@ -40,7 +42,7 @@ $tutorMatric = $tutorProfile['matric_no'] ?? ('ID #' . $authUserId);
 $nameParts = preg_split('/\s+/', trim($tutorName)) ?: ['TU'];
 $initials = strtoupper(
   substr($nameParts[0], 0, 1) .
-    (count($nameParts) > 1 ? substr($nameParts[count($nameParts) - 1], 0, 1) : '')
+  (count($nameParts) > 1 ? substr($nameParts[count($nameParts) - 1], 0, 1) : '')
 );
 
 /* Kira completed session, pending booking request, upcoming session and total students */
@@ -316,25 +318,39 @@ if ($stmtUpcomingList) {
                   $sParts = preg_split('/\s+/', trim($studentLabel)) ?: ['ST'];
                   $sInit = strtoupper(
                     substr($sParts[0], 0, 1) .
-                      (count($sParts) > 1 ? substr($sParts[count($sParts) - 1], 0, 1) : '')
+                    (count($sParts) > 1 ? substr($sParts[count($sParts) - 1], 0, 1) : '')
                   );
                   $dateFmt = date('d M Y', strtotime((string) $req['date']));
                   $timeFmt = date('g:i A', strtotime((string) $req['time']));
-                ?>
+                  ?>
                   <tr>
                     <td>
                       <div class="who">
-                        <span class="pav"><?= htmlspecialchars($sInit) ?></span>
-                        <b><?= htmlspecialchars($studentLabel) ?></b>
+                        <span class="pav">
+                          <?= htmlspecialchars($sInit) ?>
+                        </span>
+                        <b>
+                          <?= htmlspecialchars($studentLabel) ?>
+                        </b>
                       </div>
                     </td>
-                    <td><?= htmlspecialchars($req['matric_no'] ?? '-') ?></td>
                     <td>
-                      <b><?= htmlspecialchars($req['subject_code'] ?? '') ?></b><br>
-                      <small><?= htmlspecialchars($req['subject_name'] ?? '') ?></small>
+                      <?= htmlspecialchars($req['matric_no'] ?? '-') ?>
                     </td>
-                    <td><?= htmlspecialchars($dateFmt) ?></td>
-                    <td><?= htmlspecialchars($timeFmt) ?></td>
+                    <td>
+                      <b>
+                        <?= htmlspecialchars($req['subject_code'] ?? '') ?>
+                      </b><br>
+                      <small>
+                        <?= htmlspecialchars($req['subject_name'] ?? '') ?>
+                      </small>
+                    </td>
+                    <td>
+                      <?= htmlspecialchars($dateFmt) ?>
+                    </td>
+                    <td>
+                      <?= htmlspecialchars($timeFmt) ?>
+                    </td>
                     <td>
                       <div class="tbl-actions">
                         <a class="btn ghost sm" href="bookings.php?id=<?= (int) $req['booking_id'] ?>">View Details</a>
@@ -383,20 +399,36 @@ if ($stmtUpcomingList) {
                   $timeWindow = $endFmt ? ($startFmt . ' – ' . $endFmt) : $startFmt;
                   $venueLabel = trim((string) ($ses['venue'] ?? 'UMPSA Library'));
                   $statusText = ucfirst(strtolower((string) ($ses['booking_status'] ?? 'Confirmed')));
-                ?>
+                  ?>
                   <tr>
                     <td>
-                      <b><?= htmlspecialchars($studentLabel) ?></b><br>
-                      <small><?= htmlspecialchars($ses['matric_no'] ?? '-') ?></small>
+                      <b>
+                        <?= htmlspecialchars($studentLabel) ?>
+                      </b><br>
+                      <small>
+                        <?= htmlspecialchars($ses['matric_no'] ?? '-') ?>
+                      </small>
                     </td>
                     <td>
-                      <b><?= htmlspecialchars($ses['subject_code'] ?? '') ?></b><br>
-                      <small><?= htmlspecialchars($ses['subject_name'] ?? '') ?></small>
+                      <b>
+                        <?= htmlspecialchars($ses['subject_code'] ?? '') ?>
+                      </b><br>
+                      <small>
+                        <?= htmlspecialchars($ses['subject_name'] ?? '') ?>
+                      </small>
                     </td>
-                    <td><?= htmlspecialchars($dateFmt) ?></td>
-                    <td><?= htmlspecialchars($timeWindow) ?></td>
-                    <td><span class="venue-cell">⌖ <?= htmlspecialchars($venueLabel !== '' ? $venueLabel : 'UMPSA Library') ?></span></td>
-                    <td><span class="tag green">● <?= htmlspecialchars($statusText) ?></span></td>
+                    <td>
+                      <?= htmlspecialchars($dateFmt) ?>
+                    </td>
+                    <td>
+                      <?= htmlspecialchars($timeWindow) ?>
+                    </td>
+                    <td><span class="venue-cell">⌖
+                        <?= htmlspecialchars($venueLabel !== '' ? $venueLabel : 'UMPSA Library') ?>
+                      </span></td>
+                    <td><span class="tag green">●
+                        <?= htmlspecialchars($statusText) ?>
+                      </span></td>
                   </tr>
                 <?php endforeach; ?>
               <?php endif; ?>
@@ -463,7 +495,9 @@ if ($stmtUpcomingList) {
                 <span class="feed-figma-ico">◷</span>
                 <div>
                   <b>Pending booking requests</b>
-                  <small><?= $pendingCount ?> booking request(s) awaiting review.</small>
+                  <small>
+                    <?= $pendingCount ?> booking request(s) awaiting review.
+                  </small>
                 </div>
               </div>
               <span class="feed-figma-time">Now</span>
@@ -473,7 +507,9 @@ if ($stmtUpcomingList) {
                 <span class="feed-figma-ico">✓</span>
                 <div>
                   <b>Upcoming sessions</b>
-                  <small><?= $upcomingCount ?> session(s) scheduled.</small>
+                  <small>
+                    <?= $upcomingCount ?> session(s) scheduled.
+                  </small>
                 </div>
               </div>
               <span class="feed-figma-time">Now</span>
@@ -483,7 +519,9 @@ if ($stmtUpcomingList) {
                 <span class="feed-figma-ico">▤</span>
                 <div>
                   <b>Completed sessions</b>
-                  <small><?= $completedCount ?> session(s) completed.</small>
+                  <small>
+                    <?= $completedCount ?> session(s) completed.
+                  </small>
                 </div>
               </div>
               <span class="feed-figma-time">Now</span>
@@ -513,7 +551,7 @@ if ($stmtUpcomingList) {
 
   <script src="../assets/js/tutor.js" defer></script>
   <script>
-    (function() {
+    (function () {
       function showToast(msg) {
         const toast = document.querySelector('.toast');
         if (!toast) return;
@@ -523,7 +561,7 @@ if ($stmtUpcomingList) {
       }
 
       document.querySelectorAll('[data-msg]').forEach((el) => {
-        el.addEventListener('click', function(e) {
+        el.addEventListener('click', function (e) {
           e.preventDefault();
           showToast(this.dataset.msg || '');
         });

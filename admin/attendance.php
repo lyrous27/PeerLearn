@@ -14,7 +14,7 @@ if (empty($_SESSION['user_id'])) {
     die('Access denied. Akaun ini bukan ADMIN.');
 }
 
-$admin_id = (int)$_SESSION['user_id'];
+$admin_id = (int) $_SESSION['user_id'];
 $stmt = mysqli_prepare($conn, "SELECT role FROM USER_PROFILES WHERE user_id = ?");
 mysqli_stmt_bind_param($stmt, 'i', $admin_id);
 mysqli_stmt_execute($stmt);
@@ -30,8 +30,8 @@ $message = '';
 $is_error = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $booking_id = (int)($_POST['booking_id'] ?? 0);
-    $new_value  = strtoupper(trim($_POST['attendance'] ?? ''));
+    $booking_id = (int) ($_POST['booking_id'] ?? 0);
+    $new_value = strtoupper(trim($_POST['attendance'] ?? ''));
 
     $stmt = mysqli_prepare($conn, "SELECT booking_status, attendance_status FROM BOOKING_ATTENDANCE WHERE booking_id = ?");
     mysqli_stmt_bind_param($stmt, 'i', $booking_id);
@@ -84,20 +84,55 @@ $rows = mysqli_query($conn, $sql);
 ?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Attendance Records (Admin)</title>
     <style>
-        body { font-family: Arial, sans-serif; margin: 30px; }
-        table { border-collapse: collapse; width: 100%; }
-        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
-        th { background: #1f3a5f; color: #fff; }
-        .msg { padding: 10px; background: #e8f5e9; margin-bottom: 15px; }
-        .err { background: #fdecea; }
-        .muted { color: #777; }
-        button { padding: 5px 12px; cursor: pointer; }
+        body {
+            font-family: Arial, sans-serif;
+            margin: 30px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        th,
+        td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: left;
+        }
+
+        th {
+            background: #1f3a5f;
+            color: #fff;
+        }
+
+        .msg {
+            padding: 10px;
+            background: #e8f5e9;
+            margin-bottom: 15px;
+        }
+
+        .err {
+            background: #fdecea;
+        }
+
+        .muted {
+            color: #777;
+        }
+
+        button {
+            padding: 5px 12px;
+            cursor: pointer;
+        }
     </style>
 </head>
+
 <body>
     <h2>Attendance Records</h2>
     <?php if ($message): ?>
@@ -107,47 +142,50 @@ $rows = mysqli_query($conn, $sql);
     <?php if (!$rows || mysqli_num_rows($rows) === 0): ?>
         <p>No booking records found.</p>
     <?php else: ?>
-    <table>
-        <tr>
-            <th>ID</th>
-            <th>Student</th>
-            <th>Tutor</th>
-            <th>Subject</th>
-            <th>Date</th>
-            <th>Time</th>
-            <th>Booking</th>
-            <th>Attendance</th>
-            <th>Correct</th>
-        </tr>
-        <?php while ($r = mysqli_fetch_assoc($rows)):
-            $recorded = strtoupper($r['booking_status']) === 'COMPLETED' && strtoupper($r['attendance_status']) !== 'PENDING'; ?>
-        <tr>
-            <td><?= (int)$r['booking_id'] ?></td>
-            <td><?= htmlspecialchars($r['student']) ?></td>
-            <td><?= htmlspecialchars($r['tutor']) ?></td>
-            <td><?= htmlspecialchars($r['subject_name']) ?></td>
-            <td><?= htmlspecialchars($r['date']) ?></td>
-            <td><?= htmlspecialchars(substr($r['time'], 0, 5)) ?></td>
-            <td><?= htmlspecialchars($r['booking_status']) ?></td>
-            <td><?= $recorded ? htmlspecialchars($r['attendance_status']) : '<span class="muted">Not recorded</span>' ?></td>
-            <td>
-                <?php if ($recorded): ?>
-                <form method="post">
-                    <input type="hidden" name="booking_id" value="<?= (int)$r['booking_id'] ?>">
-                    <select name="attendance">
-                        <option value="PRESENT"<?= strtoupper($r['attendance_status']) === 'PRESENT' ? ' selected' : '' ?>>Present</option>
-                        <option value="ABSENT"<?= strtoupper($r['attendance_status']) === 'ABSENT' ? ' selected' : '' ?>>Absent</option>
-                    </select>
-                    <button type="submit">Save</button>
-                </form>
-                <?php else: ?>
-                    <span class="muted">-</span>
-                <?php endif; ?>
-            </td>
-        </tr>
-        <?php endwhile; ?>
-    </table>
-    <?php mysqli_free_result($rows); ?>
+        <table>
+            <tr>
+                <th>ID</th>
+                <th>Student</th>
+                <th>Tutor</th>
+                <th>Subject</th>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Booking</th>
+                <th>Attendance</th>
+                <th>Correct</th>
+            </tr>
+            <?php while ($r = mysqli_fetch_assoc($rows)):
+                $recorded = strtoupper($r['booking_status']) === 'COMPLETED' && strtoupper($r['attendance_status']) !== 'PENDING'; ?>
+                <tr>
+                    <td><?= (int) $r['booking_id'] ?></td>
+                    <td><?= htmlspecialchars($r['student']) ?></td>
+                    <td><?= htmlspecialchars($r['tutor']) ?></td>
+                    <td><?= htmlspecialchars($r['subject_name']) ?></td>
+                    <td><?= htmlspecialchars($r['date']) ?></td>
+                    <td><?= htmlspecialchars(substr($r['time'], 0, 5)) ?></td>
+                    <td><?= htmlspecialchars($r['booking_status']) ?></td>
+                    <td><?= $recorded ? htmlspecialchars($r['attendance_status']) : '<span class="muted">Not recorded</span>' ?>
+                    </td>
+                    <td>
+                        <?php if ($recorded): ?>
+                            <form method="post">
+                                <input type="hidden" name="booking_id" value="<?= (int) $r['booking_id'] ?>">
+                                <select name="attendance">
+                                    <option value="PRESENT" <?= strtoupper($r['attendance_status']) === 'PRESENT' ? ' selected' : '' ?>>Present</option>
+                                    <option value="ABSENT" <?= strtoupper($r['attendance_status']) === 'ABSENT' ? ' selected' : '' ?>>
+                                        Absent</option>
+                                </select>
+                                <button type="submit">Save</button>
+                            </form>
+                        <?php else: ?>
+                            <span class="muted">-</span>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endwhile; ?>
+        </table>
+        <?php mysqli_free_result($rows); ?>
     <?php endif; ?>
 </body>
+
 </html>
