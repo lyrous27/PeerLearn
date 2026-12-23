@@ -31,23 +31,30 @@ if ($role !== 'admin') {
 
 function admin_count(mysqli $conn, string $sql): int
 {
-    $res = @mysqli_query($conn, $sql);
-    if (!$res) {
+    try {
+        $res = @mysqli_query($conn, $sql);
+        if (!$res) {
+            return 0;
+        }
+        $row = mysqli_fetch_row($res);
+        mysqli_free_result($res);
+        return isset($row[0]) ? (int) $row[0] : 0;
+    } catch (mysqli_sql_exception $e) {
         return 0;
     }
-    $row = mysqli_fetch_row($res);
-    mysqli_free_result($res);
-    return isset($row[0]) ? (int) $row[0] : 0;
 }
 
-$dbUsers = admin_count($conn, "SELECT COUNT(*) FROM users");
-if ($dbUsers === 0) {
-    $dbUsers = admin_count($conn, "SELECT COUNT(*) FROM user_profiles");
-}
+$dbUsers    = admin_count($conn, "SELECT COUNT(*) FROM user_profiles");
 $dbStudents = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'student'");
-$dbTutors = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'tutor'");
-$dbAdmins = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'admin'");
-$dbBookings = admin_count($conn, "SELECT COUNT(*) FROM bookings");
+$dbTutors   = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'tutor'");
+$dbAdmins   = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'admin'");
+if ($dbAdmins === 0) {
+    $dbAdmins = admin_count($conn, "SELECT COUNT(*) FROM admin");
+}
+if ($dbTutors === 0) {
+    $dbTutors = admin_count($conn, "SELECT COUNT(*) FROM tutor");
+}
+$dbBookings = admin_count($conn, "SELECT COUNT(*) FROM booking_attendance");
 
 $weekly = [
     ['w' => 'W1', 'c' => 5],
@@ -304,7 +311,7 @@ function initials_from_name(string $name): string
 
     <div class="toast" id="toast" role="status"></div>
     <script>
-        (function () {
+        (function() {
             const rows = Array.from(document.querySelectorAll('#dashTable tbody tr.dash-row'));
             const perPage = 4;
             const totalPages = Math.max(1, Math.ceil(rows.length / perPage));
