@@ -44,10 +44,10 @@ function admin_count(mysqli $conn, string $sql): int
     }
 }
 
-$dbUsers    = admin_count($conn, "SELECT COUNT(*) FROM user_profiles");
+$dbUsers = admin_count($conn, "SELECT COUNT(*) FROM user_profiles");
 $dbStudents = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'student'");
-$dbTutors   = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'tutor'");
-$dbAdmins   = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'admin'");
+$dbTutors = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'tutor'");
+$dbAdmins = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'admin'");
 if ($dbAdmins === 0) {
     $dbAdmins = admin_count($conn, "SELECT COUNT(*) FROM admin");
 }
@@ -89,8 +89,10 @@ function initials_from_name(string $name): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Admin Dashboard</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/admin.css?v=20261222b">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/admin.css">
 </head>
 
 <body>
@@ -281,18 +283,26 @@ function initials_from_name(string $name): string
                         <tbody>
                             <?php foreach ($sessions as $s): ?>
                                 <tr class="dash-row">
-                                    <td><a href="bookings.php?id=<?= urlencode($s['id']) ?>"><?= htmlspecialchars($s['id']) ?></a></td>
+                                    <td><a
+                                            href="bookings.php?id=<?= urlencode($s['id']) ?>"><?= htmlspecialchars($s['id']) ?></a>
+                                    </td>
                                     <td>
                                         <div class="stu-cell">
-                                            <span class="stu-av"><?= htmlspecialchars(initials_from_name($s['name'])) ?></span>
+                                            <span
+                                                class="stu-av"><?= htmlspecialchars(initials_from_name($s['name'])) ?></span>
                                             <b><?= htmlspecialchars($s['name']) ?></b>
                                         </div>
                                     </td>
                                     <td><?= htmlspecialchars($s['matric']) ?></td>
-                                    <td><b><?= htmlspecialchars($s['sub']) ?></b><br><small><?= htmlspecialchars($s['code']) ?></small></td>
-                                    <td><?= htmlspecialchars($s['date']) ?><br><small><?= htmlspecialchars($s['time']) ?></small></td>
-                                    <td><span class="tag <?= htmlspecialchars($s['tag']) ?>">● <?= htmlspecialchars($s['status']) ?></span></td>
-                                    <td><button type="button" class="btn ghost" onclick="showToast('Inspecting <?= htmlspecialchars($s['id'], ENT_QUOTES) ?>')">Inspect</button></td>
+                                    <td><b><?= htmlspecialchars($s['sub']) ?></b><br><small><?= htmlspecialchars($s['code']) ?></small>
+                                    </td>
+                                    <td><?= htmlspecialchars($s['date']) ?><br><small><?= htmlspecialchars($s['time']) ?></small>
+                                    </td>
+                                    <td><span class="tag <?= htmlspecialchars($s['tag']) ?>">●
+                                            <?= htmlspecialchars($s['status']) ?></span></td>
+                                    <td><button type="button" class="btn ghost"
+                                            onclick="showToast('Inspecting <?= htmlspecialchars($s['id'], ENT_QUOTES) ?>')">Inspect</button>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -311,7 +321,7 @@ function initials_from_name(string $name): string
 
     <div class="toast" id="toast" role="status"></div>
     <script>
-        (function() {
+        (function () {
             const rows = Array.from(document.querySelectorAll('#dashTable tbody tr.dash-row'));
             const perPage = 4;
             const totalPages = Math.max(1, Math.ceil(rows.length / perPage));
