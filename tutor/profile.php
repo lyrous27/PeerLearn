@@ -465,9 +465,6 @@ $subjectsList = getSubjects($conn);
     <div class="wrap">
         <header class="top">
             <button class="menu" type="button" aria-label="Menu">☰</button>
-
-            <input type="search" id="tutorSearch" placeholder="Search students, bookings, or tutoring sessions...">
-
             <div class="top-right-tools">
                 <button type="button" class="notif-bell" id="notifBell" aria-label="Notifications">
                     🔔
@@ -487,8 +484,8 @@ $subjectsList = getSubjects($conn);
                         <b>
                             <?= htmlspecialchars($tutorName) ?>
                         </b><br>
-                        <small>ID:
-                            <?= htmlspecialchars($tutorMatric) ?> · Peer Tutor Active
+                        <small>
+                            <?= htmlspecialchars(preg_replace('/^ID\s*#?\s*/i', 'ID # ', trim((string) $tutorMatric)), ENT_QUOTES, 'UTF-8') ?> • Peer Tutor Active
                         </small>
                     </div>
                 </div>
