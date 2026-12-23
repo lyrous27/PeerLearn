@@ -9,11 +9,11 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 
-$studentId = (int)($_SESSION['user_id'] ?? 0);
+$studentId = (int) ($_SESSION['user_id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['download_material'])) {
     $materialId = (int) ($_GET['download_material'] ?? 0);
-    $forceDl    = isset($_GET['dl']) && $_GET['dl'] === '1';
+    $forceDl = isset($_GET['dl']) && $_GET['dl'] === '1';
 
     if ($materialId <= 0 || !($conn instanceof mysqli)) {
         http_response_code(400);
@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['download_material'])) {
         exit('Material not found.');
     }
 
-    $isOwner      = ((int) $studentIdRow === $studentId);
+    $isOwner = ((int) $studentIdRow === $studentId);
     $isTutorShare = ($sourceType === 'TUTOR_UPLOAD') || ($studentIdRow === null && $tutorId !== null);
 
     if (!$isOwner && !$isTutorShare) {
@@ -51,9 +51,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['download_material'])) {
     }
 
     $projectRoot = realpath(dirname(__DIR__));
-    $relPath     = ltrim((string) $storedPath, '/\\');
-    $candidate   = $projectRoot ? ($projectRoot . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $relPath)) : '';
-    $realFile    = $candidate ? realpath($candidate) : false;
+    $relPath = ltrim((string) $storedPath, '/\\');
+    $candidate = $projectRoot ? ($projectRoot . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $relPath)) : '';
+    $realFile = $candidate ? realpath($candidate) : false;
 
     if (
         !$projectRoot ||
@@ -67,13 +67,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['download_material'])) {
 
     $ext = strtolower(pathinfo((string) $fileName, PATHINFO_EXTENSION));
     $mimeMap = [
-        'pdf'  => 'application/pdf',
-        'doc'  => 'application/msword',
+        'pdf' => 'application/pdf',
+        'doc' => 'application/msword',
         'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'ppt'  => 'application/vnd.ms-powerpoint',
+        'ppt' => 'application/vnd.ms-powerpoint',
         'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-        'png'  => 'image/png',
-        'jpg'  => 'image/jpeg',
+        'png' => 'image/png',
+        'jpg' => 'image/jpeg',
         'jpeg' => 'image/jpeg',
     ];
 
@@ -97,8 +97,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['download_material'])) {
 // Handle AJAX Check-In / Check-Out updates
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_action'])) {
     header('Content-Type: application/json; charset=utf-8');
-    $action = strtolower(trim((string)$_POST['ajax_action']));
-    $bookingId = (int)($_POST['booking_id'] ?? 0);
+    $action = strtolower(trim((string) $_POST['ajax_action']));
+    $bookingId = (int) ($_POST['booking_id'] ?? 0);
 
     if ($bookingId <= 0 || !in_array($action, ['check_in', 'check_out'], true)) {
         http_response_code(400);
@@ -135,15 +135,15 @@ $uploadFlash = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['student_action'] ?? '') === 'upload_material') {
     $subjectCode = trim((string) ($_POST['subject_code'] ?? ''));
-    $folderName  = trim((string) ($_POST['folder_name'] ?? 'My Study Notes'));
-    $file        = $_FILES['material_file'] ?? null;
+    $folderName = trim((string) ($_POST['folder_name'] ?? 'My Study Notes'));
+    $file = $_FILES['material_file'] ?? null;
 
     if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
         $uploadFlash = ['ok' => false, 'msg' => 'Please choose a file before uploading.'];
     } else {
         $origName = basename((string) $file['name']);
-        $ext      = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-        $allowed  = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'png', 'jpg', 'jpeg'];
+        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        $allowed = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'png', 'jpg', 'jpeg'];
 
         if (!in_array($ext, $allowed, true)) {
             $uploadFlash = ['ok' => false, 'msg' => 'Unsupported file type.'];
@@ -167,17 +167,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['student_action'] ?? '') ==
                 mkdir($absDir, 0775, true);
             }
 
-            $safeBase   = preg_replace('/[^A-Za-z0-9._-]/', '_', pathinfo($origName, PATHINFO_FILENAME));
+            $safeBase = preg_replace('/[^A-Za-z0-9._-]/', '_', pathinfo($origName, PATHINFO_FILENAME));
             $storedName = $safeBase . '_' . time() . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
-            $relPath    = $relDir . '/' . $storedName;
-            $absPath    = $absDir . '/' . $storedName;
+            $relPath = $relDir . '/' . $storedName;
+            $absPath = $absDir . '/' . $storedName;
 
             if (!move_uploaded_file((string) $file['tmp_name'], $absPath)) {
                 $uploadFlash = ['ok' => false, 'msg' => 'Failed to save uploaded file on server.'];
             } else {
-                $title      = pathinfo($origName, PATHINFO_FILENAME);
-                $fileType   = strtoupper($ext);
-                $sizeBytes  = (int) ($file['size'] ?? 0);
+                $title = pathinfo($origName, PATHINFO_FILENAME);
+                $fileType = strtoupper($ext);
+                $sizeBytes = (int) ($file['size'] ?? 0);
                 $sourceType = 'STUDENT_UPLOAD';
 
                 $stmtIns = $conn->prepare(
@@ -405,6 +405,23 @@ if ($stmt = $conn->prepare($histSql)) {
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
+    <style>
+        td form[enctype="multipart/form-data"] {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        td form[enctype="multipart/form-data"] input[type="file"] {
+            padding: 5px;
+            font-size: 11px;
+        }
+
+        td a+form {
+            margin-left: 6px;
+        }
+    </style>
 </head>
 
 <body>
@@ -436,7 +453,7 @@ if ($stmt = $conn->prepare($histSql)) {
     <div class="wrap">
         <?php require_once __DIR__ . '/../includes/student_header.php'; ?>
 
-        <main>
+        <main data-initial-tab="<?= !empty($forceMatTab) ? 'mat' : '' ?>">
             <div class="title">
                 <div>
                     <small class="eyebrow">STUDENT LEARNING WORKSPACE</small>
@@ -447,7 +464,7 @@ if ($stmt = $conn->prepare($histSql)) {
                 <?php
                 $semNum = $studentSemester ?? ($activeSession['student_semester'] ?? null);
                 $semesterChip = ($semNum !== null && $semNum !== '')
-                    ? 'Semester ' . (int)$semNum . ' · 2026/2027'
+                    ? 'Semester ' . (int) $semNum . ' · 2026/2027'
                     : 'Semester · Unassigned';
                 ?>
                 <span class="chip"><?= htmlspecialchars($semesterChip, ENT_QUOTES, 'UTF-8') ?></span>
@@ -455,30 +472,42 @@ if ($stmt = $conn->prepare($histSql)) {
 
             <div class="tabs2">
                 <button type="button" class="btn pill on" data-tab="att">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                        style="vertical-align:-2px;margin-right:6px;">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <path d="m9 12 2 2 4-4"></path>
+                    </svg>
                     Session Attendance Management
                 </button>
                 <button type="button" class="btn pill" data-tab="mat">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"
+                        style="vertical-align:-2px;margin-right:6px;">
+                        <path
+                            d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v12h11V5H6zm0 14h11v-1H6v1z">
+                        </path>
+                    </svg>
                     Learning Materials Repository
                 </button>
             </div>
 
             <div id="att">
                 <?php
-                $bookingId    = (int)($activeSession['booking_id'] ?? 0);
-                $attUpper     = strtoupper((string)($activeSession['attendance_status'] ?? ''));
-                $isCheckedIn  = in_array($attUpper, ['CHECKED_IN', 'CHECKED_OUT', 'VERIFIED', 'PRESENT'], true);
+                $bookingId = (int) ($activeSession['booking_id'] ?? 0);
+                $attUpper = strtoupper((string) ($activeSession['attendance_status'] ?? ''));
+                $isCheckedIn = in_array($attUpper, ['CHECKED_IN', 'CHECKED_OUT', 'VERIFIED', 'PRESENT'], true);
                 $isCheckedOut = in_array($attUpper, ['CHECKED_OUT', 'VERIFIED', 'PRESENT'], true);
-                $isVerified   = in_array($attUpper, ['VERIFIED', 'PRESENT'], true);
+                $isVerified = in_array($attUpper, ['VERIFIED', 'PRESENT'], true);
 
                 $attLabel = $isCheckedOut ? 'Checked Out' : ($isCheckedIn ? 'Checked In' : 'Not Checked In');
                 $attClass = $isCheckedOut ? 'tag green' : ($isCheckedIn ? 'tag blue' : 'tag');
 
-                $dateTs   = !empty($activeSession['date']) ? strtotime((string)$activeSession['date']) : false;
+                $dateTs = !empty($activeSession['date']) ? strtotime((string) $activeSession['date']) : false;
                 $dateText = $dateTs ? date('d M Y', $dateTs) : '-';
-                $dayText  = $dateTs ? date('l', $dateTs) : '-';
+                $dayText = $dateTs ? date('l', $dateTs) : '-';
 
                 $startTs = !empty($activeSession['time']) ? strtotime((string) $activeSession['time']) : false;
-                $endTs   = !empty($activeSession['end_time']) ? strtotime((string) $activeSession['end_time']) : false;
+                $endTs = !empty($activeSession['end_time']) ? strtotime((string) $activeSession['end_time']) : false;
                 $endTsAdj = $endTs;
                 if ($startTs && $endTs && $endTsAdj <= $startTs) {
                     $endTsAdj += 86400; // 12:00 AM next day
@@ -493,38 +522,39 @@ if ($stmt = $conn->prepare($histSql)) {
                 $nowTs = time();
                 $sessionDate = (string) ($activeSession['date'] ?? '');
                 $startDt = ($sessionDate && $startTs) ? strtotime($sessionDate . ' ' . date('H:i:s', $startTs)) : false;
-                $endDt   = ($sessionDate && $endTs)   ? strtotime($sessionDate . ' ' . date('H:i:s', $endTs))   : false;
+                $endDt = ($sessionDate && $endTs) ? strtotime($sessionDate . ' ' . date('H:i:s', $endTs)) : false;
 
                 if ($startDt && $endDt && $endDt <= $startDt) {
                     $endDt += 86400;
                 }
 
                 $sessionPhase = 'none';
-                $phaseBanner  = 'No active class right now.';
+                $phaseBanner = 'No active class right now.';
                 if ($startDt && $endDt) {
                     if ($nowTs < $startDt) {
                         $sessionPhase = 'upcoming';
-                        $phaseBanner  = 'Upcoming class — check-in opens closer to start time.';
+                        $phaseBanner = 'Upcoming class — check-in opens closer to start time.';
                     } elseif ($nowTs <= $endDt) {
                         $sessionPhase = 'live';
-                        $phaseBanner  = 'Class in progress — confirm your attendance.';
+                        $phaseBanner = 'Class in progress — confirm your attendance.';
                     } else {
                         $sessionPhase = 'ended';
-                        $phaseBanner  = 'Scheduled class time has ended.';
+                        $phaseBanner = 'Scheduled class time has ended.';
                     }
                 }
 
-                $inDisabled  = ($bookingId <= 0 || $isCheckedIn) ? 'disabled' : '';
+                $inDisabled = ($bookingId <= 0 || $isCheckedIn) ? 'disabled' : '';
                 $outDisabled = ($bookingId <= 0 || !$isCheckedIn || $isCheckedOut) ? 'disabled' : '';
                 ?>
 
-                <section class="card session-phase-<?= htmlspecialchars($sessionPhase, ENT_QUOTES, 'UTF-8') ?>" data-session-phase="<?= htmlspecialchars($sessionPhase, ENT_QUOTES, 'UTF-8') ?>">
+                <section class="card session-phase-<?= htmlspecialchars($sessionPhase, ENT_QUOTES, 'UTF-8') ?>"
+                    data-session-phase="<?= htmlspecialchars($sessionPhase, ENT_QUOTES, 'UTF-8') ?>">
                     <div class="card-h">
                         <div>
-                            <small class="eyebrow">PART 1 · ACTIVE SESSION PANEL</small>
                             <h2>My Session</h2>
                         </div>
-                        <span class="<?= $attClass ?>" id="attStatus"><?= htmlspecialchars($attLabel, ENT_QUOTES, 'UTF-8') ?></span>
+                        <span class="<?= $attClass ?>"
+                            id="attStatus"><?= htmlspecialchars($attLabel, ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
 
                     <div class="phase-banner phase-<?= htmlspecialchars($sessionPhase, ENT_QUOTES, 'UTF-8') ?>">
@@ -540,8 +570,8 @@ if ($stmt = $conn->prepare($histSql)) {
                     <?php else: ?>
                         <div class="box">
                             <small>SUBJECT NAME</small><br>
-                            <b><?= htmlspecialchars((string)($activeSession['subject_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></b><br>
-                            <small><?= htmlspecialchars((string)($activeSession['subject_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small>
+                            <b><?= htmlspecialchars((string) ($activeSession['subject_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></b><br>
+                            <small><?= htmlspecialchars((string) ($activeSession['subject_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small>
                         </div>
 
                         <div class="grid c4">
@@ -829,7 +859,7 @@ if ($stmt = $conn->prepare($histSql)) {
                             </style>
                             <div class="box">
                                 <small>ASSIGNED TUTOR</small><br>
-                                <b><?= htmlspecialchars((string)($activeSession['tutor_name'] ?? 'Assigned Tutor'), ENT_QUOTES, 'UTF-8') ?></b><br>
+                                <b><?= htmlspecialchars((string) ($activeSession['tutor_name'] ?? 'Assigned Tutor'), ENT_QUOTES, 'UTF-8') ?></b><br>
                                 <small>Peer Tutor</small>
                             </div>
 
@@ -847,7 +877,7 @@ if ($stmt = $conn->prepare($histSql)) {
 
                             <div class="box">
                                 <small>VENUE</small><br>
-                                <b><?= htmlspecialchars((string)($activeSession['venue'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></b><br>
+                                <b><?= htmlspecialchars((string) ($activeSession['venue'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></b><br>
                                 <small>In-person session</small>
                             </div>
                         </div>
@@ -855,42 +885,42 @@ if ($stmt = $conn->prepare($histSql)) {
 
                     <!-- This for the Student Check-In, Student Check-Out and Tutor Verification !-->
                     <?php
-                    $st = strtoupper((string)($activeSession['attendance_status'] ?? 'PENDING'));
+                    $st = strtoupper((string) ($activeSession['attendance_status'] ?? 'PENDING'));
 
-                    $activeDateRaw  = (string)($activeSession['date'] ?? $activeSession['slot_date'] ?? $activeSession['session_date'] ?? '');
-                    $activeStartRaw = (string)($activeSession['time'] ?? $activeSession['start_time'] ?? '00:00:00');
-                    $activeStartTs  = $activeDateRaw !== '' ? strtotime(trim("$activeDateRaw $activeStartRaw")) : false;
-                    $isPastDue      = $activeStartTs && (time() > ($activeStartTs + 1800)); // 30-min grace
+                    $activeDateRaw = (string) ($activeSession['date'] ?? $activeSession['slot_date'] ?? $activeSession['session_date'] ?? '');
+                    $activeStartRaw = (string) ($activeSession['time'] ?? $activeSession['start_time'] ?? '00:00:00');
+                    $activeStartTs = $activeDateRaw !== '' ? strtotime(trim("$activeDateRaw $activeStartRaw")) : false;
+                    $isPastDue = $activeStartTs && (time() > ($activeStartTs + 1800)); // 30-min grace
                     $isMissedSession = in_array($st, ['ABSENT', 'MISSED'], true) || ($st === 'PENDING' && $isPastDue);
 
                     if ($isMissedSession) {
-                        $st         = 'ABSENT';
+                        $st = 'ABSENT';
                         $step1State = '';
                         $step2State = '';
                         $step3State = '';
 
-                        $step1Sub   = 'Session missed';
-                        $step2Sub   = 'Unavailable';
-                        $step3Sub   = 'Not verified';
+                        $step1Sub = 'Session missed';
+                        $step2Sub = 'Unavailable';
+                        $step3Sub = 'Not verified';
 
-                        $line1Done  = false;
-                        $line2Done  = false;
+                        $line1Done = false;
+                        $line2Done = false;
 
-                        $inDisabled  = 'disabled';
+                        $inDisabled = 'disabled';
                         $outDisabled = 'disabled';
                     } else {
                         $step1State = ($st === 'CHECKED_IN' || $st === 'CHECKED_OUT' || !empty($isCheckedIn)) ? 'done' : 'active';
                         $step2State = ($st === 'CHECKED_OUT' || !empty($isCheckedOut)) ? 'done' : (($st === 'CHECKED_IN') ? 'active' : 'upcoming');
                         $step3State = (!empty($isVerified)) ? 'done' : (($st === 'CHECKED_OUT') ? 'active' : 'upcoming');
 
-                        $step1Sub   = ($step1State === 'done') ? 'Completed' : 'Waiting for check-in';
-                        $step2Sub   = ($step2State === 'done') ? 'Completed' : (($step2State === 'active') ? 'Ready to check out' : 'Available after session');
-                        $step3Sub   = ($step3State === 'done') ? 'Verified' : (($step3State === 'active') ? 'Awaiting tutor verification' : 'Pending session completion');
+                        $step1Sub = ($step1State === 'done') ? 'Completed' : 'Waiting for check-in';
+                        $step2Sub = ($step2State === 'done') ? 'Completed' : (($step2State === 'active') ? 'Ready to check out' : 'Available after session');
+                        $step3Sub = ($step3State === 'done') ? 'Verified' : (($step3State === 'active') ? 'Awaiting tutor verification' : 'Pending session completion');
 
-                        $line1Done  = ($step1State === 'done');
-                        $line2Done  = ($step2State === 'done');
+                        $line1Done = ($step1State === 'done');
+                        $line2Done = ($step2State === 'done');
 
-                        $inDisabled  = ($step1State === 'done') ? 'disabled' : '';
+                        $inDisabled = ($step1State === 'done') ? 'disabled' : '';
                         $outDisabled = ($step1State !== 'done' || $step2State === 'done') ? 'disabled' : '';
                     }
                     ?>
@@ -921,7 +951,8 @@ if ($stmt = $conn->prepare($histSql)) {
 
                     <div class="actions">
                         <button type="button" class="btn" id="in" data-booking-id="<?= $bookingId ?>" <?= $inDisabled ?>>✓ Check In</button>
-                        <button type="button" class="btn ghost" id="out" data-booking-id="<?= $bookingId ?>" <?= $outDisabled ?>>
+                        <button type="button" class="btn ghost" id="out" data-booking-id="<?= $bookingId ?>"
+                            <?= $outDisabled ?>>
                             Check Out
                         </button>
                     </div>
@@ -933,7 +964,8 @@ if ($stmt = $conn->prepare($histSql)) {
                             <small class="eyebrow">PAST SESSIONS</small>
                             <h2>Attendance History</h2>
                         </div>
-                        <span class="tag blue"><?= count($historyRows) ?> <?= count($historyRows) === 1 ? 'session' : 'sessions' ?></span>
+                        <span class="tag blue"><?= count($historyRows) ?>
+                            <?= count($historyRows) === 1 ? 'session' : 'sessions' ?></span>
                     </div>
 
                     <div class="scroll">
@@ -956,44 +988,46 @@ if ($stmt = $conn->prepare($histSql)) {
                                 <?php else: ?>
                                     <?php foreach ($historyRows as $row): ?>
                                         <?php
-                                        $statusUpper = strtoupper(trim((string)($row['attendance_status'] ?? 'PENDING')));
-                                        $badgeClass  = 'tag';
-                                        $badgeText   = $statusUpper !== '' ? $statusUpper : 'PENDING';
+                                        $statusUpper = strtoupper(trim((string) ($row['attendance_status'] ?? 'PENDING')));
+                                        $badgeClass = 'tag';
+                                        $badgeText = $statusUpper !== '' ? $statusUpper : 'PENDING';
 
-                                        $dateRaw   = (string)($row['date'] ?? $row['slot_date'] ?? $row['session_date'] ?? '');
-                                        $startRaw  = (string)($row['time'] ?? $row['start_time'] ?? '00:00:00');
+                                        $dateRaw = (string) ($row['date'] ?? $row['slot_date'] ?? $row['session_date'] ?? '');
+                                        $startRaw = (string) ($row['time'] ?? $row['start_time'] ?? '00:00:00');
                                         $sessionTs = $dateRaw !== '' ? strtotime(trim("$dateRaw $startRaw")) : false;
                                         $isPastDue = $sessionTs && (time() > ($sessionTs + 1800)); // 30-min grace after start
-
+                                
                                         if ($statusUpper === 'CHECKED_OUT' || $statusUpper === 'VERIFIED' || $statusUpper === 'PRESENT') {
                                             $badgeClass = 'tag green';
-                                            $badgeText  = 'Checked Out · Verified';
+                                            $badgeText = 'Checked Out · Verified';
                                         } elseif ($statusUpper === 'CHECKED_IN') {
                                             $badgeClass = 'tag blue';
-                                            $badgeText  = 'Checked In';
+                                            $badgeText = 'Checked In';
                                         } elseif ($statusUpper === 'ABSENT' || $statusUpper === 'MISSED' || ($statusUpper === 'PENDING' && $isPastDue)) {
                                             $badgeClass = 'tag red';
-                                            $badgeText  = 'Absent / Missed';
+                                            $badgeText = 'Absent / Missed';
                                         } else {
                                             $badgeClass = 'tag';
-                                            $badgeText  = 'PENDING';
+                                            $badgeText = 'PENDING';
                                         }
 
-                                        $dateText     = $dateRaw !== '' ? date('d M Y', strtotime($dateRaw)) : '-';
-                                        $checkInText  = (in_array($statusUpper, ['CHECKED_IN', 'CHECKED_OUT', 'VERIFIED', 'PRESENT'], true) && !empty($row['time']))
-                                            ? date('g:i A', strtotime((string)$row['time'])) : '-';
+                                        $dateText = $dateRaw !== '' ? date('d M Y', strtotime($dateRaw)) : '-';
+                                        $checkInText = (in_array($statusUpper, ['CHECKED_IN', 'CHECKED_OUT', 'VERIFIED', 'PRESENT'], true) && !empty($row['time']))
+                                            ? date('g:i A', strtotime((string) $row['time'])) : '-';
                                         $checkOutText = (in_array($statusUpper, ['CHECKED_OUT', 'VERIFIED'], true) && !empty($row['end_time']))
-                                            ? date('g:i A', strtotime((string)$row['end_time'])) : '-';
+                                            ? date('g:i A', strtotime((string) $row['end_time'])) : '-';
                                         ?>
                                         <tr>
                                             <td><?= htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8') ?></td>
                                             <td>
-                                                <b><?= htmlspecialchars((string)($row['subject_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></b><br>
-                                                <small><?= htmlspecialchars((string)($row['subject_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small>
+                                                <b><?= htmlspecialchars((string) ($row['subject_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?></b><br>
+                                                <small><?= htmlspecialchars((string) ($row['subject_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></small>
                                             </td>
                                             <td><?= htmlspecialchars($checkInText, ENT_QUOTES, 'UTF-8') ?></td>
                                             <td><?= htmlspecialchars($checkOutText, ENT_QUOTES, 'UTF-8') ?></td>
-                                            <td><span class="<?= htmlspecialchars($badgeClass, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($badgeText, ENT_QUOTES, 'UTF-8') ?></span></td>
+                                            <td><span
+                                                    class="<?= htmlspecialchars($badgeClass, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($badgeText, ENT_QUOTES, 'UTF-8') ?></span>
+                                            </td>
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
@@ -1004,11 +1038,23 @@ if ($stmt = $conn->prepare($histSql)) {
             </div>
 
             <div id="mat" class="repo-tab-panel" hidden>
+                <?php if (!empty($uploadFlash)): ?>
+                    <div class="notice <?= !empty($uploadFlash['ok']) ? 'ok' : 'bad' ?>">
+                        <?= htmlspecialchars($uploadFlash['msg'], ENT_QUOTES, 'UTF-8') ?>
+                    </div>
+                <?php endif; ?>
                 <!-- PART 2: UPLOAD LEARNING MATERIALS -->
                 <section class="repo-card">
                     <div class="repo-card-head">
                         <div class="repo-head-left">
-                            <span class="repo-icon-box" aria-hidden="true">&#8679;</span>
+                            <span class="repo-icon-box" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 16V4"></path>
+                                    <path d="m7 9 5-5 5 5"></path>
+                                    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+                                </svg>
+                            </span>
                             <div>
                                 <small class="repo-eyebrow">PART 2 &middot; STUDENT UPLOADS</small>
                                 <h2 class="repo-title">Upload Learning Materials</h2>
@@ -1017,7 +1063,8 @@ if ($stmt = $conn->prepare($histSql)) {
                         <span class="repo-format-pill">PDF, DOCX, PPTX, PNG</span>
                     </div>
 
-                    <form id="studentUploadForm" class="repo-upload-form" method="post" action="attendance.php" enctype="multipart/form-data">
+                    <form id="studentUploadForm" class="repo-upload-form" method="post" action="attendance.php"
+                        enctype="multipart/form-data">
                         <input type="hidden" name="student_action" value="upload_material">
 
                         <div class="repo-grid-2">
@@ -1029,8 +1076,8 @@ if ($stmt = $conn->prepare($histSql)) {
                                     <?php else: ?>
                                         <?php foreach ($uploadSubjects as $sub): ?>
                                             <?php
-                                            $code  = (string) ($sub['subject_code'] ?? '');
-                                            $name  = (string) ($sub['subject_name'] ?? '');
+                                            $code = (string) ($sub['subject_code'] ?? '');
+                                            $name = (string) ($sub['subject_name'] ?? '');
                                             $label = trim($code . ($name !== '' ? ' · ' . $name : ''));
                                             ?>
                                             <option value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>">
@@ -1052,13 +1099,24 @@ if ($stmt = $conn->prepare($histSql)) {
                         </div>
 
                         <div class="repo-dropzone" id="repoDropzone">
-                            <input type="file" name="material_file" id="repoFileInput" accept=".pdf,.doc,.docx,.ppt,.pptx,.png" hidden>
-                            <div class="repo-drop-icon" aria-hidden="true">&#8679;</div>
+                            <input type="file" name="material_file" id="repoFileInput"
+                                accept=".pdf,.doc,.docx,.ppt,.pptx,.png" hidden>
+                            <div class="repo-drop-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor"
+                                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 16V4"></path>
+                                    <path d="m7 9 5-5 5 5"></path>
+                                    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+                                </svg>
+                            </div>
                             <div class="repo-drop-title">Drop your learning file here</div>
-                            <div class="repo-drop-sub" id="repoSelectedFile">Select a study file from your device to add it to your repository</div>
+                            <div class="repo-drop-sub" id="repoSelectedFile">Select a study file from your device to add
+                                it to your repository</div>
                             <div class="repo-drop-actions">
-                                <button type="button" class="repo-btn-secondary" id="repoBrowseBtn">Browse Files</button>
-                                <button type="submit" class="repo-btn-primary" id="repoUploadBtn">Upload Material</button>
+                                <button type="button" class="repo-btn-secondary" id="repoBrowseBtn">Browse
+                                    Files</button>
+                                <button type="submit" class="repo-btn-primary" id="repoUploadBtn">Upload
+                                    Material</button>
                             </div>
                         </div>
                     </form>
@@ -1068,13 +1126,20 @@ if ($stmt = $conn->prepare($histSql)) {
                 <section class="repo-card">
                     <div class="repo-card-head">
                         <div class="repo-head-left">
-                            <span class="repo-icon-box" aria-hidden="true">&#128196;</span>
+                            <span class="repo-icon-box" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <path d="M14 2v6h6"></path>
+                                </svg>
+                            </span>
                             <div>
                                 <small class="repo-eyebrow">PERSONAL REPOSITORY</small>
                                 <h2 class="repo-title">My Uploaded Materials</h2>
                             </div>
                         </div>
-                        <span class="repo-count-pill" id="myUploadsCount"><?= count($myUploadedMaterials) ?> <?= count($myUploadedMaterials) === 1 ? 'file' : 'files' ?></span>
+                        <span class="repo-count-pill" id="myUploadsCount"><?= count($myUploadedMaterials) ?>
+                            <?= count($myUploadedMaterials) === 1 ? 'file' : 'files' ?></span>
                     </div>
 
                     <div class="repo-table-wrap">
@@ -1090,26 +1155,50 @@ if ($stmt = $conn->prepare($histSql)) {
                             <tbody>
                                 <?php if (empty($myUploadedMaterials)): ?>
                                     <tr>
-                                        <td colspan="4" style="text-align:center;color:#64748b;">No uploaded materials in database yet.</td>
+                                        <td colspan="4" style="text-align:center;color:#64748b;">No uploaded materials in
+                                            database yet.</td>
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($myUploadedMaterials as $m): ?>
                                         <?php
-                                        $mid       = (int) ($m['material_id'] ?? 0);
-                                        $fileName  = (string) ($m['file_name'] ?? $m['title'] ?? 'file');
-                                        $ext       = strtoupper((string) ($m['file_type'] ?: pathinfo($fileName, PATHINFO_EXTENSION) ?: 'FILE'));
-                                        $subjCode  = (string) ($m['subject_code'] ?? ($m['folder_name'] ?? 'GENERAL'));
-                                        $subjName  = (string) ($m['subject_name'] ?? ($m['folder_name'] ?? 'Student Upload'));
-                                        $dateStr   = !empty($m['created_at']) ? date('d M Y', strtotime((string) $m['created_at'])) : '-';
+                                        $mid = (int) ($m['material_id'] ?? 0);
+                                        $fileName = (string) ($m['file_name'] ?? $m['title'] ?? 'file');
+                                        $ext = strtoupper((string) ($m['file_type'] ?: pathinfo($fileName, PATHINFO_EXTENSION) ?: 'FILE'));
+                                        $extSlug = strtolower($ext);
+                                        $subjCode = (string) ($m['subject_code'] ?? ($m['folder_name'] ?? 'GENERAL'));
+                                        $subjName = (string) ($m['subject_name'] ?? ($m['folder_name'] ?? 'Student Upload'));
+                                        $dateStr = !empty($m['created_at']) ? date('d M Y', strtotime((string) $m['created_at'])) : '-';
                                         $searchKey = strtolower($fileName . ' ' . $subjCode . ' ' . $subjName);
                                         ?>
-                                        <tr data-material-id="<?= $mid ?>" data-search="<?= htmlspecialchars($searchKey, ENT_QUOTES, 'UTF-8') ?>">
-                                            <td><span class="repo-file-chip"><?= htmlspecialchars($ext, ENT_QUOTES, 'UTF-8') ?></span> <strong><?= htmlspecialchars($fileName, ENT_QUOTES, 'UTF-8') ?></strong></td>
-                                            <td><strong><?= htmlspecialchars($subjCode, ENT_QUOTES, 'UTF-8') ?></strong><br><small><?= htmlspecialchars($subjName, ENT_QUOTES, 'UTF-8') ?></small></td>
-                                            <td><?= htmlspecialchars($dateStr, ENT_QUOTES, 'UTF-8') ?></td>
+                                        <tr data-material-id="<?= $mid ?>"
+                                            data-search="<?= htmlspecialchars($searchKey, ENT_QUOTES, 'UTF-8') ?>">
+                                            <td>
+                                                <div class="repo-file-cell">
+                                                    <div class="dash-file-icon repo-file-icon-sm is-<?= htmlspecialchars($extSlug, ENT_QUOTES, 'UTF-8') ?>"
+                                                        aria-label="<?= htmlspecialchars($ext, ENT_QUOTES, 'UTF-8') ?> file">
+                                                        <span class="dash-file-paper"></span>
+                                                        <span class="dash-file-type">
+                                                            <?= htmlspecialchars($ext, ENT_QUOTES, 'UTF-8') ?>
+                                                        </span>
+                                                    </div>
+                                                    <strong class="repo-file-name">
+                                                        <?= htmlspecialchars($fileName, ENT_QUOTES, 'UTF-8') ?>
+                                                    </strong>
+                                                </div>
+                                            </td>
+                                            <td><strong>
+                                                    <?= htmlspecialchars($subjCode, ENT_QUOTES, 'UTF-8') ?>
+                                                </strong><br><small>
+                                                    <?= htmlspecialchars($subjName, ENT_QUOTES, 'UTF-8') ?>
+                                                </small></td>
+                                            <td>
+                                                <?= htmlspecialchars($dateStr, ENT_QUOTES, 'UTF-8') ?>
+                                            </td>
                                             <td class="repo-col-action">
-                                                <a class="repo-action-btn" href="attendance.php?download_material=<?= $mid ?>" target="_blank" rel="noopener">View / Download</a>
-                                                <form method="post" action="attendance.php" style="display:inline;" onsubmit="return confirm('Delete this file?');">
+                                                <a class="repo-action-btn" href="attendance.php?download_material=<?= $mid ?>"
+                                                    target="_blank" rel="noopener">View / Download</a>
+                                                <form method="post" action="attendance.php" style="display:inline;"
+                                                    onsubmit="return confirm('Delete this file?');">
                                                     <input type="hidden" name="student_action" value="delete_material">
                                                     <input type="hidden" name="material_id" value="<?= $mid ?>">
                                                     <button type="submit" class="repo-action-btn danger">× Delete</button>
@@ -1127,13 +1216,22 @@ if ($stmt = $conn->prepare($histSql)) {
                 <section class="repo-card">
                     <div class="repo-card-head">
                         <div class="repo-head-left">
-                            <span class="repo-icon-box" aria-hidden="true">&#128218;</span>
+                            <span class="repo-icon-box" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                                </svg>
+                            </span>
                             <div>
                                 <small class="repo-eyebrow">SHARED BY MUHAMMAD FARIS BIN HASBULLAH</small>
                                 <h2 class="repo-title">Materials Shared by Tutor</h2>
                             </div>
                         </div>
-                        <span class="repo-count-pill"><?= count($tutorSharedMaterials) ?> official <?= count($tutorSharedMaterials) === 1 ? 'file' : 'files' ?></span>
+                        <span class="repo-count-pill">
+                            <?= count($tutorSharedMaterials) ?> official
+                            <?= count($tutorSharedMaterials) === 1 ? 'file' : 'files' ?>
+                        </span>
                     </div>
 
                     <div class="repo-table-wrap">
@@ -1150,27 +1248,61 @@ if ($stmt = $conn->prepare($histSql)) {
                             <tbody>
                                 <?php if (empty($tutorSharedMaterials)): ?>
                                     <tr>
-                                        <td colspan="5" style="text-align:center;color:#64748b;">No tutor materials shared yet.</td>
+                                        <td colspan="5" style="text-align:center;color:#64748b;">No tutor materials shared
+                                            yet.</td>
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($tutorSharedMaterials as $t): ?>
                                         <?php
-                                        $tid       = (int) ($t['material_id'] ?? 0);
-                                        $title     = (string) ($t['title'] ?? $t['file_name'] ?? 'Material');
-                                        $ext       = strtoupper((string) ($t['file_type'] ?: pathinfo((string) ($t['file_name'] ?? ''), PATHINFO_EXTENSION) ?: 'FILE'));
-                                        $subjCode  = (string) ($t['subject_code'] ?? 'GEN');
-                                        $subjName  = (string) ($t['subject_name'] ?? 'Tutor Repository');
-                                        $dateStr   = !empty($t['created_at']) ? date('d M Y', strtotime((string) $t['created_at'])) : '-';
-                                        $remarks   = (string) ($t['description'] ?: ($t['file_name'] ?? 'Shared learning resource'));
-                                        $href      = !empty($t['stored_path']) ? '../' . ltrim((string) $t['stored_path'], '/') : '#';
+                                        $tid = (int) ($t['material_id'] ?? 0);
+                                        $title = (string) ($t['title'] ?? $t['file_name'] ?? 'Material');
+                                        $ext = strtoupper((string) ($t['file_type'] ?: pathinfo((string) ($t['file_name'] ?? ''), PATHINFO_EXTENSION) ?: 'FILE'));
+                                        $subjCode = (string) ($t['subject_code'] ?? 'GEN');
+                                        $subjName = (string) ($t['subject_name'] ?? 'Tutor Repository');
+                                        $dateStr = !empty($t['created_at']) ? date('d M Y', strtotime((string) $t['created_at'])) : '-';
+                                        $remarks = (string) ($t['description'] ?: ($t['file_name'] ?? 'Shared learning resource'));
+                                        $href = !empty($t['stored_path']) ? '../' . ltrim((string) $t['stored_path'], '/') : '#';
                                         $searchKey = strtolower($title . ' ' . $ext . ' ' . $subjCode . ' ' . $subjName . ' ' . $remarks);
                                         ?>
                                         <tr data-search="<?= htmlspecialchars($searchKey, ENT_QUOTES, 'UTF-8') ?>">
-                                            <td><strong><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?></strong><br><small><?= htmlspecialchars($ext, ENT_QUOTES, 'UTF-8') ?></small></td>
-                                            <td><strong><?= htmlspecialchars($subjCode, ENT_QUOTES, 'UTF-8') ?></strong><br><small><?= htmlspecialchars($subjName, ENT_QUOTES, 'UTF-8') ?></small></td>
-                                            <td><?= htmlspecialchars($dateStr, ENT_QUOTES, 'UTF-8') ?></td>
-                                            <td><?= htmlspecialchars($remarks, ENT_QUOTES, 'UTF-8') ?></td>
-                                            <td class="repo-col-action"><a class="repo-action-btn" href="<?= htmlspecialchars($href, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener">Download</a></td>
+                                            <td>
+                                                <div class="repo-shared-item">
+                                                    <span class="repo-doc-badge" aria-hidden="true">
+                                                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+                                                            stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                                            stroke-linejoin="round">
+                                                            <path
+                                                                d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z">
+                                                            </path>
+                                                            <polyline points="14 2 14 8 20 8"></polyline>
+                                                            <line x1="8" y1="13" x2="16" y2="13"></line>
+                                                            <line x1="8" y1="17" x2="13" y2="17"></line>
+                                                        </svg>
+                                                    </span>
+                                                    <div>
+                                                        <strong>
+                                                            <?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?>
+                                                        </strong><br>
+                                                        <small>
+                                                            <?= htmlspecialchars($ext, ENT_QUOTES, 'UTF-8') ?>
+                                                        </small>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td><strong>
+                                                    <?= htmlspecialchars($subjCode, ENT_QUOTES, 'UTF-8') ?>
+                                                </strong><br><small>
+                                                    <?= htmlspecialchars($subjName, ENT_QUOTES, 'UTF-8') ?>
+                                                </small></td>
+                                            <td>
+                                                <?= htmlspecialchars($dateStr, ENT_QUOTES, 'UTF-8') ?>
+                                            </td>
+                                            <td>
+                                                <?= htmlspecialchars($remarks, ENT_QUOTES, 'UTF-8') ?>
+                                            </td>
+                                            <td class="repo-col-action"><a class="repo-action-btn"
+                                                    href="<?= htmlspecialchars($href, ENT_QUOTES, 'UTF-8') ?>" target="_blank"
+                                                    rel="noopener">Download</a></td>
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
@@ -1190,67 +1322,12 @@ if ($stmt = $conn->prepare($histSql)) {
 
     <script src="../assets/js/student.js"></script>
     <script>
-        (function() {
-            const attPanel = document.getElementById('att');
-            const matPanel = document.getElementById('mat');
-
-            // Clear any leftover modal/backdrop pointer blockers
+        (function () {
             document.querySelectorAll('.modal-backdrop, .backdrop').forEach((el) => {
                 if (!el.classList.contains('is-open')) {
                     el.style.pointerEvents = 'none';
                 }
             });
-
-            const tabBtns = Array.from(document.querySelectorAll('.tabs2 .btn.pill'));
-            const tabAttBtns = tabBtns.filter((el) => /attendance/i.test(el.textContent) || el.dataset.tab === 'att' || el.id === 'tabAtt');
-            const tabMatBtns = tabBtns.filter((el) => /material|repository/i.test(el.textContent) || el.dataset.tab === 'mat' || el.id === 'tabMat');
-
-            function syncTabButtons(target) {
-                const showMat = target === 'mat';
-
-                tabBtns.forEach((btn) => {
-                    const isMatBtn = tabMatBtns.includes(btn);
-                    const isActive = showMat ? isMatBtn : !isMatBtn;
-
-                    btn.classList.toggle('is-active', isActive);
-                    btn.classList.toggle('active', isActive);
-                    btn.classList.remove('primary', 'btn-primary');
-                    btn.setAttribute('aria-selected', String(isActive));
-                });
-            }
-
-            function switchTab(target) {
-                const showMat = target === 'mat';
-
-                if (attPanel) {
-                    attPanel.hidden = showMat;
-                    attPanel.style.display = showMat ? 'none' : '';
-                }
-                if (matPanel) {
-                    matPanel.hidden = !showMat;
-                    matPanel.style.display = showMat ? '' : 'none';
-                }
-
-                syncTabButtons(target);
-            }
-
-            tabMatBtns.forEach((btn) => {
-                btn.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    switchTab('mat');
-                });
-            });
-
-            tabAttBtns.forEach((btn) => {
-                btn.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    switchTab('att');
-                });
-            });
-
-
-            // Set initial active tab on load
-            switchTab('att');
 
             // Dropzone & Browse Files
             const dropzone = document.getElementById('repoDropzone');
@@ -1293,7 +1370,7 @@ if ($stmt = $conn->prepare($histSql)) {
                 });
             }
 
-            // Delete row + update count pill
+            // Delete row + update count pill (only if not using real form submit)
             const myUploadsTable = document.getElementById('myUploadsTable');
             const countPill = document.getElementById('myUploadsCount');
 
@@ -1314,6 +1391,9 @@ if ($stmt = $conn->prepare($histSql)) {
             }
         })();
     </script>
+</body>
+
+</html>
 </body>
 
 </html>

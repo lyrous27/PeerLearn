@@ -18,7 +18,7 @@ if (empty($_SESSION['user_id'])) {
     die('Access denied.');
 }
 
-$student_id = (int)$_SESSION['user_id'];
+$student_id = (int) $_SESSION['user_id'];
 $stmt = mysqli_prepare($conn, "SELECT role FROM USER_PROFILES WHERE user_id = ?");
 mysqli_stmt_bind_param($stmt, 'i', $student_id);
 mysqli_stmt_execute($stmt);
@@ -38,7 +38,7 @@ $message = '';
 $is_error = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $booking_id = (int)($_POST['booking_id'] ?? 0);
+    $booking_id = (int) ($_POST['booking_id'] ?? 0);
 
     $sql = "SELECT b.booking_status, s.slot_id, s.`date`, s.`time`
             FROM BOOKING_ATTENDANCE b
@@ -101,19 +101,51 @@ $bookings = mysqli_stmt_get_result($stmt);
 ?>
 <!DOCTYPE html>
 <html>
+
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Bookings - Cancel</title>
     <style>
-        body { font-family: Arial, sans-serif; margin: 30px; }
-        table { border-collapse: collapse; width: 100%; }
-        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
-        th { background: #1f3a5f; color: #fff; }
-        .msg { padding: 10px; background: #e8f5e9; margin-bottom: 15px; }
-        .err { background: #fdecea; }
-        button { padding: 5px 12px; cursor: pointer; }
+        body {
+            font-family: Arial, sans-serif;
+            margin: 30px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        th,
+        td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: left;
+        }
+
+        th {
+            background: #1f3a5f;
+            color: #fff;
+        }
+
+        .msg {
+            padding: 10px;
+            background: #e8f5e9;
+            margin-bottom: 15px;
+        }
+
+        .err {
+            background: #fdecea;
+        }
+
+        button {
+            padding: 5px 12px;
+            cursor: pointer;
+        }
     </style>
 </head>
+
 <body>
     <h2>My Bookings</h2>
     <?php if ($message): ?>
@@ -123,26 +155,34 @@ $bookings = mysqli_stmt_get_result($stmt);
     <?php if (mysqli_num_rows($bookings) === 0): ?>
         <p>You have no bookings.</p>
     <?php else: ?>
-    <table>
-        <tr><th>Subject</th><th>Tutor</th><th>Date</th><th>Time</th><th>Status</th><th>Action</th></tr>
-        <?php while ($r = mysqli_fetch_assoc($bookings)): ?>
-        <tr>
-            <td><?= htmlspecialchars($r['subject_name']) ?></td>
-            <td><?= htmlspecialchars($r['tutor']) ?></td>
-            <td><?= htmlspecialchars($r['date']) ?></td>
-            <td><?= htmlspecialchars(substr($r['time'], 0, 5)) ?></td>
-            <td><?= htmlspecialchars($r['booking_status']) ?></td>
-            <td>
-                <?php if (strtoupper($r['booking_status']) === 'CONFIRMED'): ?>
-                <form method="post" onsubmit="return confirm('Cancel this booking?');">
-                    <input type="hidden" name="booking_id" value="<?= (int)$r['booking_id'] ?>">
-                    <button type="submit">Cancel Booking</button>
-                </form>
-                <?php else: ?>-<?php endif; ?>
-            </td>
-        </tr>
-        <?php endwhile; ?>
-    </table>
+        <table>
+            <tr>
+                <th>Subject</th>
+                <th>Tutor</th>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+            <?php while ($r = mysqli_fetch_assoc($bookings)): ?>
+                <tr>
+                    <td><?= htmlspecialchars($r['subject_name']) ?></td>
+                    <td><?= htmlspecialchars($r['tutor']) ?></td>
+                    <td><?= htmlspecialchars($r['date']) ?></td>
+                    <td><?= htmlspecialchars(substr($r['time'], 0, 5)) ?></td>
+                    <td><?= htmlspecialchars($r['booking_status']) ?></td>
+                    <td>
+                        <?php if (strtoupper($r['booking_status']) === 'CONFIRMED'): ?>
+                            <form method="post" onsubmit="return confirm('Cancel this booking?');">
+                                <input type="hidden" name="booking_id" value="<?= (int) $r['booking_id'] ?>">
+                                <button type="submit">Cancel Booking</button>
+                            </form>
+                        <?php else: ?>-<?php endif; ?>
+                    </td>
+                </tr>
+            <?php endwhile; ?>
+        </table>
     <?php endif; ?>
 </body>
+
 </html>
