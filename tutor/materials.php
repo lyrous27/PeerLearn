@@ -24,6 +24,23 @@ if ($conn instanceof mysqli) {
     }
 }
 
+require_once __DIR__ . '/../includes/avatar_helper.php';
+$avatarUrl = peerlearn_get_avatar_url($tutorId, '../uploads/avatars/');
+$tutorName = '';
+if ($conn instanceof mysqli) {
+    $nameStmt = $conn->prepare('SELECT full_name FROM user_profiles WHERE user_id = ? LIMIT 1');
+    if ($nameStmt) {
+        $nameStmt->bind_param('i', $tutorId);
+        $nameStmt->execute();
+        $nameRow = $nameStmt->get_result()->fetch_assoc();
+        $tutorName = trim((string) ($nameRow['full_name'] ?? ''));
+        $nameStmt->close();
+    }
+}
+if ($tutorName === '') {
+    $tutorName = 'Tutor';
+}
+
 $flashNotice = '';
 $flashError  = '';
 
@@ -383,6 +400,9 @@ if (isset($conn) && $conn instanceof mysqli) {
     }
 }
 
+$mineCount = count($materials ?? []);
+$recvCount = count($receivedMaterials ?? []);
+
 ?>
 
 <!DOCTYPE html>
@@ -396,403 +416,17 @@ if (isset($conn) && $conn instanceof mysqli) {
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
-
+    <link rel="stylesheet" href="../assets/css/tutor-profile.css?v=<?= filemtime(__DIR__ . '/../assets/css/tutor-profile.css') ?>">
     <style>
-        .repo-split {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) 360px;
-            gap: 20px;
-            align-items: start;
-        }
-
-        .edit-drawer {
-            background: #fff;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 18px;
-        }
-
-        .edit-drawer-head {
+        #matPager {
             display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            margin-bottom: 14px;
-        }
-
-        .edit-drawer form {
-            display: flex;
-            flex-direction: column;
+            justify-content: flex-end !important;
+            align-items: center;
             gap: 12px;
         }
 
-        .edit-drawer label {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            font-size: 13px;
-            font-weight: 500;
-        }
-
-        .current-file-card {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 10px 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-
-        .edit-actions-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            margin-top: 4px;
-        }
-
-        .btn-primary {
-            background: #2563eb;
-            border-color: #2563eb;
-            color: #fff;
-        }
-
-        .btn-primary:hover {
-            background: #1d4ed8;
-            border-color: #1d4ed8;
-        }
-
-        .btn-danger-outline {
-            border-color: #fca5a5;
-            color: #dc2626;
-            background: #fff;
-        }
-
-        tr.is-editing {
-            background: #eff6ff;
-        }
-
-        @media (max-width: 1024px) {
-            .repo-split {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .subject-slider-wrap {
-            position: relative;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin: 12px 0 18px;
-        }
-
-        .subject-track {
-            display: flex;
-            gap: 12px;
-            overflow-x: auto;
-            scroll-behavior: smooth;
-            scrollbar-width: none;
-            padding: 4px 2px;
-            flex: 1;
-        }
-
-        .subject-track::-webkit-scrollbar {
-            display: none;
-        }
-
-        .subject-slide-card {
-            min-width: 220px;
-            flex: 0 0 auto;
-            background: #fff;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 14px;
-            cursor: pointer;
-            transition: border-color 0.15s ease, transform 0.15s ease;
-        }
-
-        .subject-slide-card.is-active {
-            border-color: #2563eb;
-            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
-        }
-
-        .slider-error-banner {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            background: #fef2f2;
-            color: #991b1b;
-            border: 1px solid #fecaca;
-            border-radius: 10px;
-            padding: 10px 14px;
-            margin-bottom: 12px;
-            transform: translateY(-8px);
-            opacity: 0;
-            transition: transform 0.2s ease, opacity 0.2s ease;
-        }
-
-        .slider-error-banner.is-visible {
-            transform: translateY(0);
-            opacity: 1;
-        }
-
-        .subject-track .subject-slide-card {
-            flex: 0 0 calc((100% - 36px) / 4);
-            min-width: 210px;
-        }
-
-        #upForm .upgrid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 14px 16px;
-        }
-
-        #upForm .field-full {
-            grid-column: 1 / -1;
-        }
-
-        #upForm textarea#upDesc {
-            width: 100%;
-            min-height: 110px;
-            resize: vertical;
-            box-sizing: border-box;
-        }
-
-        #upForm .upgrid {
-            display: grid;
-            grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-            gap: 14px 18px;
-            align-items: stretch;
-        }
-
-        #upForm .upgrid>div:first-child {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        #upForm .upgrid>label.dropzone,
-        #upForm .upgrid>div:last-child .dropzone {
-            height: 100%;
-            min-height: 240px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            box-sizing: border-box;
-        }
-
-        #upForm .actions {
-            grid-column: 1 / -1;
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-        }
-
-        #upForm .upgrid {
-            display: grid;
-            grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-            gap: 16px 24px;
-            align-items: stretch;
-        }
-
-        #upForm .up-left {
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-        }
-
-        #upForm .dropzone {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            gap: 8px;
-            height: 100%;
-            min-height: 240px;
-            padding: 28px 20px;
-            border: 1.5px dashed #cbd5e1;
-            border-radius: 12px;
-            background: #f8fafc;
-            cursor: pointer;
-            box-sizing: border-box;
-        }
-
-        #upForm .dz-icon {
-            font-size: 18px;
-            line-height: 1;
-            color: #475569;
-        }
-
-        #upForm .actions {
-            grid-column: 1 / -1;
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-            margin-top: 4px;
-        }
-
-        .modal-backdrop[hidden] {
-            display: none;
-        }
-
-        .modal-backdrop {
-            position: fixed;
-            inset: 0;
-            background: rgba(15, 23, 42, 0.45);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 999;
-            padding: 16px;
-        }
-
-        .modal-backdrop>#matPanel.card {
-            width: 100%;
-            max-width: 620px;
-            max-height: 90vh;
-            overflow-y: auto;
-            margin: 0;
-        }
-
-        /*-- this is for close button inside the upload material in the edit material changing the X button*/
-        .icon-close {
-            background: transparent;
-            border: none;
-            padding: 6px;
-            border-radius: 8px;
-            color: #475569;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            line-height: 1;
-        }
-
-        .icon-close:hover {
-            background: rgba(15, 23, 42, 0.06);
-            color: #0f172a;
-        }
-
-        .icon-close:focus-visible {
-            outline: 2px solid #2563eb;
-            outline-offset: 2px;
-        }
-
-        /* Edit material modal 2x2 action buttons */
-        .mat-actions-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 12px;
-            margin-top: 14px;
-        }
-
-        .mat-btn {
-            width: 100%;
-            min-height: 46px;
-            padding: 10px 14px;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            cursor: pointer;
-            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-        }
-
-        .mat-btn--outline {
-            background: #ffffff;
-            color: #334155;
-            border: 1px solid #cbd5e1;
-        }
-
-        .mat-btn--outline:hover {
-            background: #f8fafc;
-            border-color: #94a3b8;
-            color: #0f172a;
-        }
-
-        .mat-btn--primary {
-            background: #1d4ed8;
-            color: #ffffff;
-            border: 1px solid #1d4ed8;
-        }
-
-        .mat-btn--primary:hover {
-            background: #1e40af;
-            border-color: #1e40af;
-        }
-
-        .mat-btn:focus-visible {
-            outline: 2px solid #2563eb;
-            outline-offset: 2px;
-        }
-
-        @media (max-width: 520px) {
-            .mat-actions-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        /* The design for the storage quota */
-        .quota.quota-card {
-            background: #ffffff;
-            border: 1px solid #e5e7eb;
-            border-radius: 14px;
-            padding: 16px 20px;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-            min-width: 280px;
-        }
-
-        .quota-head {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            gap: 16px;
-            margin-bottom: 10px;
-        }
-
-        .quota-label {
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 0.05em;
-            color: #6b7280;
-            text-transform: uppercase;
-        }
-
-        .quota-value {
-            font-size: 15px;
-            font-weight: 700;
-            color: #111827;
-            white-space: nowrap;
-        }
-
-        .quota-track {
-            width: 100%;
-            height: 7px;
-            background: #e5e7eb;
-            border-radius: 999px;
-            overflow: hidden;
-            display: block;
-        }
-
-        .quota-fill {
-            display: block;
-            height: 100%;
-            background: #1d4ed8;
-            border-radius: 999px;
-            transition: width 0.25s ease;
-        }
-
-        .quota-pct {
-            display: block;
-            text-align: right;
-            margin-top: 8px;
-            font-size: 12px;
-            color: #6b7280;
+        #materialsPaginationButtons {
+            margin-left: auto;
         }
     </style>
 </head>
@@ -825,16 +459,30 @@ if (isset($conn) && $conn instanceof mysqli) {
     <div class="wrap">
         <header class="top">
             <button class="menu" type="button" aria-label="Menu">☰</button>
+            <div class="top-right-tools">
+                <button type="button" class="notif-bell" id="notifBell" aria-label="Notifications">
+                    🔔
+                    <span class="notif-count">3</span>
+                </button>
 
-            <input type="search" id="tutorSearch" placeholder="Search materials, subjects, or students...">
-
-            <div class="me">
-                <span class="av">MF</span>
-                <div>
-                    <b>Muhammad Faris Bin Hasbullah</b><br>
-                    <small>Tutor · PT2024-001</small>
+                <div class="me">
+                    <?php if ($avatarUrl !== null): ?>
+                        <img class="av" src="<?= htmlspecialchars($avatarUrl) ?>" alt="<?= htmlspecialchars($tutorName) ?>"
+                            style="object-fit:cover;">
+                    <?php else: ?>
+                        <span class="av">
+                            <?= htmlspecialchars($initials) ?>
+                        </span>
+                    <?php endif; ?>
+                    <div>
+                        <b>
+                            <?= htmlspecialchars($tutorName) ?>
+                        </b><br>
+                        <small>
+                            <?= htmlspecialchars(preg_replace('/^ID\s*#?\s*/i', 'ID # ', trim((string) ($tutorMatric ?? ('ID # ' . ($tutorId ?? 2))))), ENT_QUOTES, 'UTF-8') ?> • Peer Tutor Active
+                        </small>
+                    </div>
                 </div>
-            </div>
         </header>
 
         <main>
@@ -863,7 +511,12 @@ if (isset($conn) && $conn instanceof mysqli) {
             </div>
 
             <div class="subject-slider-wrap">
-                <button type="button" class="btn ghost" id="subjPrevBtn" aria-label="Previous">‹</button>
+                <!-- Line 867 -->
+                <button type="button" class="btn ghost subj-nav-btn" id="subjPrevBtn" aria-label="Previous">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M15 18l-6-6 6-6"></path>
+                    </svg>
+                </button>
 
                 <div class="subject-track" id="subjectTrack">
                     <div class="card stat subject-slide-card" data-subject-id="all">
@@ -903,14 +556,22 @@ if (isset($conn) && $conn instanceof mysqli) {
                     <?php endif; ?>
                 </div>
 
-                <button type="button" class="btn ghost" id="subjNextBtn" aria-label="Next">›</button>
+
+                <button type="button" class="btn ghost subj-nav-btn" id="subjNextBtn" aria-label="Next">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 18l6-6-6-6"></path>
+                    </svg>
+                </button>
             </div>
 
+            <?php
+            $mineCount = count($materials ?? []);
+            $recvCount = count($receivedMaterials ?? []);
+            ?>
+
             <div class="tabbar wide-tabs" id="matTabs">
-                <button type="button" class="on" data-tab="mine" id="tabMineBtn">TAB 1 · MATERIALS SHARED BY TUTOR
-                    (5)</button>
-                <button type="button" class="" data-tab="recv" id="tabRecvBtn">TAB 2 · MATERIALS RECEIVED FROM STUDENTS
-                    (3)</button>
+                <button type="button" class="on" data-tab="mine" id="tabMineBtn">TAB 1 · MATERIALS SHARED BY TUTOR (<?= $mineCount ?>)</button>
+                <button type="button" class="" data-tab="recv" id="tabRecvBtn">TAB 2 · MATERIALS RECEIVED FROM STUDENTS (<?= $recvCount ?>)</button>
             </div>
 
             <div id="tabMine">
@@ -1080,217 +741,315 @@ if (isset($conn) && $conn instanceof mysqli) {
                                 <?php endif; ?>
                             </tbody>
                         </table>
-                </div>
-                <div class="pager" id="matPager"></div>
-                </section>
-
-                <div id="editMaterialModal" class="modal-backdrop" hidden>
-                    <aside class="card" id="matPanel" hidden>
-                        <div class="card-h">
-                            <div>
-                                <small class="eyebrow">SELECTED RESOURCE</small>
-                                <h2>Edit Material</h2>
+                        <?php
+                        $matPerPage    = 5;
+                        $matTotalCount = count($materials ?? []);
+                        $matTotalPages = max(1, (int) ceil($matTotalCount / $matPerPage));
+                        ?>
+                        <div class="pager" id="matPager" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:#64748b;">
+                            <span id="materialsPageIndicator">Page 1 of <?= $matTotalPages ?></span>
+                            <div class="page-btns" id="materialsPaginationButtons">
+                                <button type="button" class="page-btn page-arrow" id="matPrevBtn" aria-label="Previous page">
+                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M15 18l-6-6 6-6" />
+                                    </svg>
+                                </button>
+                                <?php for ($p = 1; $p <= $matTotalPages; $p++): ?>
+                                    <button type="button" class="page-btn<?= $p === 1 ? ' active' : '' ?>" data-page="<?= $p ?>"><?= $p ?></button>
+                                <?php endfor; ?>
+                                <button type="button" class="page-btn page-arrow" id="matNextBtn" aria-label="Next page">
+                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M9 18l6-6-6-6" />
+                                    </svg>
+                                </button>
                             </div>
-                            <button type="button" id="mClose" class="icon-close" aria-label="Close">
-                                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                                    <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                                </svg>
-                            </button>
                         </div>
+                    </section>
 
-                        <form id="mForm" method="post" action="materials.php" enctype="multipart/form-data">
-                            <input type="hidden" name="material_action" id="editMaterialAction" value="save_material">
-                            <input type="hidden" name="material_id" id="mId" value="">
-                            <input type="hidden" name="remove_file" id="mRemoveFlag" value="0">
-
-
-                            <label>Material Title
-                                <input type="text" name="title" id="mTitle" maxlength="120" required>
-                            </label>
-
-                            <label>Course Code
-                                <select name="subject_id" id="mSubj" required>
-                                    <option value="">Select subject</option>
-                                    <?php foreach ($subjects as $subj): ?>
-                                        <option value="<?= (int) $subj['subject_id'] ?>">
-                                            <?= htmlspecialchars($subj['subject_code'] . ' · ' . $subj['subject_name'], ENT_QUOTES, 'UTF-8') ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </label>
-
-                            <label>Description
-                                <textarea id="mDesc" name="description" rows="4" maxlength="500" placeholder="Describe the topic, intended use, or preparation guidance..."></textarea>
-                            </label>
-
-                            <div class="intake">
-                                <small>Current File Record</small><br>
-                                <b id="mFile"></b><br>
-                                <small id="mMeta"></small>
+                    <div id="editMaterialModal" class="modal-backdrop" hidden>
+                        <aside class="card" id="matPanel" hidden>
+                            <div class="card-h">
+                                <div>
+                                    <small class="eyebrow">SELECTED RESOURCE</small>
+                                    <h2>Edit Material</h2>
+                                </div>
+                                <button type="button" id="mClose" class="icon-close" aria-label="Close">
+                                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                                        <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                                    </svg>
+                                </button>
                             </div>
 
-                            <input type="file" id="mNew" name="replacement_file" accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg" hidden>
-                            <!-- fixing the logo for replace file, remove file, cancel and save changes !-->
-                            <div class="mat-actions-grid">
-                                <button type="button" class="mat-btn mat-btn--outline" id="mReplace">
-                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                        <path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" stroke-linecap="round" stroke-linejoin="round" />
-                                    </svg>
-                                    <span>Replace File</span>
-                                </button>
+                            <form id="mForm" method="post" action="materials.php" enctype="multipart/form-data">
+                                <input type="hidden" name="material_action" id="editMaterialAction" value="save_material">
+                                <input type="hidden" name="material_id" id="mId" value="">
+                                <input type="hidden" name="remove_file" id="mRemoveFlag" value="0">
 
-                                <button type="button" class="mat-btn mat-btn--outline" id="mRemove">
-                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                        <path d="M18 6 6 18M6 6l12 12" stroke-linecap="round" />
-                                    </svg>
-                                    <span>Remove File</span>
-                                </button>
 
-                                <button type="button" class="mat-btn mat-btn--outline" id="mCancel">
-                                    <span>Cancel</span>
-                                </button>
+                                <label>Material Title
+                                    <input type="text" name="title" id="mTitle" maxlength="120" required>
+                                </label>
 
-                                <button type="submit" class="mat-btn mat-btn--primary">
-                                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                        <circle cx="12" cy="12" r="9" />
-                                        <path d="m8.5 12.2 2.3 2.3 4.8-5" stroke-linecap="round" stroke-linejoin="round" />
-                                    </svg>
-                                    <span>Save Changes</span>
-                                </button>
-                            </div>
-                        </form>
-                    </aside>
-                </div>
-                <script>
-                    (() => {
-                        const track = document.getElementById('subjectTrack');
-                        const prev = document.getElementById('subjPrevBtn');
-                        const next = document.getElementById('subjNextBtn');
-                        const banner = document.getElementById('subjectErrorBanner');
-                        const errTxt = document.getElementById('subjectErrorText');
+                                <label>Course Code
+                                    <select name="subject_id" id="mSubj" required>
+                                        <option value="">Select subject</option>
+                                        <?php foreach ($subjects as $subj): ?>
+                                            <option value="<?= (int) $subj['subject_id'] ?>">
+                                                <?= htmlspecialchars($subj['subject_code'] . ' · ' . $subj['subject_name'], ENT_QUOTES, 'UTF-8') ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </label>
 
-                        if (!track) return;
+                                <label>Description
+                                    <textarea id="mDesc" name="description" rows="4" maxlength="500" placeholder="Describe the topic, intended use, or preparation guidance..."></textarea>
+                                </label>
 
-                        const showError = (msg) => {
-                            if (!banner || !errTxt) return;
-                            errTxt.textContent = msg;
-                            banner.hidden = false;
-                            requestAnimationFrame(() => banner.classList.add('is-visible'));
-                        };
+                                <div class="intake">
+                                    <small>Current File Record</small><br>
+                                    <b id="mFile"></b><br>
+                                    <small id="mMeta"></small>
+                                </div>
 
-                        const hideError = () => {
-                            if (!banner) return;
-                            banner.classList.remove('is-visible');
-                            setTimeout(() => {
-                                banner.hidden = true;
-                            }, 200);
-                        };
+                                <input type="file" id="mNew" name="replacement_file" accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg" hidden>
+                                <!-- fixing the logo for replace file, remove file, cancel and save changes !-->
+                                <div class="mat-actions-grid">
+                                    <button type="button" class="mat-btn mat-btn--outline" id="mReplace">
+                                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                            <path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                        <span>Replace File</span>
+                                    </button>
 
-                        const step = () => Math.max(240, Math.round(track.clientWidth * 0.8));
+                                    <button type="button" class="mat-btn mat-btn--outline" id="mRemove">
+                                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                            <path d="M18 6 6 18M6 6l12 12" stroke-linecap="round" />
+                                        </svg>
+                                        <span>Remove File</span>
+                                    </button>
 
-                        prev?.addEventListener('click', (e) => {
-                            e.preventDefault();
-                            track.scrollBy({
-                                left: -step(),
-                                behavior: 'smooth'
+                                    <button type="button" class="mat-btn mat-btn--outline" id="mCancel">
+                                        <span>Cancel</span>
+                                    </button>
+
+                                    <button type="submit" class="mat-btn mat-btn--primary">
+                                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                            <circle cx="12" cy="12" r="9" />
+                                            <path d="m8.5 12.2 2.3 2.3 4.8-5" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                        <span>Save Changes</span>
+                                    </button>
+                                </div>
+                            </form>
+                        </aside>
+                    </div>
+                    <script>
+                        (() => {
+                            const track = document.getElementById('subjectTrack');
+                            const prev = document.getElementById('subjPrevBtn');
+                            const next = document.getElementById('subjNextBtn');
+                            const banner = document.getElementById('subjectErrorBanner');
+                            const errTxt = document.getElementById('subjectErrorText');
+
+                            if (!track) return;
+
+                            const showError = (msg) => {
+                                if (!banner || !errTxt) return;
+                                errTxt.textContent = msg;
+                                banner.hidden = false;
+                                requestAnimationFrame(() => banner.classList.add('is-visible'));
+                            };
+
+                            const hideError = () => {
+                                if (!banner) return;
+                                banner.classList.remove('is-visible');
+                                setTimeout(() => {
+                                    banner.hidden = true;
+                                }, 200);
+                            };
+
+                            const step = () => Math.max(240, Math.round(track.clientWidth * 0.8));
+
+                            prev?.addEventListener('click', (e) => {
+                                e.preventDefault();
+                                track.scrollBy({
+                                    left: -step(),
+                                    behavior: 'smooth'
+                                });
                             });
-                        });
 
-                        next?.addEventListener('click', (e) => {
-                            e.preventDefault();
-                            track.scrollBy({
-                                left: step(),
-                                behavior: 'smooth'
+                            next?.addEventListener('click', (e) => {
+                                e.preventDefault();
+                                track.scrollBy({
+                                    left: step(),
+                                    behavior: 'smooth'
+                                });
                             });
-                        });
 
-                        document.getElementById('dismissSubjectError')?.addEventListener('click', hideError);
+                            document.getElementById('dismissSubjectError')?.addEventListener('click', hideError);
 
-                        track.addEventListener('click', (e) => {
-                            const card = e.target.closest('.subject-slide-card');
-                            if (!card) return;
+                            track.addEventListener('click', (e) => {
+                                const card = e.target.closest('.subject-slide-card');
+                                if (!card) return;
 
-                            const id = card.dataset.subjectId;
-                            if (!id || id === '0') {
-                                showError('Invalid subject selected.');
-                                return;
-                            }
-
-                            track.querySelectorAll('.subject-slide-card').forEach((c) => c.classList.remove('is-active'));
-                            card.classList.add('is-active');
-                            hideError();
-
-                            const filterSelect = document.getElementById('mSubject');
-                            if (filterSelect && id !== 'all') {
-                                filterSelect.value = id;
-                                filterSelect.dispatchEvent(new Event('change', {
-                                    bubbles: true
-                                }));
-                            }
-                            const editModal = document.getElementById('editMaterialModal');
-                            const matTableBody = document.getElementById('matTableBody');
-                            const editActionInput = document.getElementById('editMaterialAction');
-
-                            function openEditModal(btn) {
-                                if (!editModal || !btn) return;
-
-                                document.getElementById('mId').value = btn.dataset.id || '';
-                                document.getElementById('mTitle').value = btn.dataset.title || '';
-                                document.getElementById('mSubj').value = btn.dataset.subjectId || '';
-                                document.getElementById('mDesc').value = btn.dataset.description || '';
-
-                                if (editActionInput) {
-                                    editActionInput.value = 'save_material';
+                                const id = card.dataset.subjectId;
+                                if (!id || id === '0') {
+                                    showError('Invalid subject selected.');
+                                    return;
                                 }
 
-                                const fileNameEl = document.getElementById('mFileName');
-                                const fileMetaEl = document.getElementById('mFileMeta');
-                                if (fileNameEl) fileNameEl.textContent = btn.dataset.fileName || '';
-                                if (fileMetaEl) {
-                                    const kb = (Number(btn.dataset.fileSize || 0) / 1024).toFixed(1);
-                                    fileMetaEl.textContent =
-                                        `${btn.dataset.fileType || 'FILE'} · ${kb} KB · Uploaded ${btn.dataset.uploadedAt || ''}`;
+                                track.querySelectorAll('.subject-slide-card').forEach((c) => c.classList.remove('is-active'));
+                                card.classList.add('is-active');
+                                hideError();
+
+                                const filterSelect = document.getElementById('mSubject');
+                                if (filterSelect && id !== 'all') {
+                                    filterSelect.value = id;
+                                    filterSelect.dispatchEvent(new Event('change', {
+                                        bubbles: true
+                                    }));
+                                }
+                                const editModal = document.getElementById('editMaterialModal');
+                                const matTableBody = document.getElementById('matTableBody');
+                                const editActionInput = document.getElementById('editMaterialAction');
+
+                                function openEditModal(btn) {
+                                    if (!editModal || !btn) return;
+
+                                    document.getElementById('mId').value = btn.dataset.id || '';
+                                    document.getElementById('mTitle').value = btn.dataset.title || '';
+                                    document.getElementById('mSubj').value = btn.dataset.subjectId || '';
+                                    document.getElementById('mDesc').value = btn.dataset.description || '';
+
+                                    if (editActionInput) {
+                                        editActionInput.value = 'save_material';
+                                    }
+
+                                    const fileNameEl = document.getElementById('mFileName');
+                                    const fileMetaEl = document.getElementById('mFileMeta');
+                                    if (fileNameEl) fileNameEl.textContent = btn.dataset.fileName || '';
+                                    if (fileMetaEl) {
+                                        const kb = (Number(btn.dataset.fileSize || 0) / 1024).toFixed(1);
+                                        fileMetaEl.textContent =
+                                            `${btn.dataset.fileType || 'FILE'} · ${kb} KB · Uploaded ${btn.dataset.uploadedAt || ''}`;
+                                    }
+
+                                    editModal.hidden = false;
+                                    const panel = document.getElementById('matPanel');
+                                    if (panel) panel.hidden = false;
                                 }
 
-                                editModal.hidden = false;
-                                const panel = document.getElementById('matPanel');
-                                if (panel) panel.hidden = false;
-                            }
+                                function closeEditModal() {
+                                    const panel = document.getElementById('matPanel');
+                                    if (panel) panel.hidden = true;
+                                    if (editModal) editModal.hidden = true;
+                                }
 
-                            function closeEditModal() {
-                                const panel = document.getElementById('matPanel');
-                                if (panel) panel.hidden = true;
-                                if (editModal) editModal.hidden = true;
-                            }
+                                matTableBody?.addEventListener('click', (e) => {
+                                    const btn = e.target.closest('.edit-mat-btn');
+                                    if (btn) openEditModal(btn);
+                                });
+                                window.openEditModalFromBtn = openEditModal;
 
-                            matTableBody?.addEventListener('click', (e) => {
-                                const btn = e.target.closest('.edit-mat-btn');
-                                if (btn) openEditModal(btn);
-                            });
-
-                            document.getElementById('eClose')?.addEventListener('click', closeEditModal);
-                            document.getElementById('mCancel')?.addEventListener('click', closeEditModal);
-
-                            editModal?.addEventListener('click', (e) => {
-                                if (e.target === editModal) closeEditModal();
-                            });
-
-                            //to close the popup of edit material//
-                            document.addEventListener('click', (e) => {
-                                if (e.target.closest('#eClose, #mCancel')) {
+                                document.addEventListener('click', (e) => {
+                                    const btn = e.target.closest('.edit-mat-btn');
+                                    if (!btn) return;
                                     e.preventDefault();
-                                    closeEditModal();
+                                    openEditModal(btn);
+                                });
+
+                                document.getElementById('eClose')?.addEventListener('click', closeEditModal);
+                                document.getElementById('mCancel')?.addEventListener('click', closeEditModal);
+
+                                editModal?.addEventListener('click', (e) => {
+                                    if (e.target === editModal) closeEditModal();
+                                });
+
+                                //to close the popup of edit material//
+                                document.addEventListener('click', (e) => {
+                                    if (e.target.closest('#eClose, #mCancel')) {
+                                        e.preventDefault();
+                                        closeEditModal();
+                                    }
+                                });
+
+                                document.addEventListener('keydown', (e) => {
+                                    if (e.key === 'Escape' && editModal && !editModal.hidden) {
+                                        closeEditModal();
+                                    }
+                                });
+                            });
+                        })();
+
+                        (function() {
+                            const tbody = document.getElementById('matTableBody');
+                            const pager = document.getElementById('materialsPaginationButtons');
+                            const indicator = document.getElementById('materialsPageIndicator');
+                            const prevBtn = document.getElementById('matPrevBtn');
+                            const nextBtn = document.getElementById('matNextBtn');
+                            const PER_PAGE = 5;
+                            if (!tbody || !pager) return;
+
+                            let currentPage = 1;
+
+                            function getRows() {
+                                return [...tbody.querySelectorAll('tr')].filter((r) => r.dataset.filteredOut !== '1');
+                            }
+
+                            function render(page) {
+                                const rows = getRows();
+                                const totalPages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+                                currentPage = Math.min(Math.max(1, page), totalPages);
+
+                                const start = (currentPage - 1) * PER_PAGE;
+                                const end = start + PER_PAGE;
+
+                                [...tbody.querySelectorAll('tr')].forEach((row) => {
+                                    if (row.dataset.filteredOut === '1') {
+                                        row.style.display = 'none';
+                                        return;
+                                    }
+                                    const idx = rows.indexOf(row);
+                                    row.style.display = idx >= start && idx < end ? '' : 'none';
+                                });
+
+                                if (indicator) {
+                                    indicator.textContent = `Page ${currentPage} of ${totalPages}`;
                                 }
+
+                                pager.querySelectorAll('.page-btn[data-page]').forEach((btn) => {
+                                    const isActive = Number(btn.dataset.page) === currentPage;
+                                    btn.classList.toggle('active', isActive);
+                                    btn.setAttribute('aria-current', isActive ? 'page' : 'false');
+                                });
+
+                                if (prevBtn) prevBtn.disabled = currentPage <= 1;
+                                if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+                            }
+
+                            prevBtn?.addEventListener('click', (e) => {
+                                e.preventDefault();
+                                if (currentPage > 1) render(currentPage - 1);
                             });
 
-                            document.addEventListener('keydown', (e) => {
-                                if (e.key === 'Escape' && editModal && !editModal.hidden) {
-                                    closeEditModal();
-                                }
+                            nextBtn?.addEventListener('click', (e) => {
+                                e.preventDefault();
+                                const totalPages = Math.max(1, Math.ceil(getRows().length / PER_PAGE));
+                                if (currentPage < totalPages) render(currentPage + 1);
                             });
-                        });
-                    })();
-                </script>
+
+                            pager.addEventListener('click', (e) => {
+                                const pageBtn = e.target.closest('.page-btn[data-page]');
+                                if (!pageBtn) return;
+                                e.preventDefault();
+                                render(Number(pageBtn.dataset.page));
+                            });
+
+                            window.resetMatPagination = () => render(1);
+                            render(1);
+                        })();
+                    </script>
+                </div>
             </div>
 
             <div id="tabRecv" hidden>
@@ -1386,6 +1145,19 @@ if (isset($conn) && $conn instanceof mysqli) {
                                 <?php endif; ?>
                             </tbody>
                         </table>
+                    </div>
+                    <?php
+                    $recvPerPage = 5;
+                    $recvTotalCount = count($receivedMaterials ?? []);
+                    $recvTotalPages = max(1, (int) ceil($recvTotalCount / $recvPerPage));
+                    ?>
+                    <div class="pager" id="recvPager" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:#64748b;">
+                        <span id="recvPageIndicator">Page 1 of <?= $recvTotalPages ?></span>
+                        <div class="page-btns" id="recvPaginationButtons">
+                            <?php for ($p = 1; $p <= $recvTotalPages; $p++): ?>
+                                <button type="button" class="page-btn<?= $p === 1 ? ' active' : '' ?>" data-page="<?= $p ?>"><?= $p ?></button>
+                            <?php endfor; ?>
+                        </div>
                     </div>
                 </section>
             </div>
@@ -1484,9 +1256,16 @@ if (isset($conn) && $conn instanceof mysqli) {
                 });
             }
 
-            tbody.querySelectorAll('.edit-mat-btn').forEach((btn) => {
-                btn.addEventListener('click', function() {
-                    openEditPanel(Number(this.dataset.id));
+            tbody?.querySelectorAll('.edit-mat-btn').forEach((btn) => {
+                btn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    if (typeof window.openEditModalFromBtn === 'function') {
+                        window.openEditModalFromBtn(this);
+                    } else if (typeof openEditModal === 'function') {
+                        openEditModal(this);
+                    } else if (typeof openEditPanel === 'function') {
+                        openEditPanel(Number(this.dataset.id));
+                    }
                 });
             });
 
@@ -1501,8 +1280,17 @@ if (isset($conn) && $conn instanceof mysqli) {
             btn.addEventListener('click', function() {
                 const tab = this.dataset.tab;
                 document.querySelectorAll('#matTabs button').forEach((b) => b.classList.toggle('on', b === this));
-                document.getElementById('tabMine').hidden = tab !== 'mine';
-                document.getElementById('tabRecv').hidden = tab !== 'recv';
+
+                const mineEl = document.getElementById('tabMine');
+                const recvEl = document.getElementById('tabRecv');
+                if (mineEl) {
+                    mineEl.hidden = tab !== 'mine';
+                    mineEl.style.display = tab !== 'mine' ? 'none' : '';
+                }
+                if (recvEl) {
+                    recvEl.hidden = tab !== 'recv';
+                    recvEl.style.display = tab !== 'recv' ? 'none' : '';
+                }
             });
         });
 
@@ -1566,153 +1354,6 @@ if (isset($conn) && $conn instanceof mysqli) {
             renderTable();
             showToast('Material uploaded.');
         });*/
-    </script>
-    <script>
-        (function() {
-            const editModal = document.getElementById('editMaterialModal');
-            const matPanel = document.getElementById('matPanel');
-            const form = matPanel ? matPanel.querySelector('form') : document.getElementById('mForm');
-            const fileInput = document.getElementById('mNew');
-            const newNameEl = document.getElementById('mNewName');
-            const fileNameEl = document.getElementById('mFile') || document.getElementById('mFileName');
-            const metaEl = document.getElementById('mMeta') || document.getElementById('mFileMeta');
-            const actionInput = document.getElementById('editMaterialAction');
-
-            let removeFlag = document.getElementById('mRemoveFlag');
-            if (form && !removeFlag) {
-                removeFlag = document.createElement('input');
-                removeFlag.type = 'hidden';
-                removeFlag.name = 'remove_file';
-                removeFlag.id = 'mRemoveFlag';
-                removeFlag.value = '0';
-                form.appendChild(removeFlag);
-            }
-
-            function openEditModalFromBtn(btn) {
-                if (!btn) return;
-                const d = btn.dataset;
-
-                const mId = document.getElementById('mId');
-                const mTitle = document.getElementById('mTitle');
-                const mSubj = document.getElementById('mSubj');
-                const mDesc = document.getElementById('mDesc');
-
-                if (mId) mId.value = d.id || '';
-                if (mTitle) mTitle.value = d.title || '';
-                if (mSubj && d.subjectId) mSubj.value = d.subjectId;
-                if (mDesc) mDesc.value = d.description || '';
-                if (actionInput) actionInput.value = 'save_material';
-                if (removeFlag) removeFlag.value = '0';
-                if (fileInput) fileInput.value = '';
-                if (newNameEl) newNameEl.textContent = '';
-
-                if (fileNameEl) fileNameEl.textContent = d.fileName || '';
-                if (metaEl) {
-                    const kb = (Number(d.fileSize || 0) / 1024).toFixed(1);
-                    metaEl.textContent = `${d.fileType || 'FILE'} · ${kb} KB · Uploaded ${d.uploadedAt || ''}`;
-                }
-
-                if (matPanel) {
-                    matPanel.hidden = false;
-                    matPanel.style.display = '';
-                    matPanel.style.pointerEvents = '';
-                }
-                if (editModal) {
-                    editModal.hidden = false;
-                    editModal.style.display = '';
-                    editModal.style.pointerEvents = '';
-                }
-            }
-
-            function closeModal() {
-                [matPanel, editModal].forEach((el) => {
-                    if (!el) return;
-                    el.hidden = true;
-                    el.style.display = 'none';
-                    el.style.pointerEvents = 'none';
-                });
-                document.body.style.overflow = '';
-                document.body.style.pointerEvents = '';
-            }
-
-            function notify(msg) {
-                if (typeof window.showToast === 'function') {
-                    window.showToast(msg);
-                }
-            }
-
-            window.openEditModal = openEditModalFromBtn;
-            window.closeEditModal = closeModal;
-
-            // Open Edit Material from table rows
-            document.addEventListener('click', (e) => {
-                const editBtn = e.target.closest('.edit-mat-btn');
-                if (!editBtn) return;
-                e.preventDefault();
-                openEditModalFromBtn(editBtn);
-            });
-
-            // Replace File -> opens native file picker
-            document.addEventListener('click', (e) => {
-                const replaceBtn = e.target.closest('#mReplace');
-                if (!replaceBtn) return;
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                if (fileInput) {
-                    fileInput.value = '';
-                    fileInput.click();
-                }
-            }, true);
-
-            fileInput?.addEventListener('change', () => {
-                const file = fileInput.files && fileInput.files[0];
-                if (!file) return;
-                if (removeFlag) removeFlag.value = '0';
-                if (newNameEl) newNameEl.textContent = `Selected: ${file.name}`;
-                if (fileNameEl) fileNameEl.textContent = file.name;
-                if (metaEl) {
-                    const kb = (file.size / 1024).toFixed(1);
-                    metaEl.textContent = `NEW FILE · ${kb} KB (pending save)`;
-                }
-                notify(`Selected "${file.name}" to replace.`);
-            });
-
-            // Remove File -> clears selected file & marks file for removal
-            document.addEventListener('click', (e) => {
-                const removeBtn = e.target.closest('#mRemove');
-                if (!removeBtn) return;
-                e.preventDefault();
-                e.stopImmediatePropagation();
-
-                if (!confirm('Remove this material file?')) return;
-
-                if (fileInput) fileInput.value = '';
-                if (removeFlag) removeFlag.value = '1';
-                if (newNameEl) newNameEl.textContent = '';
-                if (fileNameEl) fileNameEl.textContent = 'No file attached';
-                if (metaEl) metaEl.textContent = 'Will be removed when you click Save Changes.';
-                notify('File marked for removal.');
-            }, true);
-
-            // Cancel / X -> resets pending file state & closes without saving
-            document.addEventListener('click', (e) => {
-                const cancelBtn = e.target.closest('#mCancel, #mClose');
-                if (!cancelBtn) return;
-                e.preventDefault();
-                e.stopImmediatePropagation();
-
-                if (fileInput) fileInput.value = '';
-                if (removeFlag) removeFlag.value = '0';
-                if (newNameEl) newNameEl.textContent = '';
-                closeModal();
-            }, true);
-
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && ((editModal && !editModal.hidden) || (matPanel && !matPanel.hidden))) {
-                    closeModal();
-                }
-            });
-        })();
     </script>
     <script>
         (() => {

@@ -39,6 +39,11 @@ if ($initials === '') {
     $initials = 'MF';
 }
 
+require_once __DIR__ . '/../includes/avatar_helper.php';
+$avatarUrl = peerlearn_get_avatar_url($tutorId, '../uploads/avatars/');
+$tutorName = $fullName;
+$tutorMatric = 'ID # ' . $tutorId;
+
 $message = '';
 $error = '';
 
@@ -436,6 +441,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
+    <link rel="stylesheet" href="../assets/css/tutor-profile.css?v=<?= filemtime(__DIR__ . '/../assets/css/tutor-profile.css') ?>">
     <style>
         .att-wrap {
             display: flex;
@@ -857,6 +863,98 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             color: #ffffff;
             opacity: 0.85;
         }
+
+        .tutor-status--unverified {
+            color: #dc2626;
+            background: transparent;
+            border: none;
+            padding: 0;
+            border-radius: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 500;
+        }
+
+        .page-btns .page-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .page-btns .page-arrow svg {
+            display: block;
+        }
+
+        .att-kpi .k-ico {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: #eff6ff;
+            color: #2563eb;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 2px;
+            align-self: flex-start;
+        }
+
+        .att-kpi .k-ico {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: #eff6ff;
+            color: #2563eb;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 2px;
+            align-self: flex-start;
+        }
+
+        .att-kpi .k-ico {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: #eff6ff;
+            color: #2563eb;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .att-kpi .k-ico--inc {
+            background: #fffbeb;
+            color: #2563eb;
+        }
+
+        .att-kpi .k-ico svg {
+            display: block;
+        }
+
+        .att-kpi .k-body {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .att-kpi .k-sub {
+            white-space: nowrap;
+            font-size: 12px;
+        }
+
+        .att-kpi-grid {
+            align-items: stretch;
+        }
+
+        .att-kpi {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            height: 100%;
+        }
     </style>
 </head>
 
@@ -888,16 +986,30 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     <div class="wrap">
         <header class="top">
             <button class="menu" type="button" aria-label="Menu">☰</button>
+            <div class="top-right-tools">
+                <button type="button" class="notif-bell" id="notifBell" aria-label="Notifications">
+                    🔔
+                    <span class="notif-count">3</span>
+                </button>
 
-            <input type="search" id="tutorSearch" placeholder="Search students, bookings, or tutoring sessions...">
-
-            <div class="me">
-                <span class="av"><?= htmlspecialchars($initials) ?></span>
-                <div>
-                    <b><?= htmlspecialchars($fullName) ?></b><br>
-                    <small>ID: <?= htmlspecialchars($matricNo) ?> · UMPSA Peer Tutor · Active</small>
+                <div class="me">
+                    <?php if ($avatarUrl !== null): ?>
+                        <img class="av" src="<?= htmlspecialchars($avatarUrl) ?>" alt="<?= htmlspecialchars($tutorName) ?>"
+                            style="object-fit:cover;">
+                    <?php else: ?>
+                        <span class="av">
+                            <?= htmlspecialchars($initials) ?>
+                        </span>
+                    <?php endif; ?>
+                    <div>
+                        <b>
+                            <?= htmlspecialchars($tutorName) ?>
+                        </b><br>
+                        <small>
+                            <?= htmlspecialchars(preg_replace('/^ID\s*#?\s*/i', 'ID # ', trim((string) $tutorMatric)), ENT_QUOTES, 'UTF-8') ?> • Peer Tutor Active
+                        </small>
+                    </div>
                 </div>
-            </div>
         </header>
 
         <main class="att-wrap">
@@ -926,40 +1038,76 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 
             <!-- 4 Kad Ringkasan -->
             <section class="att-kpi-grid">
+                <!-- 1. Total Sessions -->
                 <div class="att-kpi">
-                    <div>
+                    <div class="k-ico k-ico--cal" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                            <circle cx="17" cy="17" r="4" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"></circle>
+                        </svg>
+                    </div>
+                    <div class="k-body">
                         <small class="k-title">Total Sessions</small>
                         <div class="k-num"><?= $totalSessions ?></div>
                         <small class="k-sub">Semester attendance records</small>
                     </div>
-                    <div class="k-ico">▤</div>
                 </div>
 
+                <!-- 2. Students Checked in -->
                 <div class="att-kpi">
-                    <div>
+                    <div class="k-ico k-ico--in" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <circle cx="18" cy="17" r="4" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"></circle>
+                            <polyline points="16.3 17 17.5 18.2 19.9 15.8" stroke="#ffffff" stroke-width="1.8"></polyline>
+                        </svg>
+                    </div>
+                    <div class="k-body">
                         <small class="k-title">Students Checked in</small>
                         <div class="k-num"><?= sprintf('%02d', $checkedInCount) ?></div>
                         <small class="k-sub"><?= $checkedInCount ?> Active</small>
                     </div>
-                    <div class="k-ico">◷</div>
                 </div>
 
+                <!-- 3. Students Checked Out -->
                 <div class="att-kpi">
-                    <div>
+                    <div class="k-ico k-ico--out" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <circle cx="18" cy="17" r="4" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"></circle>
+                            <path d="M16.2 17h3.4M18 15.3l1.7 1.7-1.7 1.7" stroke="#ffffff" stroke-width="1.7"></path>
+                        </svg>
+                    </div>
+                    <div class="k-body">
                         <small class="k-title">Students Checked Out</small>
                         <div class="k-num"><?= sprintf('%02d', $checkedOutCount) ?></div>
                         <small class="k-sub"><?= $checkedOutCount ?> Completed</small>
                     </div>
-                    <div class="k-ico">✓</div>
                 </div>
 
+                <!-- 4. Incomplete Attendance -->
                 <div class="att-kpi">
-                    <div>
+                    <div class="k-ico k-ico--inc" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+                            <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+                            <line x1="9" y1="12" x2="13" y2="12"></line>
+                            <line x1="9" y1="16" x2="12" y2="16"></line>
+                            <circle cx="18" cy="17" r="4" fill="#d97706" stroke="#ffffff" stroke-width="1.5"></circle>
+                            <line x1="18" y1="15.2" x2="18" y2="17.6" stroke="#ffffff" stroke-width="1.8"></line>
+                            <circle cx="18" cy="19.1" r="0.6" fill="#ffffff" stroke="none"></circle>
+                        </svg>
+                    </div>
+                    <div class="k-body">
                         <small class="k-title">Incomplete Attendance</small>
                         <div class="k-num"><?= sprintf('%02d', $incompleteCount) ?></div>
                         <small class="k-sub"><?= $incompleteCount ?> Missing log</small>
                     </div>
-                    <div class="k-ico">!</div>
                 </div>
             </section>
 
@@ -1084,13 +1232,25 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                                         <td><?= htmlspecialchars($rec['check_in']) ?></td>
                                         <td><?= htmlspecialchars($rec['check_out']) ?></td>
                                         <td>
+                                            <?php
+                                            $attStatus = strtolower(trim((string) ($rec['status'] ?? '')));
+                                            $tutorStatusLabel = trim((string) ($rec['tutor_status'] ?? ''));
+                                            ?>
                                             <?php if (!empty($rec['tutor_verified'])): ?>
                                                 <span class="tutor-status tutor-status--verified">
                                                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                                         <circle cx="12" cy="12" r="9"></circle>
                                                         <path d="M8.5 12.5l2.2 2.2 4.8-5.2"></path>
                                                     </svg>
-                                                    <span><?= htmlspecialchars((string) ($rec['tutor_status'] ?: 'Verified')) ?></span>
+                                                    <span><?= htmlspecialchars($tutorStatusLabel !== '' ? $tutorStatusLabel : 'Verified') ?></span>
+                                                </span>
+                                            <?php elseif ($attStatus === 'incomplete'): ?>
+                                                <span class="tutor-status tutor-status--unverified">
+                                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                        <circle cx="12" cy="12" r="9"></circle>
+                                                        <path d="M15 9l-6 6M9 9l6 6"></path>
+                                                    </svg>
+                                                    <span>Not verified</span>
                                                 </span>
                                             <?php else: ?>
                                                 <span class="tutor-status tutor-status--pending">
@@ -1098,7 +1258,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                                                         <circle cx="12" cy="12" r="9"></circle>
                                                         <path d="M12 7v5l3 2"></path>
                                                     </svg>
-                                                    <span><?= htmlspecialchars((string) ($rec['tutor_status'] ?: 'Pending review')) ?></span>
+                                                    <span><?= htmlspecialchars($tutorStatusLabel !== '' ? $tutorStatusLabel : 'Pending review') ?></span>
                                                 </span>
                                             <?php endif; ?>
                                         </td>
@@ -1124,6 +1284,8 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                     $perPage    = 5;
                     $totalCount = count($records);
                     $totalPages = max(1, (int) ceil($totalCount / $perPage));
+                    $currentPage = 1;
+                    $rangeStart = ($totalCount === 0) ? 0 : 1;
                     $rangeEnd   = min($totalCount, $perPage);
 
                     if ($totalCount === 0) {
@@ -1131,15 +1293,25 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                     } elseif ($totalCount === 1) {
                         $rangeText = 'Showing 1 of 1';
                     } else {
-                        $rangeText = "Showing 1–{$rangeEnd} of {$totalCount}";
+                        $rangeText = "Showing {$rangeStart}-{$rangeEnd} of {$totalCount}";
                     }
                     ?>
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:#64748b;">
-                        <span id="showingRangeText"><?= htmlspecialchars($rangeText, ENT_QUOTES, 'UTF-8') ?></span>
+                        <span id="pageIndicator">Page <?= $currentPage ?> of <?= $totalPages ?></span>
                         <div class="page-btns" id="paginationButtons">
+                            <button type="button" class="page-btn page-arrow" id="attPrevBtn" aria-label="Previous page">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M15 18l-6-6 6-6" />
+                                </svg>
+                            </button>
                             <?php for ($p = 1; $p <= $totalPages; $p++): ?>
                                 <button type="button" class="page-btn<?= $p === 1 ? ' active' : '' ?>" data-page="<?= $p ?>"><?= $p ?></button>
                             <?php endfor; ?>
+                            <button type="button" class="page-btn page-arrow" id="attNextBtn" aria-label="Next page">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M9 18l6-6-6-6" />
+                                </svg>
+                            </button>
                         </div>
                     </div>
                 </section>
@@ -1263,11 +1435,13 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                     <small class="eyebrow">TUTOR VERIFICATION ACTIONS</small>
                     <form method="post" action="attendance.php" id="verifyActionForm">
                         <input type="hidden" name="record_id" id="verifyRecordId" value="<?= (int)($selectedRecord['id'] ?? 0) ?>">
-                        <label><input type="radio" name="verify_action" value="complete_session" <?= !empty($selectedRecord['tutor_verified']) ? 'checked' : '' ?>> Complete Session</label>
-                        <label><input type="radio" name="verify_action" value="flag_issue"> Flag Attendance Issue</label>
+
+                        <button type="button" class="btn wide btn-complete-soft" id="openReceiptSummaryBtn" style="margin-bottom:10px;">
+                            Payment Receipt Summary
+                        </button>
+
                         <button type="submit" name="apply_verification" value="1" class="btn wide btn-complete-soft">Apply Verification</button>
                     </form>
-                    </small>
                 </aside>
             </div>
 
@@ -1296,6 +1470,75 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                             <button type="submit" class="btn">Save Attendance</button>
                         </div>
                     </form>
+                </div>
+            </div>
+            <!-- example nk kne buat utk payment nnti !-->
+            <div class="modal-backdrop" id="paymentReceiptModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);align-items:center;justify-content:center;z-index:999;">
+                <div class="card modal-card" style="width:min(520px,92vw);padding:22px;border-radius:16px;background:#fff;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:1px solid #e5e7eb;padding-bottom:12px;">
+                        <div>
+                            <small class="eyebrow" style="display:block;" id="rcptEyebrow">PAYMENT SUMMARY</small>
+                            <h3 style="margin:2px 0 0;" id="rcptHeading">Payment Receipt</h3>
+                        </div>
+                        <button type="button" class="btn ghost" id="closeReceiptModalBtn" aria-label="Close receipt modal">✕</button>
+                    </div>
+
+                    <div id="rcptSummaryView" style="margin-top:16px;display:grid;gap:10px;font-size:14px;">
+                        <div style="display:flex;justify-content:space-between;gap:12px;">
+                            <span style="color:#64748b;">Status</span>
+                            <strong id="rcptSumStatus">-</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;gap:12px;">
+                            <span style="color:#64748b;">Receipt No.</span>
+                            <span id="rcptSumNumber">-</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;gap:12px;">
+                            <span style="color:#64748b;">Amount Paid</span>
+                            <strong id="rcptSumAmount" style="color:#1d4ed8;">-</strong>
+                        </div>
+
+                        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
+                            <button type="button" class="btn ghost" id="doneReceiptSummaryBtn">Close</button>
+                            <button type="button" class="btn primary" id="openFullReceiptBtn">Open Full Receipt</button>
+                        </div>
+                    </div>
+
+                    <div id="rcptFullView" style="display:none;margin-top:16px;">
+                        <div style="display:grid;gap:10px;font-size:14px;">
+                            <div style="display:flex;justify-content:space-between;gap:12px;">
+                                <span style="color:#64748b;">Receipt No.</span>
+                                <strong id="rcptNumber">-</strong>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;gap:12px;">
+                                <span style="color:#64748b;">Student</span>
+                                <span id="rcptStudent">-</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;gap:12px;">
+                                <span style="color:#64748b;">Subject & Session</span>
+                                <span id="rcptSession">-</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;gap:12px;">
+                                <span style="color:#64748b;">Payment Method</span>
+                                <span id="rcptMethod">-</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;gap:12px;">
+                                <span style="color:#64748b;">Payment Status</span>
+                                <span id="rcptStatus">-</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;gap:12px;border-top:1px solid #e5e7eb;padding-top:10px;">
+                                <span style="color:#64748b;">Amount Paid</span>
+                                <strong id="rcptAmount" style="color:#1d4ed8;">-</strong>
+                            </div>
+                        </div>
+
+                        <div style="display:flex;justify-content:space-between;gap:10px;margin-top:20px;">
+                            <button type="button" class="btn ghost" id="backToSummaryBtn">← Summary</button>
+                            <div style="display:flex;gap:10px;">
+                                <button type="button" class="btn ghost" id="printReceiptBtn">Print Receipt</button>
+                                <button type="button" class="btn primary" id="doneReceiptModalBtn">Close</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </main>
@@ -1376,6 +1619,8 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             let pageBtns = Array.from(document.querySelectorAll('#paginationButtons .page-btn'));
             const rangeText = document.getElementById('showingRangeText');
             const viewDetailBtns = Array.from(document.querySelectorAll('.view-details-btn'));
+            const paginationWrap = document.getElementById('paginationButtons');
+            const pageIndicator = document.getElementById('pageIndicator');
 
             const perPage = 5;
             let currentPage = 1;
@@ -1528,9 +1773,27 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                     currentPage = 1;
                 }
 
-                const paginationWrap = document.getElementById('paginationButtons');
+                const prevSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>`;
+                const nextSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>`;
+
                 if (paginationWrap) {
                     paginationWrap.innerHTML = '';
+
+                    const prevBtn = document.createElement('button');
+                    prevBtn.type = 'button';
+                    prevBtn.className = 'page-btn page-arrow';
+                    prevBtn.id = 'attPrevBtn';
+                    prevBtn.setAttribute('aria-label', 'Previous page');
+                    prevBtn.innerHTML = prevSvg;
+                    prevBtn.disabled = currentPage <= 1;
+                    prevBtn.addEventListener('click', function() {
+                        if (currentPage > 1) {
+                            currentPage -= 1;
+                            renderTable();
+                        }
+                    });
+                    paginationWrap.appendChild(prevBtn);
+
                     for (let p = 1; p <= totalPages; p++) {
                         const btn = document.createElement('button');
                         btn.type = 'button';
@@ -1543,20 +1806,34 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                         });
                         paginationWrap.appendChild(btn);
                     }
-                    pageBtns = Array.from(paginationWrap.querySelectorAll('.page-btn'));
+
+                    const nextBtn = document.createElement('button');
+                    nextBtn.type = 'button';
+                    nextBtn.className = 'page-btn page-arrow';
+                    nextBtn.id = 'attNextBtn';
+                    nextBtn.setAttribute('aria-label', 'Next page');
+                    nextBtn.innerHTML = nextSvg;
+                    nextBtn.disabled = currentPage >= totalPages;
+                    nextBtn.addEventListener('click', function() {
+                        if (currentPage < totalPages) {
+                            currentPage += 1;
+                            renderTable();
+                        }
+                    });
+                    paginationWrap.appendChild(nextBtn);
+
+                    pageBtns = Array.from(paginationWrap.querySelectorAll('.page-btn[data-page]'));
                 }
 
                 const startIdx = (currentPage - 1) * perPage;
                 const endIdx = startIdx + perPage;
 
-                rows.forEach((tr) => {
-                    tr.style.display = 'none';
-                });
+                const visibleRows = matchingRows.slice(startIdx, endIdx);
 
-                matchingRows.forEach((tr, idx) => {
-                    if (idx >= startIdx && idx < endIdx) {
-                        tr.style.display = '';
-                    }
+                rows.forEach((tr) => {
+                    const shouldShow = visibleRows.includes(tr);
+                    tr.classList.toggle('is-page-hidden', !shouldShow);
+                    tr.style.setProperty('display', shouldShow ? '' : 'none', 'important');
                 });
 
                 pageBtns.forEach((btn) => {
@@ -1598,6 +1875,82 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 
             renderTable();
             selectSession(activeRecordId);
+
+            /* This is for the payment one */
+            const receiptModal = document.getElementById('paymentReceiptModal');
+            const openReceiptSummaryBtn = document.getElementById('openReceiptSummaryBtn');
+            const openFullReceiptBtn = document.getElementById('openFullReceiptBtn');
+            const backToSummaryBtn = document.getElementById('backToSummaryBtn');
+            const closeReceiptBtn = document.getElementById('closeReceiptModalBtn');
+            const doneReceiptSummaryBtn = document.getElementById('doneReceiptSummaryBtn');
+            const doneReceiptBtn = document.getElementById('doneReceiptModalBtn');
+            const printReceiptBtn = document.getElementById('printReceiptBtn');
+
+            const rcptSummaryView = document.getElementById('rcptSummaryView');
+            const rcptFullView = document.getElementById('rcptFullView');
+            const rcptEyebrow = document.getElementById('rcptEyebrow');
+            const rcptHeading = document.getElementById('rcptHeading');
+
+            function populateReceiptData() {
+                const currentId =
+                    (typeof activeRecordId !== 'undefined' && activeRecordId) ||
+                    document.getElementById('verifyRecordId')?.value ||
+                    0;
+                const rec = (typeof recordsById !== 'undefined' && recordsById[Number(currentId)]) || {};
+                const amountRaw = rec.amount ?? rec.fee ?? rec.payment_amount ?? null;
+                const amountText = amountRaw !== null && amountRaw !== '' ?
+                    `RM ${Number(amountRaw).toFixed(2)}` :
+                    'RM 0.00';
+                const receiptNo = rec.receipt_no || rec.transaction_ref || `RCPT-${String(rec.id || currentId || 0).padStart(5, '0')}`;
+                const statusText = rec.payment_status || (rec.tutor_verified ? 'Paid' : 'Pending / Unverified');
+
+                document.getElementById('rcptSumStatus').textContent = statusText;
+                document.getElementById('rcptSumNumber').textContent = receiptNo;
+                document.getElementById('rcptSumAmount').textContent = amountText;
+
+                document.getElementById('rcptNumber').textContent = receiptNo;
+                document.getElementById('rcptStudent').textContent = `${rec.student_name || '-'} (${rec.matric_no || '-'})`;
+                document.getElementById('rcptSession').textContent = `${rec.subject_code || ''} · ${rec.date_label || rec.session_date || ''}`.trim();
+                document.getElementById('rcptMethod').textContent = rec.payment_method || rec.payment_channel || 'Online Banking / FPX';
+                document.getElementById('rcptStatus').textContent = statusText;
+                document.getElementById('rcptAmount').textContent = amountText;
+            }
+
+            function showSummaryStep() {
+                if (rcptSummaryView) rcptSummaryView.style.display = 'grid';
+                if (rcptFullView) rcptFullView.style.display = 'none';
+                if (rcptEyebrow) rcptEyebrow.textContent = 'PAYMENT SUMMARY';
+                if (rcptHeading) rcptHeading.textContent = 'Transaction Overview';
+            }
+
+            function showFullReceiptStep() {
+                if (rcptSummaryView) rcptSummaryView.style.display = 'none';
+                if (rcptFullView) rcptFullView.style.display = 'block';
+                if (rcptEyebrow) rcptEyebrow.textContent = 'TRANSACTION RECORD';
+                if (rcptHeading) rcptHeading.textContent = 'Payment Receipt';
+            }
+
+            function openReceiptModal() {
+                populateReceiptData();
+                showSummaryStep();
+                if (receiptModal) receiptModal.style.display = 'flex';
+            }
+
+            function closeReceiptModal() {
+                if (receiptModal) receiptModal.style.display = 'none';
+            }
+
+            openReceiptSummaryBtn?.addEventListener('click', openReceiptModal);
+            openFullReceiptBtn?.addEventListener('click', showFullReceiptStep);
+            backToSummaryBtn?.addEventListener('click', showSummaryStep);
+            closeReceiptBtn?.addEventListener('click', closeReceiptModal);
+            doneReceiptSummaryBtn?.addEventListener('click', closeReceiptModal);
+            doneReceiptBtn?.addEventListener('click', closeReceiptModal);
+            printReceiptBtn?.addEventListener('click', () => window.print());
+
+            receiptModal?.addEventListener('click', (e) => {
+                if (e.target === receiptModal) closeReceiptModal();
+            });
         })();
     </script>
 </body>
