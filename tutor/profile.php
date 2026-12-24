@@ -275,6 +275,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
     $faculty = trim((string) ($_POST['faculty'] ?? ''));
     $programme = trim((string) ($_POST['programme'] ?? ''));
     $phone = trim((string) ($_POST['phone'] ?? ''));
+    $statement   = trim((string)($_POST['statement'] ?? ''));
+    $academicBg  = trim((string)($_POST['academic_background'] ?? ''));
+    $teachingExp = trim((string)($_POST['teaching_experience'] ?? ''));
 
     if ($fullName === '') {
         $message = 'Full name is required.';
@@ -300,21 +303,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         }
 
         // Kemas kini juga jadual tutor jika rekod wujud untuk user_id ini
-        if (!$isError) {
-            $stmtTutorUpd = mysqli_prepare(
-                $conn,
-                "UPDATE tutor
-                 SET full_name = ?, phone = ?
-                 WHERE user_id = ?"
-            );
-            if ($stmtTutorUpd) {
-                mysqli_stmt_bind_param($stmtTutorUpd, 'ssi', $fullName, $phone, $tutorId);
-                if (!mysqli_stmt_execute($stmtTutorUpd)) {
-                    $message = 'Failed to update tutor table: ' . mysqli_stmt_error($stmtTutorUpd);
-                    $isError = true;
-                }
-                mysqli_stmt_close($stmtTutorUpd);
+        $stmtTutorUpd = mysqli_prepare(
+            $conn,
+            "UPDATE tutor
+             SET full_name = ?, phone = ?, statement = ?, academic_background = ?, teaching_experience = ?
+             WHERE user_id = ?"
+        );
+        if ($stmtTutorUpd) {
+            mysqli_stmt_bind_param($stmtTutorUpd, 'sssssi', $fullName, $phone, $statement, $academicBg, $teachingExp, $tutorId);
+            if (!mysqli_stmt_execute($stmtTutorUpd)) {
+                $message = 'Failed to update tutor table: ' . mysqli_stmt_error($stmtTutorUpd);
+                $isError = true;
             }
+            mysqli_stmt_close($stmtTutorUpd);
         }
     }
 
@@ -359,6 +360,7 @@ $stmtFull = mysqli_prepare(
     "SELECT up.user_id, up.role, up.contact_info, up.full_name, up.matric_no,
             up.faculty, up.programme, up.semester, up.phone,
             t.tutor_id, t.tutor_code, t.specialization,
+            t.statement, t.academic_background, t.teaching_experience,
             t.hourly_rate, t.session_duration, t.venue, t.availability
      FROM user_profiles up
      LEFT JOIN tutor t ON t.user_id = up.user_id
@@ -380,6 +382,9 @@ $tutorMatric = (string) ($profile['tutor_code'] ?? ($profile['matric_no'] ?? ('I
 $facultyVal = (string) ($profile['faculty'] ?? '');
 $programmeVal = (string) ($profile['programme'] ?? '');
 $phoneVal = (string) ($profile['phone'] ?? '');
+$statementVal   = (string)($profile['statement'] ?? '');
+$academicBgVal  = (string)($profile['academic_background'] ?? '');
+$teachingExpVal = (string)($profile['teaching_experience'] ?? '');
 
 $nameParts = preg_split('/\s+/', trim($tutorName)) ?: ['TU'];
 $initials = strtoupper(
@@ -433,6 +438,106 @@ $subjectsList = getSubjects($conn);
             background-color: #ffffff;
             border-color: #3b82f6;
             box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+        }
+
+        #profileForm .subj-slider-wrap {
+            display: flex !important;
+            align-items: center !important;
+            gap: 10px !important;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        #profileForm #subjectsGrid.subj-3-grid {
+            display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
+            align-items: stretch !important;
+            gap: 14px !important;
+            overflow-x: auto !important;
+            scroll-snap-type: x mandatory;
+            scroll-behavior: smooth;
+            scrollbar-width: none;
+            flex: 1 1 0% !important;
+            min-width: 0 !important;
+            padding: 4px 2px;
+        }
+
+        #profileForm #subjectsGrid.subj-3-grid::-webkit-scrollbar {
+            display: none;
+        }
+
+        #profileForm #subjectsGrid .subj-box-card {
+            flex: 0 0 calc((100% - 28px) / 3) !important;
+            width: calc((100% - 28px) / 3) !important;
+            min-width: calc((100% - 28px) / 3) !important;
+            max-width: calc((100% - 28px) / 3) !important;
+        }
+
+        #profileForm #subjectsGrid .subj-bottom-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        #profileForm .subj-arrow {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            flex: 0 0 34px;
+            display: grid;
+            place-items: center;
+        }
+
+        #profileForm #subjectsGrid.subj-3-grid {
+            display: grid !important;
+            grid-auto-flow: column !important;
+            grid-auto-columns: calc((100% - 28px) / 3) !important;
+            grid-template-columns: none !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            gap: 14px !important;
+            scroll-snap-type: x mandatory;
+            scroll-behavior: smooth;
+            scrollbar-width: none;
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+        }
+
+        #profileForm #subjectsGrid.subj-3-grid>.subj-box-card {
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            scroll-snap-align: start;
+        }
+
+        #profileForm .subj-arrow {
+            width: 40px !important;
+            height: 40px !important;
+            border-radius: 12px !important;
+            border: 1px solid #cbd5e1 !important;
+            background: #ffffff !important;
+            color: #0f172a !important;
+            font-size: 18px !important;
+            font-weight: 600 !important;
+            line-height: 1 !important;
+            cursor: pointer !important;
+            flex: 0 0 40px !important;
+            display: grid !important;
+            place-items: center !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+        }
+
+        #profileForm .subj-arrow:hover {
+            background: #f8fafc !important;
+            border-color: #94a3b8 !important;
         }
     </style>
 </head>
@@ -582,19 +687,20 @@ $subjectsList = getSubjects($conn);
                             <label class="field-lbl">
                                 About Me / Tutor Statement
                                 <textarea name="statement" readonly
-                                    data-edit>I help students turn challenging concepts into clear, manageable steps through friendly, practical tutoring sessions.</textarea>
+                                    data-edit><?= htmlspecialchars($statementVal, ENT_QUOTES, 'UTF-8') ?></textarea>
                             </label>
 
                             <label class="field-lbl">
                                 Academic Background
                                 <textarea name="academic_background" readonly
-                                    data-edit><?= htmlspecialchars($programmeVal !== '' ? $programmeVal : 'Undergraduate Programme') ?></textarea>
+                                    data-edit><?= htmlspecialchars($academicBgVal, ENT_QUOTES, 'UTF-8') ?></textarea>
                             </label>
 
                             <label class="field-lbl">
                                 Relevant Teaching Experience
                                 <textarea name="teaching_experience" readonly
-                                    data-edit>Peer tutoring experience supporting students in core coursework and problem-solving sessions.</textarea>
+                                    data-edit><?= htmlspecialchars($teachingExpVal, ENT_QUOTES, 'UTF-8') ?>
+                                </textarea>
                             </label>
                         </div>
                     </div>
@@ -610,19 +716,22 @@ $subjectsList = getSubjects($conn);
                                 <h2>Subjects Offered &amp; Specialisations</h2>
                             </div>
                         </div>
-                        <span class="sec-pill" id="subjCountBadge">
-                            <?= count($subjectsList) ?> subjects available
+                        <span class="sec-pill" id="subjTotalBadge">
+                            <?= count($subjectsList) ?> active offerings
                         </span>
                     </div>
 
-                    <div class="subj-3-grid" id="subjectsGrid">
-                        <?php if (empty($subjectsList)): ?>
-                            <p>No subjects found in database.</p>
-                        <?php else: ?>
-                            <?php foreach ($subjectsList as $sub): ?>
-                                <?php $isSubActive = in_array((int) $sub['subject_id'], $activeSubjectIds, true); ?>
-                                <div class="subj-box-card<?= $isSubActive ? 'is-active' : '' ?>" style="border: 1px solid 
-                                <?= $isSubActive ? '#93c5fd' : '#d8dee9' ?>; 
+                    <div class="subj-slider-wrap">
+                        <button type="button" class="subj-arrow subj-prev" id="subjPrevBtn" aria-label="Previous subjects">
+                            < </button>
+                                <div class="subj-3-grid" id="subjectsGrid">
+                                    <?php if (empty($subjectsList)): ?>
+                                        <p>No subjects found in database.</p>
+                                    <?php else: ?>
+                                        <?php foreach ($subjectsList as $sub): ?>
+                                            <?php $isSubActive = true; ?>
+                                            <div class="subj-box-card<?= $isSubActive ? 'is-active' : '' ?>" style="border: 1px solid 
+                                <?= $isSubActive ? '#93c5fd' : '#d8dee9' ?>;
                                         border-radius: 12px; 
                                         padding:16px; 
                                         background: <?= $isSubActive ? '#f8fbff' : '#ffffff' ?>; 
@@ -631,31 +740,30 @@ $subjectsList = getSubjects($conn);
                                         justify-content: 
                                         space-between; 
                                         gap:10px;">
-                                    <div>
-                                        <div class="subj-top-line">
-                                            <span class="subj-mini-ico">📄</span>
-                                            <label class="active-chk-lbl">
-                                                <input type="checkbox" name="subjects[]" value="<?= (int) $sub['subject_id'] ?>" <?= $isSubActive ? 'checked' : '' ?>>
-                                                Active offering
-                                            </label>
-                                        </div>
-                                        <span class="subj-code-txt">
-                                            <?= htmlspecialchars($sub['subject_code']) ?>
-                                        </span>
-                                        <h3 class="subj-title-txt">
-                                            <?= htmlspecialchars($sub['subject_name']) ?>
-                                        </h3>
-                                        <p class="subj-desc-txt">Peer tutoring support for
-                                            <?= htmlspecialchars($sub['subject_name']) ?>.
-                                        </p>
-                                    </div>
-                                    <div class="subj-bottom-tags">
-                                        <span class="subj-mini-pill">Course module</span>
-                                        <span class="subj-mini-pill">Peer tutoring</span>
-                                    </div>
+                                                <div>
+                                                    <div class="subj-top-line">
+                                                        <span class="subj-mini-ico">📄</span>
+                                                        <span class="active-chk-lbl">Active offering</span>
+                                                    </div>
+                                                    <span class="subj-code-txt">
+                                                        <?= htmlspecialchars($sub['subject_code']) ?>
+                                                    </span>
+                                                    <h3 class="subj-title-txt">
+                                                        <?= htmlspecialchars($sub['subject_name']) ?>
+                                                    </h3>
+                                                    <p class="subj-desc-txt">Peer tutoring support for
+                                                        <?= htmlspecialchars($sub['subject_name']) ?>.
+                                                    </p>
+                                                </div>
+                                                <div class="subj-bottom-tags">
+                                                    <span class="subj-mini-pill">Course module</span>
+                                                    <span class="subj-mini-pill">Peer tutoring</span>
+                                                </div>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
                                 </div>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
+                                <button type="button" class="subj-arrow subj-next" id="subjNextBtn" aria-label="Next subjects">></button>
                     </div>
                 </section>
 
@@ -782,6 +890,25 @@ $subjectsList = getSubjects($conn);
 
     <script>
         document.addEventListener("DOMContentLoaded", function() {
+            const grid = document.getElementById("subjectsGrid");
+            const prev = document.getElementById("subjPrevBtn");
+            const next = document.getElementById("subjNextBtn");
+            if (grid && prev && next) {
+                const step = () => grid.clientWidth + 14;
+                prev.addEventListener("click", () => {
+                    grid.scrollBy({
+                        left: -step(),
+                        behavior: "smooth"
+                    });
+                });
+                next.addEventListener("click", () => {
+                    grid.scrollBy({
+                        left: step(),
+                        behavior: "smooth"
+                    });
+                });
+            }
+
             const editBtn = document.getElementById("edit");
             const section1 = document.getElementById("section1Card");
             const form = document.getElementById("profileForm");
