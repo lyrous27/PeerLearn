@@ -19,6 +19,7 @@ if ($reqTutorId > 0) {
                 COALESCE(NULLIF(t.full_name, ''), up.full_name, t.contact_info) AS full_name,
                 COALESCE(NULLIF(t.phone, ''), up.phone) AS phone,
                 t.specialization, t.contact_info,
+                t.statement, t.academic_background, t.teaching_experience,
                 up.faculty, up.programme, up.semester, up.matric_no
          FROM tutor t
          LEFT JOIN user_profiles up ON up.user_id = t.user_id
@@ -38,6 +39,7 @@ if ($reqTutorId > 0) {
                 COALESCE(NULLIF(t.full_name, ''), up.full_name, t.contact_info) AS full_name,
                 COALESCE(NULLIF(t.phone, ''), up.phone) AS phone,
                 t.specialization, COALESCE(t.contact_info, up.contact_info) AS contact_info,
+                t.statement, t.academic_background, t.teaching_experience,
                 up.faculty, up.programme, up.semester, up.matric_no
          FROM user_profiles up
          LEFT JOIN tutor t ON t.user_id = up.user_id
@@ -57,6 +59,7 @@ if ($reqTutorId > 0) {
                 COALESCE(NULLIF(t.full_name, ''), up.full_name, t.contact_info) AS full_name,
                 COALESCE(NULLIF(t.phone, ''), up.phone) AS phone,
                 t.specialization, t.contact_info,
+                t.statement, t.academic_background, t.teaching_experience,
                 up.faculty, up.programme, up.semester, up.matric_no
          FROM tutor t
          LEFT JOIN user_profiles up ON up.user_id = t.user_id
@@ -79,6 +82,9 @@ $tutorProgramme = trim((string) ($tutorData['programme'] ?? ''));
 $tutorPhone = trim((string) ($tutorData['phone'] ?? ''));
 $tutorSpec = trim((string) ($tutorData['specialization'] ?? ''));
 $tutorCode = trim((string) ($tutorData['tutor_code'] ?? ($tutorData['matric_no'] ?? '')));
+$tutorStatement   = trim((string)($tutorData['statement'] ?? ''));
+$tutorAcademicBg  = trim((string)($tutorData['academic_background'] ?? ''));
+$tutorTeachingExp = trim((string)($tutorData['teaching_experience'] ?? ''));
 
 $subtitleParts = ['Peer Tutor'];
 if ($tutorFaculty !== '') {
@@ -93,6 +99,26 @@ $tutorSubtitle = implode(' · ', $subtitleParts);
 
 $tutorAvatarUrl = $tutorUserId > 0 ? peerlearn_get_avatar_url($tutorUserId, '../uploads/avatars/') : null;
 $subjectsList = getSubjects($conn);
+
+$galleryRows = [];
+if ($tutorRowId > 0 && isset($conn) && $conn instanceof mysqli) {
+    $galStmt = $conn->prepare(
+        "SELECT gallery_id, tutor_id, caption, image_path
+         FROM tutor_gallery
+         WHERE tutor_id = ?
+         ORDER BY gallery_id ASC"
+    );
+    if ($galStmt) {
+        $galStmt->bind_param("i", $tutorRowId);
+        $galStmt->execute();
+        $galRes = $galStmt->get_result();
+        while ($galRow = $galRes->fetch_assoc()) {
+            $galleryRows[] = $galRow;
+        }
+        $galStmt->close();
+    }
+}
+$hasGallerySlider = count($galleryRows) > 3;
 
 $profile = [];
 if (!empty($_SESSION['user_id'])) {
@@ -122,6 +148,87 @@ if (!empty($_SESSION['user_id'])) {
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
+    <style>
+        .gallery-slider-wrap.has-arrows {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .gallery-slider-wrap.has-arrows .gallery-track {
+            display: grid !important;
+            grid-auto-flow: column !important;
+            grid-auto-columns: calc((100% - 28px) / 3) !important;
+            grid-template-columns: none !important;
+            gap: 14px !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            scroll-snap-type: x mandatory;
+            scroll-behavior: smooth;
+            scrollbar-width: none;
+            flex: 1 1 0%;
+            min-width: 0;
+        }
+
+        .gallery-slider-wrap.has-arrows .gallery-track::-webkit-scrollbar {
+            display: none;
+        }
+
+        .gallery-slider-wrap.has-arrows .gallery-track>.card {
+            scroll-snap-align: start;
+            min-width: 0;
+        }
+
+        .gallery-arrow {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            border: 1px solid #d1d5db;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 18px;
+            font-weight: 500;
+            line-height: 1;
+            cursor: pointer;
+            flex: 0 0 38px;
+            display: grid;
+            place-items: center;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .gallery-arrow:hover {
+            background: #eef2f7;
+            border-color: #94a3b8;
+        }
+
+        .gallery-arrow {
+            width: 36px;
+            height: 40px;
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            background: #fcfdfe;
+            color: #334155;
+            font-size: 16px;
+            font-weight: 500;
+            line-height: 1;
+            cursor: pointer;
+            flex: 0 0 36px;
+            display: grid;
+            place-items: center;
+            padding: 0;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+        }
+
+        .gallery-arrow:hover,
+        .gallery-arrow:focus-visible {
+            background: #f1f5f9;
+            border-color: rgba(148, 163, 184, 0.45);
+            color: #0f172a;
+            outline: none;
+        }
+    </style>
 </head>
 
 <body>
@@ -196,25 +303,33 @@ if (!empty($_SESSION['user_id'])) {
                     <div class="grid c2">
                         <div class="box">
                             <b>Academic Background</b><br>
-                            <?= htmlspecialchars($tutorProgramme !== '' ? $tutorProgramme : 'Undergraduate Programme') ?><br>
+                            <?= htmlspecialchars($tutorAcademicBg !== '' ? $tutorAcademicBg : ($tutorProgramme !== '' ? $tutorProgramme : 'Undergraduate Programme'), ENT_QUOTES, 'UTF-8') ?><br>
                             <small>
-                                <?= htmlspecialchars($tutorFaculty !== '' ? $tutorFaculty : 'Universiti Malaysia Pahang Al-Sultan Abdullah') ?>
+                                <?= htmlspecialchars($tutorFaculty !== '' ? $tutorFaculty : 'Universiti Malaysia Pahang Al-Sultan Abdullah', ENT_QUOTES, 'UTF-8') ?>
                             </small>
                         </div>
 
                         <div class="box">
-                            <b>Contact &amp; Teaching Focus</b><br>
-                            <?= htmlspecialchars($tutorSpec !== '' ? $tutorSpec : 'Peer tutoring & coursework guidance') ?><br>
+                            <b>Contact & Teaching Focus</b><br>
+                            <?= htmlspecialchars($tutorSpec !== '' ? $tutorSpec : 'Peer tutoring & coursework guidance', ENT_QUOTES, 'UTF-8') ?><br>
                             <small>
-                                <?= $tutorPhone !== '' ? 'Phone: ' . htmlspecialchars($tutorPhone) : '120+ hours of small group and one-to-one guidance' ?>
+                                <?php if ($tutorPhone !== ''): ?>
+                                    <?= 'Phone: ' . htmlspecialchars($tutorPhone, ENT_QUOTES, 'UTF-8') ?>
+                                <?php elseif ($tutorTeachingExp !== ''): ?>
+                                    <?= htmlspecialchars($tutorTeachingExp, ENT_QUOTES, 'UTF-8') ?>
+                                <?php else: ?>
+                                    120+ hours of small group and one-to-one guidance
+                                <?php endif; ?>
                             </small>
                         </div>
-                    </div>
 
-                    <h3>About Me</h3>
-                    <p>I enjoy helping students turn challenging concepts into clear, manageable steps. My sessions are
-                        friendly and practical, with examples tailored to each student's pace and learning goals.</p>
-                </div>
+                        <div class="about-block" style="grid-column: 1 / -1; flex-basis: 100%; margin-top: 12px;">
+                            <h3 style="margin: 0 0 6px;">About Me</h3>
+                            <p style="margin: 0; line-height: 1.55;">
+                                <?= htmlspecialchars($tutorStatement !== '' ? $tutorStatement : 'I enjoy helping students turn challenging concepts into clear, manageable steps. My sessions are friendly and practical, with examples tailored to each student\'s pace and learning goals.', ENT_QUOTES, 'UTF-8') ?>
+                            </p>
+                        </div>
+                    </div>
             </section>
 
             <h2>Subjects Offered</h2>
@@ -325,29 +440,38 @@ if (!empty($_SESSION['user_id'])) {
 
             <h2>Teaching Gallery</h2>
 
-            <div class="grid c3">
-                <figure class="card">
-                    <div class="pic">
-                        <img src="../assets/images/gallery1.jpg" alt="" onerror="this.remove()">
-                    </div>
-                    <figcaption>Collaborative learning session</figcaption>
-                </figure>
+            <div class="gallery-slider-wrap <?= $hasGallerySlider ? 'has-arrows' : 'is-static' ?>">
+                <?php if ($hasGallerySlider): ?>
+                    <button type="button" class="gallery-arrow gallery-prev" id="galleryPrevBtn" aria-label="Previous gallery items">
+                        < </button>
+                        <?php endif; ?>
 
-                <figure class="card">
-                    <div class="pic">
-                        <img src="../assets/images/gallery2.jpg" alt="" onerror="this.remove()">
-                    </div>
-                    <figcaption>Physics problem-solving workshop</figcaption>
-                </figure>
+                        <div class="grid c3 gallery-track" id="galleryGrid">
+                            <?php if (!empty($galleryRows)): ?>
+                                <?php foreach ($galleryRows as $item): ?>
+                                    <?php
+                                    $rawPath = trim((string)($item['image_path'] ?? ''));
+                                    $imgSrc  = htmlspecialchars($rawPath, ENT_QUOTES, 'UTF-8');
+                                    $caption = htmlspecialchars((string)($item['caption'] ?? 'Teaching gallery'), ENT_QUOTES, 'UTF-8');
+                                    ?>
+                                    <figure class="card">
+                                        <div class="pic">
+                                            <?php if ($rawPath !== ''): ?>
+                                                <img src="<?= $imgSrc ?>" alt="<?= $caption ?>" onerror="this.remove();">
+                                            <?php endif; ?>
+                                        </div>
+                                        <figcaption><?= $caption ?></figcaption>
+                                    </figure>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <p class="muted">No gallery items uploaded yet.</p>
+                            <?php endif; ?>
+                        </div>
 
-                <figure class="card">
-                    <div class="pic">
-                        <img src="../assets/images/gallery3.jpg" alt="" onerror="this.remove()">
-                    </div>
-                    <figcaption>Guided mathematics practice</figcaption>
-                </figure>
+                        <?php if ($hasGallerySlider): ?>
+                            <button type="button" class="gallery-arrow gallery-next" id="galleryNextBtn" aria-label="Next gallery items">></button>
+                        <?php endif; ?>
             </div>
-
             <section class="card">
                 <div class="card-h">
                     <div>
@@ -373,6 +497,26 @@ if (!empty($_SESSION['user_id'])) {
     <div class="toast" role="status"></div>
 
     <script src="../assets/js/student.js"></script>
+    <script>
+        const galleryGrid = document.getElementById("galleryGrid");
+        const galleryPrev = document.getElementById("galleryPrevBtn");
+        const galleryNext = document.getElementById("galleryNextBtn");
+        if (galleryGrid && galleryPrev && galleryNext) {
+            const galleryStep = () => galleryGrid.clientWidth + 14;
+            galleryPrev.addEventListener("click", () => {
+                galleryGrid.scrollBy({
+                    left: -galleryStep(),
+                    behavior: "smooth"
+                });
+            });
+            galleryNext.addEventListener("click", () => {
+                galleryGrid.scrollBy({
+                    left: galleryStep(),
+                    behavior: "smooth"
+                });
+            });
+        }
+    </script>
 </body>
 
 </html>
