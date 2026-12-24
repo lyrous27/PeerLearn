@@ -9,14 +9,42 @@ if ($tutorId <= 0) {
     exit;
 }
 
-$tutorName = 'Tutor';
-$nameStmt = $conn->prepare("SELECT full_name FROM user_profiles WHERE user_id = ? LIMIT 1");
+$tutorName   = 'Tutor';
+$tutorMatric = (string)$tutorId;
+$avatarUrl   = null;
+
+$profileCols = $conn->query("SHOW COLUMNS FROM user_profiles");
+$availableCols = [];
+if ($profileCols) {
+    while ($col = $profileCols->fetch_assoc()) {
+        $availableCols[] = $col['Field'];
+    }
+    $profileCols->close();
+}
+
+$selectCols = ['full_name'];
+foreach (['avatar_url', 'profile_photo', 'photo', 'avatar', 'matric_no'] as $colName) {
+    if (in_array($colName, $availableCols, true)) {
+        $selectCols[] = $colName;
+    }
+}
+
+$nameStmt = $conn->prepare('SELECT ' . implode(', ', $selectCols) . ' FROM user_profiles WHERE user_id = ? LIMIT 1');
 if ($nameStmt) {
-    $nameStmt->bind_param("i", $tutorId);
+    $nameStmt->bind_param('i', $tutorId);
     $nameStmt->execute();
     $nameRes = $nameStmt->get_result();
     if ($nameRow = $nameRes->fetch_assoc()) {
-        $tutorName = trim((string) ($nameRow['full_name'] ?? 'Tutor'));
+        $tutorName = trim((string)($nameRow['full_name'] ?? 'Tutor')) ?: 'Tutor';
+        if (!empty($nameRow['matric_no'])) {
+            $tutorMatric = trim((string)$nameRow['matric_no']);
+        }
+        foreach (['avatar_url', 'profile_photo', 'photo', 'avatar'] as $photoCol) {
+            if (!empty($nameRow[$photoCol])) {
+                $avatarUrl = trim((string)$nameRow[$photoCol]);
+                break;
+            }
+        }
     }
     $nameStmt->close();
 }
@@ -78,6 +106,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
     }
     exit;
 }
+
+$subjectOptions = [];
+if (isset($conn) && $conn instanceof mysqli) {
+    $subjRes = $conn->query("
+        SELECT subject_code, subject_name
+        FROM `subject`
+        ORDER BY subject_code ASC
+    ");
+    if ($subjRes) {
+        while ($sub = $subjRes->fetch_assoc()) {
+            $code = trim((string)($sub['subject_code'] ?? ''));
+            $name = trim((string)($sub['subject_name'] ?? ''));
+            if ($code === '' && $name === '') {
+                continue;
+            }
+            $label = ($code !== '' && $name !== '')
+                ? ($code . ' · ' . $name)
+                : ($code !== '' ? $code : $name);
+            $val = $code !== '' ? $code : $label;
+            $subjectOptions[] = ['value' => $val, 'label' => $label];
+        }
+        $subjRes->close();
+    }
+}
+
 ?>
 
 <!DOCTYPE html>
@@ -91,6 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
+    <link rel="stylesheet" href="../assets/css/tutor-profile.css?v=<?= filemtime(__DIR__ . '/../assets/css/tutor-profile.css') ?>">
     <style>
         .stu-cell {
             display: flex;
@@ -215,6 +269,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
             background: #f1f5f9 !important;
             color: #0f172a;
         }
+
+        #bkPager {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 14px;
+            width: 100%;
+        }
+
+        #bkPager .page-btns,
+        #bookingsPaginationButtons,
+        #bookingsPageNumbers {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        #bkPager .page-btn {
+            min-width: 34px;
+            height: 34px;
+            padding: 0 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        #bkPager .page-btn.active {
+            background: #1d4ed8;
+            border-color: #1d4ed8;
+            color: #ffffff;
+        }
+
+        #bkPager .page-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        #bkPager .page-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #bkPager .page-arrow svg {
+            display: block;
+        }
+
+        #bkPager .page-arrow {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #0f172a;
+            opacity: 1;
+        }
     </style>
 </head>
 
@@ -246,14 +359,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
     <div class="wrap">
         <header class="top">
             <button class="menu" type="button" aria-label="Menu">☰</button>
+            <div class="top-right-tools" style="display:flex; align-items:center;">
+                <button type="button" class="notif-bell" id="notifBell" aria-label="Notifications">
+                    🔔
+                    <span class="notif-count">3</span>
+                </button>
 
-            <input type="search" id="tutorSearch" placeholder="Search booking ID, student name, matric, or subject...">
+                <?php
+                require_once __DIR__ . '/../includes/avatar_helper.php';
+                $avatarUrl = peerlearn_get_avatar_url($tutorId, '../uploads/avatars/');
+                ?>
 
-            <div class="me">
-                <span class="av">MF</span>
-                <div>
-                    <b>Muhammad Faris Bin Hasbullah</b><br>
-                    <small>Tutor · PT2024-001</small>
+                <div class="me">
+                    <?php if ($avatarUrl !== null): ?>
+                        <img class="av" src="<?= htmlspecialchars($avatarUrl) ?>" alt="<?= htmlspecialchars($tutorName) ?>"
+                            style="object-fit:cover;">
+                    <?php else: ?>
+                        <span class="av">
+                            <?= htmlspecialchars($initials) ?>
+                        </span>
+                    <?php endif; ?>
+                    <div>
+                        <b>
+                            <?= htmlspecialchars($tutorName) ?>
+                        </b><br>
+                        <small>
+                            <?php
+                            $rawId = trim((string)($tutorMatric ?? ''));
+                            $cleanId = preg_replace('/^ID\s*#?\s*/i', '', $rawId);
+                            $idText = $cleanId !== '' ? 'ID # ' . $cleanId : 'ID # 2';
+                            ?>
+                            <?= htmlspecialchars($idText, ENT_QUOTES, 'UTF-8') ?> • Peer Tutor Active
+                        </small>
+                    </div>
                 </div>
             </div>
         </header>
@@ -281,7 +419,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
                     <i class="blue">▦</i>
                     <div>
                         <small>Total Bookings</small>
-                        <strong id="statTotal">5</strong>
+                        <strong id="statTotal">05</strong>
                         <small>All booking records</small>
                     </div>
                 </div>
@@ -308,7 +446,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
                     <i class="blue">✓</i>
                     <div>
                         <small>Completed Sessions</small>
-                        <strong id="statCompleted">1</strong>
+                        <strong id="statCompleted">01</strong>
                         <small>Verified attendance</small>
                     </div>
                 </div>
@@ -328,9 +466,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
                     <label>Filter by Subject
                         <select id="bkSubject">
                             <option value="">All subjects</option>
-                            <option value="BUM1113">BUM1113 · Elementary Mathematics</option>
-                            <option value="BUM1223">BUM1223 · Basic Mathematics</option>
-                            <option value="BSP1123">BSP1123 · Physics</option>
+                            <?php foreach ($subjectOptions as $opt): ?>
+                                <option value="<?= htmlspecialchars($opt['value'], ENT_QUOTES, 'UTF-8') ?>">
+                                    <?= htmlspecialchars($opt['label'], ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
                         </select>
                     </label>
 
@@ -412,7 +552,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
                             <tbody id="bkTableBody"></tbody>
                         </table>
                     </div>
-                    <div class="pager" id="bkPager"></div>
+                    <div class="pager" id="bkPager">
+                        <?php
+                        $bkPerPage = 5;
+                        $bkSource = isset($bookings) && is_array($bookings) ? $bookings : [];
+                        $bkTotal = count($bkSource);
+                        $bkTotalPages = max(1, (int) ceil($bkTotal / $bkPerPage));
+                        $bkCurrentPage = 1;
+                        ?>
+                        <span id="bookingsPageIndicator">Page <?= $bkCurrentPage ?> of <?= $bkTotalPages ?></span>
+                        <div class="page-btns" id="bookingsPaginationButtons">
+                            <button type="button" class="page-btn page-arrow" id="bookingsPrevBtn" aria-label="Previous page" <?= $bkCurrentPage <= 1 ? 'disabled' : '' ?>>
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M15 18l-6-6 6-6" />
+                                </svg>
+                            </button>
+                            <span id="bookingsPageNumbers">
+                                <?php for ($p = 1; $p <= $bkTotalPages; $p++): ?>
+                                    <button type="button" class="page-btn<?= $p === $bkCurrentPage ? ' active' : '' ?>" data-page="<?= $p ?>"><?= $p ?></button>
+                                <?php endfor; ?>
+                            </span>
+                            <button type="button" class="page-btn page-arrow" id="bookingsNextBtn" aria-label="Next page" <?= $bkCurrentPage >= $bkTotalPages ? 'disabled' : '' ?>>
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M9 18l6-6-6-6" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
                 </section>
 
                 <aside class="card" id="bkPanel" hidden>
@@ -541,6 +707,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
 
     <script src="../assets/js/tutor.js" defer></script>
     <script>
+        const pad2 = (n) => String(Math.max(0, Number(n) || 0)).padStart(2, '0');
         let bookings = <?= json_encode(array_map(function ($b) {
                             $id          = (int) ($b['booking_id'] ?? 0);
                             $name        = trim((string) ($b['student_name'] ?? 'Student'));
@@ -674,10 +841,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
             const confirmed = bookings.filter((b) => b.grp === 'Confirmed').length;
             const completed = bookings.filter((b) => b.grp === 'Completed').length;
 
-            document.getElementById('statTotal').textContent = String(total);
+            document.getElementById('statTotal').textContent = String(total).padStart(2, '0');
             document.getElementById('statPending').textContent = String(pending).padStart(2, '0');
             document.getElementById('statConfirmed').textContent = String(confirmed).padStart(2, '0');
-            document.getElementById('statCompleted').textContent = String(completed);
+            document.getElementById('statCompleted').textContent = String(completed).padStart(2, '0');
         }
 
         function openPanel(id) {
@@ -953,6 +1120,81 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
         });
 
         refreshAll();
+
+        (function() {
+            const PER_PAGE = 5;
+            let page = 1;
+
+            function getRows() {
+                if (Array.isArray(window.filteredBookings)) return window.filteredBookings;
+                if (Array.isArray(window.bookings)) return window.bookings;
+                return [];
+            }
+
+            function renderSlice() {
+                const tbody = document.getElementById('bkTableBody');
+                const indicator = document.getElementById('bookingsPageIndicator');
+                const nums = document.getElementById('bookingsPageNumbers');
+                const prevBtn = document.getElementById('bookingsPrevBtn');
+                const nextBtn = document.getElementById('bookingsNextBtn');
+                if (!tbody) return;
+
+                const list = getRows();
+                const totalPages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+                if (page > totalPages) page = totalPages;
+                if (page < 1) page = 1;
+
+                if (typeof renderTable === 'function') {
+                    if (typeof currentPage !== 'undefined') currentPage = page;
+                    window.currentPage = page;
+                    renderTable();
+                }
+
+                const trs = Array.from(tbody.querySelectorAll('tr'));
+                const start = (page - 1) * PER_PAGE;
+                const end = start + PER_PAGE;
+                if (trs.length > PER_PAGE) {
+                    trs.forEach((tr, i) => {
+                        tr.style.display = i >= start && i < end ? '' : 'none';
+                    });
+                }
+
+                if (indicator) indicator.textContent = `Page ${page} of ${totalPages}`;
+                if (prevBtn) prevBtn.disabled = page <= 1;
+                if (nextBtn) nextBtn.disabled = page >= totalPages;
+
+                if (nums) {
+                    nums.innerHTML = '';
+                    for (let p = 1; p <= totalPages; p++) {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = `page-btn${p === page ? ' active' : ''}`;
+                        btn.textContent = String(p);
+                        btn.addEventListener('click', () => {
+                            page = p;
+                            renderSlice();
+                        });
+                        nums.appendChild(btn);
+                    }
+                }
+            }
+
+            document.getElementById('bookingsPrevBtn')?.addEventListener('click', () => {
+                if (page > 1) {
+                    page -= 1;
+                    renderSlice();
+                }
+            });
+            document.getElementById('bookingsNextBtn')?.addEventListener('click', () => {
+                const totalPages = Math.max(1, Math.ceil(getRows().length / PER_PAGE));
+                if (page < totalPages) {
+                    page += 1;
+                    renderSlice();
+                }
+            });
+
+            document.addEventListener('DOMContentLoaded', renderSlice);
+        })();
     </script>
 </body>
 
