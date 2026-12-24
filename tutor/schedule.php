@@ -226,6 +226,7 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
+    <link rel="stylesheet" href="../assets/css/tutor-profile.css?v=<?= filemtime(__DIR__ . '/../assets/css/tutor-profile.css') ?>">
     <style>
         .grid.c3 {
             display: grid;
@@ -592,7 +593,6 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
         <header class="top" style="display:flex; align-items:center; justify-content:space_between; gap:16px; width:100%">
             <div style="display:flex; align-items:center; gap:12px; flex:1; min-width:0;">
                 <button class="menu" type="button" aria-label="Menu">☰</button>
-                <input type="search" id="tutorSearch" placeholder="Search subjects, dates, or status...">
             </div>
             <div style="display:flex; align-items:center; gap:14px; flex-shrink:0;">
                 <div class="top-right-tools" style="display:flex; align-items:center;">
@@ -600,6 +600,11 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                         🔔
                         <span class="notif-count">3</span>
                     </button>
+
+                    <?php
+                    require_once __DIR__ . '/../includes/avatar_helper.php';
+                    $avatarUrl = peerlearn_get_avatar_url($tutorId, '../uploads/avatars/');
+                    ?>
 
                     <div class="me">
                         <?php if ($avatarUrl !== null): ?>
@@ -614,8 +619,8 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                             <b>
                                 <?= htmlspecialchars($tutorName) ?>
                             </b><br>
-                            <small>ID:
-                                <?= htmlspecialchars($tutorMatric) ?> · Peer Tutor Active
+                            <small>
+                                <?= htmlspecialchars(preg_replace('/^ID\s*#?\s*/i', 'ID # ', trim((string) $tutorMatric)), ENT_QUOTES, 'UTF-8') ?> • Peer Tutor Active
                             </small>
                         </div>
                     </div>
@@ -635,7 +640,8 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                     $shortName = ucwords(strtolower(implode(' ', array_slice($nameParts, 0, 2))));
 
                     $dbTutorId = trim((string) ($tutorId ?? ($tutorRow['tutor_id'] ?? ($user['tutor_id'] ?? '2'))));
-                    $formattedTutorId = $dbTutorId !== '' ? 'ID#' . $dbTutorId : '';
+                    $cleanTutorId = preg_replace('/^ID\s*#?\s*/i', '', $dbTutorId);
+                    $formattedTutorId = $cleanTutorId !== '' ? 'ID # ' . $cleanTutorId : '';
                     ?>
                     <div style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; background:#ecfdf5; border:1px solid #a7f3d0; font-size:11px; line-height:1.15; color:#166534; white-space:nowrap; flex-shrink:0; margin-left:auto;">
                         <span aria-hidden="true" style="width:6px; height:6px; border-radius:999px; background:#16a34a; display:inline-block; flex-shrink:0;"></span>
@@ -818,7 +824,26 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <?php foreach ($slots as $slot): ?>
+                                        <?php
+                                        $slotPerPage    = 5;
+                                        $slotPage       = max(1, (int) ($_GET['slot_page'] ?? 1));
+                                        $filteredSlots  = array_values(array_filter($slots ?? [], function ($slot) use ($filterStatus, $filterSubject) {
+                                            if (($filterStatus ?? '') !== '' && strtoupper(trim((string) ($slot['status'] ?? ''))) !== strtoupper($filterStatus)) {
+                                                return false;
+                                            }
+                                            if (($filterSubject ?? '') !== '' && (string) ($slot['subject_id'] ?? '') !== (string) $filterSubject) {
+                                                return false;
+                                            }
+                                            return true;
+                                        }));
+                                        $slotTotalCount = count($filteredSlots);
+                                        $slotTotalPages = max(1, (int) ceil($slotTotalCount / $slotPerPage));
+                                        if ($slotPage > $slotTotalPages) {
+                                            $slotPage = $slotTotalPages;
+                                        }
+                                        $pagedSlots = array_slice($filteredSlots, ($slotPage - 1) * $slotPerPage, $slotPerPage);
+                                        ?>
+                                        <?php foreach ($pagedSlots as $slot): ?>
                                             <?php
                                             if ($filterStatus !== '' && strtoupper(trim((string) ($slot['status'] ?? ''))) !== strtoupper($filterStatus)) {
                                                 continue;
@@ -892,7 +917,7 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                                                         <?php if ($stUpper === 'BOOKED'): ?>
                                                             <button
                                                                 type="button"
-                                                                class="btn view-booking-btn"
+                                                                class="btn view-booking-btn slot-action-btn"
                                                                 data-subject="<?= htmlspecialchars($subjLabel !== '' ? $subjLabel : 'Subject #' . (int) $slot['slot_id']) ?>"
                                                                 data-student="<?= htmlspecialchars((string) ($slot['student_name'] ?? 'Student')) ?>"
                                                                 data-student-id="<?= htmlspecialchars((string) ($slot['student_code'] ?? '')) ?>"
@@ -909,37 +934,42 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                                                             $nextStatus = ($stUpper === 'AVAILABLE') ? 'Unavailable' : 'Available';
                                                             $toggleLabel = ($stUpper === 'AVAILABLE') ? 'Mark Unavailable' : 'Mark Available';
                                                             ?>
-                                                            <form method="post" action="schedule.php" style="margin:0;">
+                                                            <form method="post" action="schedule.php" style="margin:0; width:120px;">
                                                                 <input type="hidden" name="action" value="toggle_slot_status">
                                                                 <input type="hidden" name="slot_id" value="<?= (int) $slot['slot_id'] ?>">
-                                                                <input type="hidden" name="new_status" value="<?= htmlspecialchars($nextStatus) ?>">
-                                                                <button
-                                                                    type="submit"
-                                                                    style="background:#fffdf5; color:#b45309; border:1px solid #facc15; border-radius:8px; padding:6px 12px; font-size:13px; font-weight:600; width:138px; text-align:center; cursor:pointer;">
-                                                                    <?= htmlspecialchars($toggleLabel) ?>
+                                                                <input type="hidden" name="new_status" value="<?= htmlspecialchars($nextStatus, ENT_QUOTES, 'UTF-8') ?>">
+                                                                <button type="submit" class="btn danger slot-toggle-btn">
+                                                                    <?= $stUpper === 'AVAILABLE' ? 'Mark<br>Unavailable' : 'Mark<br>Available' ?>
                                                                 </button>
                                                             </form>
                                                         <?php endif; ?>
 
-                                                        <?php if ($stUpper === 'AVAILABLE'): ?>
-                                                            <form method="post" action="schedule.php" style="display:inline;" onsubmit="return confirm('Delete this available slot?');">
-                                                                <input type="hidden" name="action" value="delete_slot">
-                                                                <input type="hidden" name="slot_id" value="<?= (int) $slot['slot_id'] ?>">
-                                                                <button type="submit" class="btn danger">Delete</button>
-                                                            </form>
-                                                        <?php else: ?>
-                                                            <form method="post" action="schedule.php" style="display:inline;" onsubmit="return confirm('Delete this unavailable slot?');">
-                                                                <input type="hidden" name="action" value="delete_slot">
-                                                                <input type="hidden" name="slot_id" value="<?= (int) $slot['slot_id'] ?>">
-                                                                <button type="submit" class="btn danger">Delete</button>
-                                                            </form>
-                                                        <?php endif; ?>
+                                                        <form method="post" action="schedule.php" style="display:inline;" onsubmit="return confirm('Delete this unavailable slot?');">
+                                                            <input type="hidden" name="action" value="delete_slot">
+                                                            <input type="hidden" name="slot_id" value="<?= (int) $slot['slot_id'] ?>">
+                                                            <button type="submit" class="btn danger">Delete</button>
+                                                        </form>
                                                     </div>
                                                 </td>
                                             </tr>
                                         <?php endforeach; ?>
                                     </tbody>
                                 </table>
+                        </div>
+                        <?php
+                        $baseQuery = array_filter([
+                            'filter_status'  => $filterStatus ?? '',
+                            'filter_subject' => $filterSubject ?? '',
+                        ], fn($v) => $v !== '');
+                        ?>
+                        <div class="pager" id="slotPager" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:#64748b;">
+                            <span id="slotsPageIndicator">Page <?= $slotPage ?> of <?= $slotTotalPages ?></span>
+                            <div class="page-btns" id="slotsPaginationButtons">
+                                <?php for ($p = 1; $p <= $slotTotalPages; $p++): ?>
+                                    <?php $url = 'schedule.php?' . http_build_query(array_merge($baseQuery, ['slot_page' => $p])); ?>
+                                    <a class="page-btn<?= $p === $slotPage ? ' active' : '' ?>" href="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"><?= $p ?></a>
+                                <?php endfor; ?>
+                            </div>
                         </div>
                     <?php endif; ?>
                 </section>
