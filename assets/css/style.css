@@ -1,11 +1,15 @@
 :root {
   --blue: #0b63d6;
+  --navy: #0f172a;
   --purple: purple;
   --grey: #6b7a90;
   --line: #e1e7f0;
   --bg: #f4f7fb;
 }
-* {
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -84,7 +88,7 @@ header .logo img {
 /* Card */
 .card {
   width: 100%;
-  max-width: 480px;
+  max-width: 760px;
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -303,7 +307,7 @@ a {
 }
 /* register wizard */
 .card.wide {
-  max-width: 560px;
+  max-width: 760px;
 }
 fieldset {
   border: 0;
@@ -392,5 +396,31 @@ fieldset {
 @media (max-width: 480px) {
   .two {
     grid-template-columns: 1fr;
+  }
+}
+
+#login .two.login-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0 16px;
+}
+
+#login .login-fields-grid .group {
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+#login .login-hint-spacer {
+  visibility: hidden;
+}
+
+@media (max-width: 640px) {
+  #login .two.login-fields-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #login .login-hint-spacer {
+    display: none;
   }
 }

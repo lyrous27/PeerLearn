@@ -301,8 +301,6 @@ if (isset($conn)) {
             <b>STEP 3: DOCUMENT UPLOAD</b>
             <br>Insert files.
           </div>
-          <label class="f">SPM Result Slip (PDF or image)<input type="file" name="spm_slip" placeholder="" required
-              accept=".pdf,image/*"></label>
           <label class="f">Student ID Card (PDF or image)<input type="file" name="student_card" placeholder="" required
               accept=".pdf,image/*"></label>
         </fieldset>

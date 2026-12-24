@@ -51,11 +51,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         rel="stylesheet">
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/login-register-bg.css">
+    <style>
+        .login-register-card {
+            max-width: 760px;
+        }
+
+        #login .two.login-fields-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: start;
+            gap: 0 16px;
+        }
+
+        #login .login-fields-grid .group {
+            margin-bottom: 16px;
+            min-width: 0;
+        }
+
+        #login .login-hint-spacer {
+            visibility: hidden;
+        }
+
+        @media (max-width: 640px) {
+            #login .two.login-fields-grid {
+                grid-template-columns: 1fr;
+            }
+
+            #login .login-hint-spacer {
+                display: none;
+            }
+        }
+    </style>
 </head>
 
 <body>
     <header>
-        <div class=" logo">
+        <div class="logo">
             <img src="assets/images/logo.jpeg" alt="PeerLearn">
         </div>
         <div>UMPSA Peer Tutoring Portal</div>
@@ -84,36 +115,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <p class="sub">Log in to continue your learning journey.</p>
                 <?php if ($error !== ""): ?>
                     <div class="msg">
-                        <?= htmlspecialchars($error) ?>
+                        <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
                     </div>
                 <?php endif; ?>
-                <div class="group">
-                    <label class="field" for="user">Student email or matric number</label>
-                    <div class="input">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="3" y="5" width="18" height="14" rx="2" />
-                            <path d="m3 7 9 6 9-6" />
-                        </svg>
-                        <input id="user" name="user" type="text" placeholder="e.g. nomatric@student.umpsa.edu.my"
-                            required>
-                    </div>
-                    <p class="hint">Use your registered student email.</p>
-                </div>
 
-                <div class="group">
-                    <label class="field" for="pass">Password</label>
-                    <div class="input">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="5" y="11" width="14" height="10" rx="2" />
-                            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                        </svg>
-                        <input id="pass" name="password" type="password" placeholder="Enter your password" required>
-                        <button type="button" class="eye" aria-label="Show or hide password">
+                <div class="two login-fields-grid">
+                    <div class="group">
+                        <label class="field" for="user">Student email or matric number</label>
+                        <div class="input">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
-                                <circle cx="12" cy="12" r="3" />
+                                <rect x="3" y="5" width="18" height="14" rx="2" />
+                                <path d="m3 7 9 6 9-6" />
                             </svg>
-                        </button>
+                            <input id="user" name="user" type="text" placeholder="e.g. nomatric@student.umpsa.edu.my"
+                                required>
+                        </div>
+                        <p class="hint">Use your registered student email.</p>
+                    </div>
+
+                    <div class="group">
+                        <label class="field" for="pass">Password</label>
+                        <div class="input">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="5" y="11" width="14" height="10" rx="2" />
+                                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                            </svg>
+                            <input id="pass" name="password" type="password" placeholder="Enter your password" required>
+                            <button type="button" class="eye" aria-label="Show or hide password">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
+                                    <circle cx="12" cy="12" r="3" />
+                                </svg>
+                            </button>
+                        </div>
+                        <p class="hint login-hint-spacer" aria-hidden="true">&nbsp;</p>
                     </div>
                 </div>
 
