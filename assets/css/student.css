@@ -2469,3 +2469,12 @@ body.student-dashboard {
   place-items: center;
   flex-shrink: 0;
 }
+
+/* Student dashboard header alignment */
+.student-dashboard .top {
+    justify-content: flex-end;
+}
+
+.student-dashboard .top .me {
+    margin-left: auto;
+}
