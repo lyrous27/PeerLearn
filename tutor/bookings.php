@@ -328,6 +328,36 @@ if (isset($conn) && $conn instanceof mysqli) {
             color: #0f172a;
             opacity: 1;
         }
+
+        .stat-icon {
+            width: 34px;
+            height: 34px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            flex-shrink: 0;
+        }
+
+        .stat-icon svg {
+            width: 19px;
+            height: 19px;
+        }
+
+        .stat-icon.blue {
+            background: #eaf2ff;
+            color: #3974d6;
+        }
+
+        .stat-icon.amber {
+            background: #fff5dc;
+            color: #d9a52e;
+        }
+
+        .stat-icon.green {
+            background: #e5f7ef;
+            color: #39a77a;
+        }
     </style>
 </head>
 
@@ -416,7 +446,16 @@ if (isset($conn) && $conn instanceof mysqli) {
 
             <div class="grid c4">
                 <div class="card stat">
-                    <i class="blue">▦</i>
+                    <span class="stat-icon blue">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="5" width="18" height="16" rx="2" />
+                            <path d="M7 3v4M17 3v4M3 10h18" />
+                            <path d="M8 14h2M8 17h2M14 14h2" />
+                            <circle cx="18" cy="18" r="4" fill="#EAF2FF" />
+                            <path d="M18 16v2l1.5 1" />
+                        </svg>
+                    </span>
                     <div>
                         <small>Total Bookings</small>
                         <strong id="statTotal">05</strong>
@@ -425,7 +464,14 @@ if (isset($conn) && $conn instanceof mysqli) {
                 </div>
 
                 <div class="card stat">
-                    <i class="amber">◷</i>
+                    <span class="stat-icon amber">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 7v5h-5" />
+                            <path d="M20 12a8 8 0 1 1-2.3-5.7L20 9" />
+                            <path d="M12 7v5l3 2" />
+                        </svg>
+                    </span>
                     <div>
                         <small>Pending Requests</small>
                         <strong id="statPending">02</strong>
@@ -434,7 +480,14 @@ if (isset($conn) && $conn instanceof mysqli) {
                 </div>
 
                 <div class="card stat">
-                    <i class="green">✓</i>
+                    <span class="stat-icon green">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="3" width="15" height="18" rx="2" />
+                            <path d="M8 8h7M8 12h4" />
+                            <path d="m12 17 2 2 5-5" />
+                        </svg>
+                    </span>
                     <div>
                         <small>Confirmed Bookings</small>
                         <strong id="statConfirmed">01</strong>
@@ -443,7 +496,16 @@ if (isset($conn) && $conn instanceof mysqli) {
                 </div>
 
                 <div class="card stat">
-                    <i class="blue">✓</i>
+                    <span class="stat-icon blue">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="4" width="16" height="18" rx="2" />
+                            <rect x="9" y="2" width="6" height="4" rx="1" />
+                            <path d="m8 11 1.5 1.5L12 10M14 12h3" />
+                            <path d="m8 16 1.5 1.5L12 15" />
+                            <path d="M14 17h3" />
+                        </svg>
+                    </span>
                     <div>
                         <small>Completed Sessions</small>
                         <strong id="statCompleted">01</strong>
