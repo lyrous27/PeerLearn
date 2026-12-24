@@ -648,4 +648,36 @@ footer {
   background: #1668dc;
   color: #fff;
   border-color: #1668dc;
+@media (max-width: 480px) {
+  .top {
+    padding: 0 12px;
+  }
+  .notif-menu {
+    position: fixed;
+    top: 66px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+  .bar-item {
+    width: auto;
+    flex: 1;
+    max-width: 40px;
+  }
+  .bar-item b {
+    font-size: 10px;
+  }
+  .pager-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .status-cell {
+    padding: 8px 0;
+    border-right: 0;
+    border-bottom: 1px solid #eef2f7;
+  }
+  .status-cell:last-child {
+    border-bottom: 0;
+  }
+}
 }

@@ -51,6 +51,8 @@ $minDate = date('Y-m-d', strtotime('+1 day'));
 
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <title>Offer a Slot -- PeerLearn</title>
   <style>
     body {

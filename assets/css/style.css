@@ -422,5 +422,27 @@ fieldset {
 
   #login .login-hint-spacer {
     display: none;
+@media (max-width: 480px) {
+  .row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .wizard {
+    grid-template-columns: 1fr;
+  }
+  .wnav {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .wnav button,
+  .wnav .btn {
+    width: 100%;
+  }
+  .logo img {
+    max-height: 44px;
+  }
+  header {
+    padding: 0 12px;
   }
 }
+  }}

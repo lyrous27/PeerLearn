@@ -869,3 +869,18 @@ header.top {
   font-size: 13px;
   white-space: nowrap;
 }
+
+@media (max-width: 700px) {
+  .cal,
+  .week-prev {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quota {
+    min-width: 0;
+    width: 100%;
+  }
+  .guide-figma,
+  .feed-figma li {
+    flex-wrap: wrap;
+  }
+}

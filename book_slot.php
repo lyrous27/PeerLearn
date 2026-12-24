@@ -31,6 +31,7 @@ $bookedId = isset($_GET['booked']) ? (int) $_GET['booked'] : 0;
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Book a Session -- PeerLearn</title>
   <style>
     body  { font-family: system-ui, sans-serif; margin: 40px; color: #222; }
