@@ -1,85 +1,267 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once __DIR__ . '/../config/db.php';
 
-if (!isset($_SESSION['user_id'])) {
-    header("Location: ../login.php");
+if (empty($_SESSION['user_id'])) {
+    header('Location: ../login.php');
     exit();
 }
 
-$userId = (int) $_SESSION['user_id'];
-$stmt = $conn->prepare("SELECT role FROM user_profiles WHERE user_id = ?");
-$stmt->bind_param("i", $userId);
-$stmt->execute();
-$profile = $stmt->get_result()->fetch_assoc();
-$stmt->close();
-
-$role = strtolower(trim($profile['role'] ?? ($_SESSION['role'] ?? '')));
-
-if ($role !== 'admin') {
-    if ($role === 'tutor') {
-        header("Location: ../tutor/dashboard.php");
-        exit();
-    }
-    if ($role === 'student') {
-        header("Location: ../student/dashboard.php");
-        exit();
-    }
-    header("Location: ../login.php");
-    exit();
-}
-
-function admin_count(mysqli $conn, string $sql): int
+function adminDashEscape($value): string
 {
-    try {
-        $res = @mysqli_query($conn, $sql);
-        if (!$res) {
-            return 0;
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function adminDashInitials(string $name): string
+{
+    $parts = preg_split('/\s+/', trim($name), -1, PREG_SPLIT_NO_EMPTY);
+    if (!$parts) {
+        return 'ST';
+    }
+    $first = $parts[0];
+    $last = count($parts) > 1 ? $parts[count($parts) - 1] : '';
+    if (function_exists('mb_substr')) {
+        return mb_strtoupper(mb_substr($first, 0, 1) . mb_substr($last, 0, 1), 'UTF-8');
+    }
+    return strtoupper(substr($first, 0, 1) . substr($last, 0, 1));
+}
+
+function adminDashStatusLabel($status): string
+{
+    $status = trim((string) $status);
+    return $status === '' ? 'Unknown' : ucwords(strtolower(str_replace('_', ' ', $status)));
+}
+
+function adminDashStatusTag($status): string
+{
+    switch (strtoupper(trim((string) $status))) {
+        case 'CONFIRMED':
+            return 'green';
+        case 'COMPLETED':
+            return 'blue';
+        case 'CANCELLED':
+        case 'REJECTED':
+        case 'DECLINED':
+            return 'red';
+        default:
+            return 'amber';
+    }
+}
+
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+try {
+    
+    $userId = (int) $_SESSION['user_id'];
+    $stmt = $conn->prepare("
+        SELECT role, full_name, status
+        FROM user_profiles
+        WHERE user_id = ?
+        LIMIT 1
+    ");
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $profile = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    $role = strtolower(trim((string) ($profile['role'] ?? '')));
+    if ($role !== 'admin') {
+        if ($role === 'tutor') {
+            header('Location: ../tutor/dashboard.php');
+        } elseif ($role === 'student') {
+            header('Location: ../student/dashboard.php');
+        } else {
+            header('Location: ../login.php');
         }
-        $row = mysqli_fetch_row($res);
-        mysqli_free_result($res);
-        return isset($row[0]) ? (int) $row[0] : 0;
-    } catch (mysqli_sql_exception $e) {
-        return 0;
+        exit();
     }
-}
+    if (strtoupper(trim((string) ($profile['status'] ?? ''))) !== 'ACTIVE') {
+        http_response_code(403);
+        exit('Your administrator account is not active.');
+    }
+    $dashboardAdminName = trim((string) ($profile['full_name'] ?? '')) ?: 'Administrator';
 
-$dbUsers = admin_count($conn, "SELECT COUNT(*) FROM user_profiles");
-$dbStudents = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'student'");
-$dbTutors = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'tutor'");
-$dbAdmins = admin_count($conn, "SELECT COUNT(*) FROM user_profiles WHERE LOWER(TRIM(COALESCE(role, ''))) = 'admin'");
-if ($dbAdmins === 0) {
-    $dbAdmins = admin_count($conn, "SELECT COUNT(*) FROM admin");
-}
-if ($dbTutors === 0) {
-    $dbTutors = admin_count($conn, "SELECT COUNT(*) FROM tutor");
-}
-$dbBookings = admin_count($conn, "SELECT COUNT(*) FROM booking_attendance");
+   
+    $userSql = <<<'SQL'
+SELECT COUNT(*) AS total_users,
+       SUM(CASE WHEN UPPER(TRIM(role)) = 'STUDENT' THEN 1 ELSE 0 END) AS total_students,
+       SUM(CASE WHEN UPPER(TRIM(role)) = 'STUDENT'
+                 AND UPPER(TRIM(status)) = 'ACTIVE' THEN 1 ELSE 0 END) AS active_students,
+       SUM(CASE WHEN UPPER(TRIM(role)) = 'TUTOR' THEN 1 ELSE 0 END) AS total_tutors,
+       SUM(CASE WHEN UPPER(TRIM(role)) = 'TUTOR'
+                 AND UPPER(TRIM(status)) = 'ACTIVE' THEN 1 ELSE 0 END) AS active_tutors
+FROM user_profiles
+SQL;
+    $userStats = $conn->query($userSql)->fetch_assoc();
+    $dbUsers = (int) ($userStats['total_users'] ?? 0);
+    $dbStudents = (int) ($userStats['total_students'] ?? 0);
+    $activeStudents = (int) ($userStats['active_students'] ?? 0);
+    $dbTutors = (int) ($userStats['total_tutors'] ?? 0);
+    $activeTutors = (int) ($userStats['active_tutors'] ?? 0);
+    $activeRate = $dbStudents > 0
+        ? number_format($activeStudents * 100 / $dbStudents, 1) . '% active'
+        : 'No registered students';
 
-$weekly = [
-    ['w' => 'W1', 'c' => 5],
-    ['w' => 'W2', 'c' => 7],
-    ['w' => 'W3', 'c' => 6],
-    ['w' => 'W4', 'c' => 9],
-    ['w' => 'W5', 'c' => 8],
-    ['w' => 'W6', 'c' => 13],
-];
+   
+    $statusCounts = ['PENDING' => 0, 'CONFIRMED' => 0, 'COMPLETED' => 0, 'CANCELLED' => 0];
+    $statusSql = <<<'SQL'
+SELECT UPPER(TRIM(booking_status)) AS booking_state, COUNT(*) AS total
+FROM booking_attendance
+GROUP BY UPPER(TRIM(booking_status))
+SQL;
+    $statusResult = $conn->query($statusSql);
+    $dbBookings = 0;
+    while ($row = $statusResult->fetch_assoc()) {
+        $state = $row['booking_state'] ?: 'UNKNOWN';
+        $statusCounts[$state] = ($statusCounts[$state] ?? 0) + (int) $row['total'];
+        $dbBookings += (int) $row['total'];
+    }
+    $statusResult->free();
 
-$sessions = [
-    ['id' => 'PL-2026-048', 'name' => 'Nurul Aina Binti Ahmad', 'matric' => 'CA22042', 'sub' => 'Elementary Mathematics', 'code' => 'BUM1113', 'date' => '10 Nov 2026', 'time' => '10:00 AM – 11:30 AM', 'status' => 'Pending', 'tag' => 'amber'],
-    ['id' => 'PL-2026-047', 'name' => 'Ahmad Danial', 'matric' => 'CB21045', 'sub' => 'Physics', 'code' => 'BSP1123', 'date' => '9 Nov 2026', 'time' => '2:00 PM – 3:30 PM', 'status' => 'Confirmed', 'tag' => 'green'],
-    ['id' => 'PL-2026-046', 'name' => 'Siti Sarah', 'matric' => 'CA22018', 'sub' => 'Basic Mathematics', 'code' => 'BUM1223', 'date' => '8 Nov 2026', 'time' => '4:00 PM – 5:00 PM', 'status' => 'Completed', 'tag' => 'blue'],
-    ['id' => 'PL-2026-045', 'name' => 'Nur Izzati', 'matric' => 'CB21087', 'sub' => 'Elementary Mathematics', 'code' => 'BUM1113', 'date' => '7 Nov 2026', 'time' => '10:00 AM – 11:30 AM', 'status' => 'Cancelled', 'tag' => 'red'],
-    ['id' => 'PL-2026-044', 'name' => 'Farah Nadia', 'matric' => 'CB22081', 'sub' => 'Basic Mathematics', 'code' => 'BUM1223', 'date' => '6 Nov 2026', 'time' => '1:00 PM – 2:30 PM', 'status' => 'Completed', 'tag' => 'blue'],
-    ['id' => 'PL-2026-043', 'name' => 'Adam Firdaus', 'matric' => 'CB23206', 'sub' => 'Physics', 'code' => 'BSP1123', 'date' => '5 Nov 2026', 'time' => '3:00 PM – 4:30 PM', 'status' => 'Confirmed', 'tag' => 'green'],
-];
+   
+    $todayRow = $conn->query('SELECT CURRENT_DATE() AS today')->fetch_assoc();
+    $today = new DateTimeImmutable($todayRow['today']);
+    $currentMonday = $today->modify('monday this week');
+    $firstMonday = $currentMonday->modify('-5 weeks');
+    $lastSunday = $currentMonday->modify('+6 days');
+    $rangeStart = $firstMonday->format('Y-m-d');
+    $rangeEnd = $lastSunday->format('Y-m-d');
 
-function initials_from_name(string $name): string
-{
-    $parts = preg_split('/\s+/', trim($name)) ?: ['U'];
-    $first = substr($parts[0], 0, 1);
-    $last = count($parts) > 1 ? substr($parts[count($parts) - 1], 0, 1) : '';
-    return strtoupper($first . $last);
+    $weekly = [];
+    for ($i = 0; $i < 6; $i++) {
+        $start = $firstMonday->modify('+' . $i . ' weeks');
+        $end = $start->modify('+6 days');
+        $weekly[] = [
+            'w' => 'W' . ($i + 1),
+            'c' => 0,
+            'start' => $start->format('Y-m-d'),
+            'end' => $end->format('Y-m-d'),
+            'label' => $start->format('d M') . ' – ' . $end->format('d M'),
+        ];
+    }
+
+    $weeklySql = <<<'SQL'
+SELECT st.date AS session_date, COUNT(*) AS total
+FROM booking_attendance ba
+INNER JOIN subject_timeslots st ON st.slot_id = ba.slot_id
+WHERE st.date BETWEEN ? AND ?
+GROUP BY st.date
+SQL;
+    $stmt = $conn->prepare($weeklySql);
+    $stmt->bind_param('ss', $rangeStart, $rangeEnd);
+    $stmt->execute();
+    $weeklyResult = $stmt->get_result();
+    while ($row = $weeklyResult->fetch_assoc()) {
+        foreach ($weekly as &$week) {
+            if ($row['session_date'] >= $week['start'] && $row['session_date'] <= $week['end']) {
+                $week['c'] += (int) $row['total'];
+                break;
+            }
+        }
+        unset($week);
+    }
+    $stmt->close();
+
+    $periodTotal = array_sum(array_column($weekly, 'c'));
+    $maxWeek = max(1, max(array_column($weekly, 'c')));
+    $weekChange = $weekly[5]['c'] - $weekly[4]['c'];
+    $weekChangeText = sprintf('%+d', $weekChange) . ' vs W5';
+    $weekChangeTag = $weekChange > 0 ? 'green' : ($weekChange < 0 ? 'red' : '');
+    if ($weekly[0]['c'] > 0) {
+        $growth = ($weekly[5]['c'] - $weekly[0]['c']) / $weekly[0]['c'] * 100;
+        $growthText = sprintf('%+.1f%%', $growth) . ' vs W1';
+        $growthTag = $growth > 0 ? 'green' : ($growth < 0 ? 'red' : '');
+    } else {
+        $growthText = $weekly[5]['c'] . ' in W6';
+        $growthTag = '';
+    }
+
+   
+    $sessionsSql = <<<'SQL'
+SELECT u.full_name AS student_name, u.matric_no,
+       t.full_name AS tutor_name,
+       s.subject_name, s.subject_code,
+       st.date AS session_date, st.time AS start_time, st.end_time, st.venue,
+       ba.booking_status, ba.attendance_status, ba.payment_status
+FROM booking_attendance ba
+INNER JOIN user_profiles u ON u.user_id = ba.student_id
+INNER JOIN subject_timeslots st ON st.slot_id = ba.slot_id
+INNER JOIN subject s ON s.subject_id = st.subject_id
+LEFT JOIN user_profiles t ON t.user_id = st.tutor_id
+ORDER BY st.date DESC, st.time DESC, u.full_name ASC, s.subject_code ASC
+LIMIT 50
+SQL;
+    $sessions = $conn->query($sessionsSql)->fetch_all(MYSQLI_ASSOC);
+    foreach ($sessions as &$session) {
+        $session['student_name'] = trim((string) ($session['student_name'] ?? '')) ?: 'Student';
+        $session['date_label'] = date('d M Y', strtotime($session['session_date']));
+        $session['time_label'] = date('g:i A', strtotime($session['start_time']));
+        if (!empty($session['end_time'])) {
+            $session['time_label'] .= ' – ' . date('g:i A', strtotime($session['end_time']));
+        }
+    }
+    unset($session);
+
+   
+    $activitySql = <<<'SQL'
+SELECT event_type, event_title, detail_name, detail_subject, event_at
+FROM (
+    SELECT 'feedback' AS event_type,
+           'Feedback submitted' AS event_title,
+           COALESCE(NULLIF(u.full_name, ''), 'Student') AS detail_name,
+           s.subject_name AS detail_subject,
+           f.timestamps AS event_at
+    FROM feedback_report f
+    INNER JOIN booking_attendance ba ON ba.booking_id = f.booking_id
+    INNER JOIN user_profiles u ON u.user_id = ba.student_id
+    INNER JOIN subject_timeslots st ON st.slot_id = ba.slot_id
+    INNER JOIN subject s ON s.subject_id = st.subject_id
+
+    UNION ALL
+
+    SELECT 'material', 'Learning material recorded',
+           lm.title, s.subject_name, lm.created_at
+    FROM learning_materials lm
+    INNER JOIN subject s ON s.subject_id = lm.subject_id
+
+    UNION ALL
+
+    SELECT 'checkin', 'Attendance check-in recorded',
+           COALESCE(NULLIF(u.full_name, ''), 'Student'), s.subject_name, ba.checked_in_at
+    FROM booking_attendance ba
+    INNER JOIN user_profiles u ON u.user_id = ba.student_id
+    INNER JOIN subject_timeslots st ON st.slot_id = ba.slot_id
+    INNER JOIN subject s ON s.subject_id = st.subject_id
+    WHERE ba.checked_in_at IS NOT NULL
+
+    UNION ALL
+
+    SELECT 'checkout', 'Attendance check-out recorded',
+           COALESCE(NULLIF(u.full_name, ''), 'Student'), s.subject_name, ba.checked_out_at
+    FROM booking_attendance ba
+    INNER JOIN user_profiles u ON u.user_id = ba.student_id
+    INNER JOIN subject_timeslots st ON st.slot_id = ba.slot_id
+    INNER JOIN subject s ON s.subject_id = st.subject_id
+    WHERE ba.checked_out_at IS NOT NULL
+
+    UNION ALL
+
+    SELECT 'tutor', 'Tutor record created',
+           full_name, 'Tutor account', created_at
+    FROM tutor
+) AS recent_activity
+WHERE event_at IS NOT NULL AND event_at <= CURRENT_TIMESTAMP
+ORDER BY event_at DESC
+LIMIT 4
+SQL;
+    $activities = $conn->query($activitySql)->fetch_all(MYSQLI_ASSOC);
+
+} catch (Throwable $e) {
+    error_log('PeerLearn admin dashboard: ' . $e->getMessage());
+    http_response_code(500);
+    exit('Unable to load the admin dashboard. Please check the database connection and schema.');
 }
 ?>
 <!DOCTYPE html>
@@ -93,23 +275,44 @@ function initials_from_name(string $name): string
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin.css">
+    <style>
+        .admin-dashboard .dash-row[hidden],
+        .admin-dashboard .dash-empty-row[hidden] { display: none !important; }
+        .admin-dashboard .dashboard-inspect { border: 0; margin: auto; max-height: 90vh; overflow-y: auto; }
+        .admin-dashboard .dashboard-inspect::backdrop { background: rgba(13, 45, 88, .45); }
+        .admin-dashboard .dashboard-inspect .list b { overflow-wrap: anywhere; text-align: right; }
+        .admin-dashboard .status-heading { display: block; margin-bottom: 6px; }
+        @media print {
+            .admin-dashboard .side, .admin-dashboard .top,
+            .admin-dashboard .btn, .admin-dashboard .pager-bar,
+            .admin-dashboard .dashboard-inspect { display: none !important; }
+            .admin-dashboard .wrap { margin: 0; }
+            .admin-dashboard main { max-width: none; padding: 0; }
+            .admin-dashboard .scroll { overflow: visible; }
+            .admin-dashboard .bar-fill, .admin-dashboard .tag {
+                print-color-adjust: exact;
+                -webkit-print-color-adjust: exact;
+            }
+            .admin-dashboard .dash-row[hidden] { display: table-row !important; }
+        }
+    </style>
 </head>
 
-<body>
-    <?php include '../includes/admin_sidebar.php'; ?>
+<body class="admin-dashboard">
+    <?php include __DIR__ . '/../includes/admin_sidebar.php'; ?>
 
     <div class="wrap">
-        <?php include '../includes/admin_header.php'; ?>
+        <?php include __DIR__ . '/../includes/admin_header.php'; ?>
 
         <main>
             <div class="title">
                 <div>
                     <small class="eyebrow">ADMIN PORTAL · SYSTEM OVERVIEW</small>
                     <h1>Admin Dashboard</h1>
-                    <p>Welcome Back, Administrator! Overview of peer tutoring performance and activity.</p>
+                    <p>Welcome back, <?= adminDashEscape($dashboardAdminName) ?>! Overview of peer tutoring performance and activity.</p>
                 </div>
                 <div class="title-actions">
-                    <span class="tag green">● All systems operational</span>
+                    <span class="tag green">● Database connected</span>
                     <button type="button" class="btn" onclick="window.print()">⬆ Export Report</button>
                 </div>
             </div>
@@ -129,8 +332,8 @@ function initials_from_name(string $name): string
                     <div>
                         <small>Total Students</small>
                         <strong><?= $dbStudents ?></strong>
-                        <small>Active Undergraduates</small>
-                        <div class="stat-meta"><span class="stat-pill green">98.5% active</span></div>
+                        <small><?= $activeStudents ?> active students</small>
+                        <div class="stat-meta"><span class="stat-pill green"><?= adminDashEscape($activeRate) ?></span></div>
                     </div>
                 </div>
                 <div class="card stat">
@@ -138,8 +341,8 @@ function initials_from_name(string $name): string
                     <div>
                         <small>Peer Tutors</small>
                         <strong><?= str_pad((string) $dbTutors, 2, '0', STR_PAD_LEFT) ?></strong>
-                        <small>Single-Tutor Scheme</small>
-                        <div class="stat-meta"><span class="stat-pill">PT2024-001</span></div>
+                        <small>Registered tutor accounts</small>
+                        <div class="stat-meta"><span class="stat-pill"><?= $activeTutors ?> active</span></div>
                     </div>
                 </div>
                 <div class="card stat">
@@ -147,8 +350,8 @@ function initials_from_name(string $name): string
                     <div>
                         <small>Total Bookings</small>
                         <strong><?= $dbBookings ?></strong>
-                        <small>Sem 1 Cumulative</small>
-                        <div class="stat-meta"><span class="stat-pill green">+13 in W6</span></div>
+                        <small>All recorded bookings</small>
+                        <div class="stat-meta"><span class="stat-pill <?= adminDashEscape($weekChangeTag) ?>"><?= adminDashEscape($weekChangeText) ?></span></div>
                     </div>
                 </div>
             </div>
@@ -159,102 +362,73 @@ function initials_from_name(string $name): string
                         <div>
                             <small class="eyebrow">WEEKLY SESSION METRICS</small>
                             <h2>Booking Volume &amp; Status</h2>
+                            <small><?= adminDashEscape($firstMonday->format('d M Y') . ' – ' . $lastSunday->format('d M Y')) ?> · By scheduled date</small>
                         </div>
-                        <span class="tag">Semester 1 · 2026/2027</span>
+                        <span class="tag">Last 6 weeks</span>
                     </div>
 
                     <div class="chart-summary">
                         <div>
-                            <small>Total this semester</small>
-                            <strong><?= $dbBookings ?> sessions</strong>
+                            <small>Total for this period</small>
+                            <strong><?= $periodTotal ?> bookings</strong>
                         </div>
-                        <span class="tag green">↗ 62.5% growth since W1</span>
+                        <span class="tag <?= adminDashEscape($growthTag) ?>"><?= adminDashEscape($growthText) ?></span>
                     </div>
 
                     <div class="bar-chart">
                         <?php foreach ($weekly as $item): ?>
-                            <div class="bar-item">
-                                <b><?= (int) $item['c'] ?></b>
-                                <div class="bar-fill" style="height: <?= ((int) $item['c'] / 14) * 135 ?>px;"></div>
-                                <small><?= htmlspecialchars($item['w']) ?></small>
+                            <div class="bar-item" title="<?= adminDashEscape($item['label']) ?>">
+                                <b><?= $item['c'] ?></b>
+                                <div class="bar-fill" style="height: <?= (int) round($item['c'] / $maxWeek * 135) ?>px;"></div>
+                                <small><?= adminDashEscape($item['w']) ?></small>
                             </div>
                         <?php endforeach; ?>
                     </div>
 
+                    <small class="status-heading">All recorded booking statuses</small>
                     <div class="status-strip">
-                        <div class="status-cell">
-                            <span class="tag amber">● Pending</span>
-                            <b>03</b>
-                        </div>
-                        <div class="status-cell">
-                            <span class="tag green">● Confirmed</span>
-                            <b>08</b>
-                        </div>
-                        <div class="status-cell">
-                            <span class="tag blue">● Completed</span>
-                            <b>32</b>
-                        </div>
-                        <div class="status-cell">
-                            <span class="tag red">● Cancelled</span>
-                            <b>05</b>
-                        </div>
+                        <?php foreach ($statusCounts as $state => $count): ?>
+                            <div class="status-cell">
+                                <span class="tag <?= adminDashEscape(adminDashStatusTag($state)) ?>">● <?= adminDashEscape(adminDashStatusLabel($state)) ?></span>
+                                <b><?= str_pad((string) $count, 2, '0', STR_PAD_LEFT) ?></b>
+                            </div>
+                        <?php endforeach; ?>
                     </div>
                 </section>
 
                 <section class="card">
                     <div class="card-h">
                         <div>
-                            <small class="eyebrow">REAL-TIME LOG</small>
+                            <small class="eyebrow">RECENT DATABASE ACTIVITY</small>
                             <h2>System Audit &amp; Activity Feed</h2>
                         </div>
-                        <span class="tag green">● Live</span>
+                        <span class="tag green">Updated on load</span>
                     </div>
 
                     <ul class="audit-list">
-                        <li class="audit-item">
-                            <div class="audit-left">
-                                <span class="audit-ico ok">✓</span>
-                                <div>
-                                    <b>Tutoring session marked as completed</b><br>
-                                    <small>PL-2026-046 · Siti Sarah · Basic Mathematics (BUM1223)</small>
+                        <?php if (!$activities): ?>
+                            <li class="audit-item"><small>No timestamped activity recorded yet.</small></li>
+                        <?php endif; ?>
+                        <?php foreach ($activities as $activity): ?>
+                            <?php
+                            $isAttendance = in_array($activity['event_type'], ['checkin', 'checkout'], true);
+                            $icon = $isAttendance ? '✓' : ($activity['event_type'] === 'tutor' ? '☺' : '▤');
+                            ?>
+                            <li class="audit-item">
+                                <div class="audit-left">
+                                    <span class="audit-ico<?= $isAttendance ? ' ok' : '' ?>"><?= $icon ?></span>
+                                    <div>
+                                        <b><?= adminDashEscape($activity['event_title']) ?></b><br>
+                                        <small><?= adminDashEscape($activity['detail_name']) ?> · <?= adminDashEscape($activity['detail_subject']) ?></small>
+                                    </div>
                                 </div>
-                            </div>
-                            <span class="audit-time">Today, 11:42 AM</span>
-                        </li>
-                        <li class="audit-item">
-                            <div class="audit-left">
-                                <span class="audit-ico">☺</span>
-                                <div>
-                                    <b>Peer tutor account approved</b><br>
-                                    <small>Muhammad Faris Bin Hasbullah · PT2024-001</small>
-                                </div>
-                            </div>
-                            <span class="audit-time">Today, 9:18 AM</span>
-                        </li>
-                        <li class="audit-item">
-                            <div class="audit-left">
-                                <span class="audit-ico">♙</span>
-                                <div>
-                                    <b>New student account created</b><br>
-                                    <small>Nurul Aina Binti Ahmad · CA22042 · Active undergraduate</small>
-                                </div>
-                            </div>
-                            <span class="audit-time">Yesterday, 4:05 PM</span>
-                        </li>
-                        <li class="audit-item">
-                            <div class="audit-left">
-                                <span class="audit-ico warn">✕</span>
-                                <div>
-                                    <b>Booking cancelled by student</b><br>
-                                    <small>PL-2026-045 · Elementary Mathematics (BUM1113)</small>
-                                </div>
-                            </div>
-                            <span class="audit-time">Yesterday, 2:34 PM</span>
-                        </li>
+                                <span class="audit-time"><?= adminDashEscape(date('d M Y, g:i A', strtotime($activity['event_at']))) ?></span>
+                            </li>
+                        <?php endforeach; ?>
                     </ul>
 
                     <div class="audit-footer">
-                        <a href="reports.php">View Complete Audit Trail ›</a>
+                        <a href="reports.php">View Reports &amp; Analytics ›</a>
                     </div>
                 </section>
             </div>
@@ -263,17 +437,18 @@ function initials_from_name(string $name): string
                 <div class="card-h">
                     <div>
                         <small class="eyebrow">LATEST SYSTEM RECORDS</small>
-                        <h2>Recent Tutoring Sessions &amp; User Activity</h2>
+                        <h2>Recent Tutoring Sessions</h2>
+                        <small>Ordered by scheduled date · latest 50 bookings</small>
                     </div>
                 </div>
 
                 <div class="scroll">
-                    <table id="dashTable">
+                    <table class="dash-table">
                         <thead>
                             <tr>
-                                <th>Session ID</th>
                                 <th>Student Name</th>
                                 <th>Matric</th>
+                                <th>Peer Tutor</th>
                                 <th>Subject / Code</th>
                                 <th>Date &amp; Time</th>
                                 <th>Status</th>
@@ -282,36 +457,40 @@ function initials_from_name(string $name): string
                         </thead>
                         <tbody>
                             <?php foreach ($sessions as $s): ?>
-                                <tr class="dash-row">
-                                    <td><a
-                                            href="bookings.php?id=<?= urlencode($s['id']) ?>"><?= htmlspecialchars($s['id']) ?></a>
-                                    </td>
+                                <tr class="dash-row"
+                                    data-student="<?= adminDashEscape($s['student_name']) ?>"
+                                    data-matric="<?= adminDashEscape($s['matric_no'] ?: '—') ?>"
+                                    data-tutor="<?= adminDashEscape($s['tutor_name'] ?: '—') ?>"
+                                    data-subject="<?= adminDashEscape($s['subject_name'] . ' (' . $s['subject_code'] . ')') ?>"
+                                    data-schedule="<?= adminDashEscape($s['date_label'] . ' · ' . $s['time_label']) ?>"
+                                    data-venue="<?= adminDashEscape($s['venue'] ?: '—') ?>"
+                                    data-status="<?= adminDashEscape(adminDashStatusLabel($s['booking_status'])) ?>"
+                                    data-attendance="<?= adminDashEscape(adminDashStatusLabel($s['attendance_status'])) ?>"
+                                    data-payment="<?= adminDashEscape(adminDashStatusLabel($s['payment_status'])) ?>">
                                     <td>
                                         <div class="stu-cell">
-                                            <span
-                                                class="stu-av"><?= htmlspecialchars(initials_from_name($s['name'])) ?></span>
-                                            <b><?= htmlspecialchars($s['name']) ?></b>
+                                            <span class="stu-av"><?= adminDashEscape(adminDashInitials($s['student_name'])) ?></span>
+                                            <b><?= adminDashEscape($s['student_name']) ?></b>
                                         </div>
                                     </td>
-                                    <td><?= htmlspecialchars($s['matric']) ?></td>
-                                    <td><b><?= htmlspecialchars($s['sub']) ?></b><br><small><?= htmlspecialchars($s['code']) ?></small>
-                                    </td>
-                                    <td><?= htmlspecialchars($s['date']) ?><br><small><?= htmlspecialchars($s['time']) ?></small>
-                                    </td>
-                                    <td><span class="tag <?= htmlspecialchars($s['tag']) ?>">●
-                                            <?= htmlspecialchars($s['status']) ?></span></td>
-                                    <td><button type="button" class="btn ghost"
-                                            onclick="showToast('Inspecting <?= htmlspecialchars($s['id'], ENT_QUOTES) ?>')">Inspect</button>
-                                    </td>
+                                    <td><?= adminDashEscape($s['matric_no'] ?: '—') ?></td>
+                                    <td><?= adminDashEscape($s['tutor_name'] ?: '—') ?></td>
+                                    <td><b><?= adminDashEscape($s['subject_name']) ?></b><br><small><?= adminDashEscape($s['subject_code']) ?></small></td>
+                                    <td><?= adminDashEscape($s['date_label']) ?><br><small><?= adminDashEscape($s['time_label']) ?></small></td>
+                                    <td><span class="tag <?= adminDashEscape(adminDashStatusTag($s['booking_status'])) ?>">● <?= adminDashEscape(adminDashStatusLabel($s['booking_status'])) ?></span></td>
+                                    <td><button type="button" class="btn ghost dash-inspect-button">Inspect</button></td>
                                 </tr>
                             <?php endforeach; ?>
+                            <tr class="dash-empty-row"<?= $sessions ? ' hidden' : '' ?>>
+                                <td colspan="7">No tutoring sessions found.</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
 
                 <div class="pager-bar">
-                    <span id="pagerInfo">Showing 1–4 of <?= count($sessions) ?> records</span>
-                    <div class="pager-btns" id="pagerBtns"></div>
+                    <span class="dash-pager-info">Showing <?= $sessions ? '1–' . min(4, count($sessions)) : '0' ?> of <?= count($sessions) ?> records</span>
+                    <div class="pager-btns dash-pager-buttons"></div>
                 </div>
             </section>
 
@@ -319,81 +498,106 @@ function initials_from_name(string $name): string
         </main>
     </div>
 
-    <div class="toast" id="toast" role="status"></div>
+    <dialog class="modal-card dashboard-inspect" aria-label="Tutoring session details">
+        <div class="card-h">
+            <h2>Tutoring Session Details</h2>
+            <button type="button" class="btn ghost dash-close-inspect" aria-label="Close details">✕</button>
+        </div>
+        <ul class="list dash-inspect-details"></ul>
+        <form method="dialog" class="actions">
+            <button class="btn" type="submit">Close</button>
+        </form>
+    </dialog>
+
     <script>
         (function () {
-            const rows = Array.from(document.querySelectorAll('#dashTable tbody tr.dash-row'));
+            const root = document.querySelector('.admin-dashboard');
+            const rows = Array.from(root.querySelectorAll('.dash-table tbody .dash-row'));
+            const emptyRow = root.querySelector('.dash-empty-row');
+            const infoEl = root.querySelector('.dash-pager-info');
+            const btnsEl = root.querySelector('.dash-pager-buttons');
+            const search = root.querySelector('.top input[type="search"]');
             const perPage = 4;
-            const totalPages = Math.max(1, Math.ceil(rows.length / perPage));
-            let currentPage = 1;
-
-            const infoEl = document.getElementById('pagerInfo');
-            const btnsEl = document.getElementById('pagerBtns');
+            let filtered = rows.slice();
 
             function renderPage(page) {
-                currentPage = Math.min(Math.max(1, page), totalPages);
+                const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+                const currentPage = Math.min(Math.max(1, page), totalPages);
                 const start = (currentPage - 1) * perPage;
-                const end = start + perPage;
+                const end = Math.min(start + perPage, filtered.length);
+                const visibleRows = new Set(filtered.slice(start, end));
+                rows.forEach(row => { row.hidden = !visibleRows.has(row); });
+                emptyRow.hidden = filtered.length > 0;
+                infoEl.textContent = filtered.length
+                    ? 'Showing ' + (start + 1) + '–' + end + ' of ' + filtered.length + ' records'
+                    : 'Showing 0 of 0 records';
 
-                rows.forEach((row, idx) => {
-                    row.style.display = (idx >= start && idx < end) ? '' : 'none';
-                });
+                btnsEl.replaceChildren();
 
-                const shownStart = rows.length ? start + 1 : 0;
-                const shownEnd = Math.min(end, rows.length);
-                if (infoEl) {
-                    infoEl.textContent = `Showing ${shownStart}–${shownEnd} of ${rows.length} records`;
+                function pageButton(label, target, disabled, active) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'pager-btn' + (active ? ' on' : '');
+                    button.textContent = label;
+                    button.disabled = disabled;
+                    if (active) button.setAttribute('aria-current', 'page');
+                    button.addEventListener('click', () => renderPage(target));
+                    btnsEl.appendChild(button);
                 }
 
-                if (!btnsEl) return;
-                btnsEl.innerHTML = '';
-
-                const prev = document.createElement('button');
-                prev.type = 'button';
-                prev.className = 'pager-btn';
-                prev.textContent = '‹';
-                prev.disabled = currentPage === 1;
-                prev.onclick = () => renderPage(currentPage - 1);
-                btnsEl.appendChild(prev);
-
+                pageButton('‹', currentPage - 1, currentPage === 1, false);
                 for (let i = 1; i <= totalPages; i++) {
-                    const b = document.createElement('button');
-                    b.type = 'button';
-                    b.className = 'pager-btn' + (i === currentPage ? ' on' : '');
-                    b.textContent = String(i);
-                    b.onclick = () => renderPage(i);
-                    btnsEl.appendChild(b);
+                    pageButton(String(i), i, false, i === currentPage);
                 }
+                pageButton('›', currentPage + 1, currentPage === totalPages, false);
+            }
 
-                const next = document.createElement('button');
-                next.type = 'button';
-                next.className = 'pager-btn';
-                next.textContent = '›';
-                next.disabled = currentPage === totalPages;
-                next.onclick = () => renderPage(currentPage + 1);
-                btnsEl.appendChild(next);
+            if (search) {
+                search.addEventListener('input', function () {
+                    const query = this.value.trim().toLowerCase();
+                    filtered = rows.filter(row => Object.values(row.dataset)
+                        .some(value => value.toLowerCase().includes(query)));
+                    renderPage(1);
+                });
+            }
+
+            const dialog = root.querySelector('.dashboard-inspect');
+            const details = dialog.querySelector('.dash-inspect-details');
+            const fields = [
+                ['Student Name', 'student'], ['Matric No.', 'matric'],
+                ['Peer Tutor', 'tutor'], ['Subject', 'subject'],
+                ['Date & Time', 'schedule'], ['Venue', 'venue'],
+                ['Booking Status', 'status'], ['Attendance Status', 'attendance'],
+                ['Payment Status', 'payment']
+            ];
+            root.querySelectorAll('.dash-inspect-button').forEach(button => {
+                button.addEventListener('click', () => {
+                    const values = button.closest('.dash-row').dataset;
+                    details.replaceChildren();
+                    fields.forEach(([label, key]) => {
+                        const li = document.createElement('li');
+                        const small = document.createElement('small');
+                        const b = document.createElement('b');
+                        small.textContent = label;
+                        b.textContent = values[key] || '—';
+                        li.append(small, b);
+                        details.appendChild(li);
+                    });
+                    dialog.showModal();
+                });
+            });
+            dialog.querySelector('.dash-close-inspect').addEventListener('click', () => dialog.close());
+
+          
+            const menu = root.querySelector('.top .menu');
+            const sidebar = root.querySelector('.side');
+            if (menu && sidebar && !menu.hasAttribute('onclick') && !menu.onclick) {
+                menu.addEventListener('click', () => sidebar.classList.toggle('open'));
             }
 
             renderPage(1);
         })();
-
-        function showToast(msg) {
-            const t = document.getElementById('toast');
-            t.textContent = msg;
-            t.classList.add('on');
-            setTimeout(() => t.classList.remove('on'), 2500);
-        }
     </script>
-    <script>
-        window.DB_USER_METRICS = {
-            users: <?= (int) $dbUsers ?>,
-            students: <?= (int) $dbStudents ?>,
-            tutors: <?= (int) $dbTutors ?>,
-            admins: <?= (int) $dbAdmins ?>,
-            bookings: <?= (int) $dbBookings ?>
-        };
-    </script>
-    <script src="../assets/js/admin.js"></script>
 </body>
 
 </html>
