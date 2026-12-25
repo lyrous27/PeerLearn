@@ -162,6 +162,42 @@ if ($listStmt) {
     $listStmt->close();
 }
 
+$weekParam = trim((string) ($_GET['week'] ?? ''));
+$weekTs = strtotime($weekParam);
+if ($weekParam === '' || $weekTs === false) {
+    $weekTs = strtotime('today');
+}
+// Monday of the selected week
+$weekStartTs = strtotime('monday this week', $weekTs);
+$weekDays = [];
+$weekSlotsByDay = [];
+
+for ($i = 0; $i < 7; $i++) {
+    $dayTs = strtotime("+{$i} days", $weekStartTs);
+    $key = date('Y-m-d', $dayTs);
+    $weekDays[] = [
+        'key'   => $key,
+        'label' => strtoupper(date('D', $dayTs)),
+        'date'  => date('j M', $dayTs),
+    ];
+    $weekSlotsByDay[$key] = [];
+}
+
+foreach ($slots as $slotRow) {
+    $slotDate = (string) ($slotRow['date'] ?? '');
+    if (isset($weekSlotsByDay[$slotDate])) {
+        $weekSlotsByDay[$slotDate][] = $slotRow;
+    }
+}
+
+$prevWeek = date('Y-m-d', strtotime('-7 days', $weekStartTs));
+$nextWeek = date('Y-m-d', strtotime('+7 days', $weekStartTs));
+$weekStartFmt = date('j', $weekStartTs);
+$weekEndTs = strtotime('+6 days', $weekStartTs);
+$weekRangeLabel = (date('M Y', $weekStartTs) === date('M Y', $weekEndTs))
+    ? strtoupper($weekStartFmt . '–' . date('j M Y', $weekEndTs))
+    : strtoupper(date('j M Y', $weekStartTs) . ' – ' . date('j M Y', $weekEndTs));
+
 $filterStatus = trim((string) ($_GET['filter_status'] ?? ''));
 $filterSubject = trim((string) ($_GET['filter_subject'] ?? ''));
 
@@ -513,6 +549,217 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
             white-space: nowrap;
             box-sizing: border-box;
         }
+
+        /* Weekly Schedule Calendar — exact 7-day grid + header */
+        .card.wk-cal-card {
+            width: 100%;
+            max-width: 100%;
+            align-self: stretch;
+            box-sizing: border-box;
+            margin: 0 0 20px;
+        }
+
+        .wk-cal-card .wk-cal-head {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+
+        .wk-cal-card .wk-cal-title-wrap {
+            display: flex !important;
+            align-items: center !important;
+            gap: 12px;
+        }
+
+        .wk-cal-card .wk-cal-icon {
+            width: 44px;
+            height: 44px;
+            flex: 0 0 44px;
+            border-radius: 12px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            display: grid !important;
+            place-items: center;
+            font-size: 20px;
+        }
+
+        .wk-cal-card .wk-cal-meta {
+            display: flex !important;
+            align-items: center !important;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-left: auto;
+            font-size: 13px;
+            color: #475569;
+        }
+
+        .wk-cal-card .wk-legend {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .wk-cal-card .wk-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            display: inline-block;
+            flex: 0 0 8px;
+        }
+
+        .wk-cal-card .wk-dot.is-available {
+            background: #16a34a;
+        }
+
+        .wk-cal-card .wk-dot.is-booked {
+            background: #2563eb;
+        }
+
+        .wk-cal-card .wk-dot.is-unavailable {
+            background: #64748b;
+        }
+
+        .wk-cal-card .wk-week-nav {
+            display: inline-flex !important;
+            gap: 6px;
+        }
+
+        .wk-cal-card .wk-step-btn {
+            width: 30px;
+            height: 30px;
+            flex: 0 0 30px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #0f172a;
+            text-decoration: none;
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            line-height: 1;
+        }
+
+        .wk-cal-card .wk-cal-grid {
+            display: grid !important;
+            grid-template-columns: repeat(7, minmax(175px, 1fr)) !important;
+            grid-auto-flow: column;
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            background: #fff;
+        }
+
+        .wk-cal-card .wk-day-col {
+            min-width: 175px;
+            min-height: 220px;
+            border-right: 1px solid #e2e8f0;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+
+        .wk-cal-card .wk-day-col:last-child {
+            border-right: none;
+        }
+
+        .wk-cal-card .wk-day-head {
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: baseline !important;
+            padding: 12px 14px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 12px;
+        }
+
+        .wk-cal-card .wk-day-name {
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .wk-cal-card .wk-day-date {
+            color: #94a3b8;
+        }
+
+        .wk-cal-card .wk-day-body {
+            padding: 12px;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 10px;
+        }
+
+        .wk-cal-card .wk-slot-pill {
+            position: relative;
+            overflow: hidden;
+            border-radius: 12px;
+            padding: 12px 14px 12px 18px;
+            font-size: 12px;
+            line-height: 1.45;
+            border: 1px solid rgba(15, 23, 42, 0.05);
+        }
+
+        .wk-cal-card .wk-slot-pill::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 5px;
+            border-radius: 12px 0 0 12px;
+        }
+
+        .wk-cal-card .wk-slot-pill.is-available {
+            background: #edf9f3;
+            color: #15803d;
+        }
+
+        .wk-cal-card .wk-slot-pill.is-available::before {
+            background: #16a34a;
+        }
+
+        .wk-cal-card .wk-slot-pill.is-booked {
+            background: #eef4fc;
+            color: #1d4ed8;
+        }
+
+        .wk-cal-card .wk-slot-pill.is-booked::before {
+            background: #2563eb;
+        }
+
+        .wk-cal-card .wk-slot-pill.is-unavailable {
+            background: #f1f3f6;
+            color: #64748b;
+        }
+
+        .wk-cal-card .wk-slot-pill.is-unavailable::before {
+            background: #64748b;
+        }
+
+        .wk-cal-card .wk-slot-code {
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .wk-cal-card .wk-slot-time {
+            font-weight: 600;
+            margin-bottom: 3px;
+        }
+
+        .wk-cal-card .wk-slot-venue {
+            font-size: 11.5px;
+            opacity: 0.78;
+        }
+
+        .wk-cal-card .wk-empty {
+            color: #94a3b8;
+            font-size: 12px;
+            padding: 8px 2px;
+        }
     </style>
 </head>
 
@@ -813,6 +1060,79 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                         </div>
                 </form>
             </aside>
+            <section class="card wk-cal-card">
+                <div class="wk-cal-head">
+                    <div class="wk-cal-title-wrap">
+                        <div class="wk-cal-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+                                <rect x="3.5" y="5" width="17" height="15.5" rx="3" stroke="url(#wkCalGrad)" stroke-width="1.8" />
+                                <path d="M3.5 9.5h17" stroke="url(#wkCalGrad)" stroke-width="1.8" />
+                                <path d="M8 3.5v3M16 3.5v3" stroke="url(#wkCalGrad)" stroke-width="1.8" stroke-linecap="round" />
+                                <circle cx="8.5" cy="13.5" r="1.2" fill="#2563eb" />
+                                <circle cx="12" cy="13.5" r="1.2" fill="#2563eb" />
+                                <circle cx="15.5" cy="13.5" r="1.2" fill="#3b82f6" />
+                                <defs>
+                                    <linearGradient id="wkCalGrad" x1="3.5" y1="3.5" x2="20.5" y2="20.5" gradientUnits="userSpaceOnUse">
+                                        <stop stop-color="#3b82f6" />
+                                        <stop offset="1" stop-color="#2563eb" />
+                                    </linearGradient>
+                                </defs>
+                            </svg>
+                        </div>
+                        <div>
+                            <small class="eyebrow"><?= htmlspecialchars($weekRangeLabel) ?></small>
+                            <h2 style="margin:2px 0 0;"><strong>Weekly Schedule Calendar</strong></h2>
+                        </div>
+                    </div>
+
+                    <div class="wk-cal-meta">
+                        <span class="wk-legend"><i class="wk-dot is-available"></i>Available</span>
+                        <span class="wk-legend"><i class="wk-dot is-booked"></i>Booked</span>
+                        <span class="wk-legend"><i class="wk-dot is-unavailable"></i>Unavailable</span>
+                        <div class="wk-week-nav">
+                            <a class="wk-step-btn" href="?week=<?= urlencode($prevWeek) ?>" aria-label="Previous week">‹</a>
+                            <a class="wk-step-btn" href="?week=<?= urlencode($nextWeek) ?>" aria-label="Next week">›</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wk-cal-grid">
+                    <?php foreach ($weekDays as $day): ?>
+                        <div class="wk-day-col">
+                            <div class="wk-day-head">
+                                <span class="wk-day-name"><?= htmlspecialchars($day['label']) ?></span>
+                                <span class="wk-day-date"><?= htmlspecialchars($day['date']) ?></span>
+                            </div>
+
+                            <div class="wk-day-body">
+                                <?php if (empty($weekSlotsByDay[$day['key']])): ?>
+                                    <div class="wk-empty">No slots</div>
+                                <?php else: ?>
+                                    <?php foreach ($weekSlotsByDay[$day['key']] as $s): ?>
+                                        <?php
+                                        $stUpper = strtoupper(trim((string) ($s['status'] ?? 'AVAILABLE')));
+                                        $tone = 'is-available';
+                                        if (in_array($stUpper, ['BOOKED', 'CONFIRMED', 'RESERVED', 'COMPLETED'], true)) {
+                                            $tone = 'is-booked';
+                                        } elseif (in_array($stUpper, ['UNAVAILABLE', 'BLOCKED', 'BLACKOUT', 'CLOSED'], true)) {
+                                            $tone = 'is-unavailable';
+                                        }
+                                        $startFmt = !empty($s['time']) ? date('g:i A', strtotime((string) $s['time'])) : '';
+                                        $endFmt   = !empty($s['end_time']) ? date('g:i A', strtotime((string) $s['end_time'])) : '';
+                                        $timeText = $endFmt ? "{$startFmt} – {$endFmt}" : $startFmt;
+                                        ?>
+                                        <div class="wk-slot-pill <?= $tone ?>">
+                                            <div class="wk-slot-code"><?= htmlspecialchars((string) ($s['subject_code'] ?? '')) ?></div>
+                                            <div class="wk-slot-time"><?= $timeText ?></div>
+                                            <div class="wk-slot-venue"><?= htmlspecialchars((string) ($s['venue'] ?? 'TBA')) ?></div>
+                                        </div>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </section>
             <div style="width:100%;">
                 <section class="card">
                     <?php
@@ -828,9 +1148,23 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                     }
                     ?>
                     <div class="card-h" style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
-                        <div>
-                            <small class="eyebrow">SLOT ADMINISTRATION</small>
-                            <h2><strong>Existing Schedule Management</strong></h2>
+                        <div style="display:flex; align-items:center; gap:12px;">
+                            <span aria-hidden="true" style="display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; flex:0 0 40px; border-radius:12px; background:linear-gradient(145deg,#eff6ff,#dbeafe);">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+                                    <rect x="4" y="4" width="16" height="16" rx="3" stroke="url(#scheduleDoc)" stroke-width="1.8" />
+                                    <path d="M8 9h8M8 13h8M8 17h5" stroke="url(#scheduleDoc)" stroke-width="1.8" stroke-linecap="round" />
+                                    <defs>
+                                        <linearGradient id="scheduleDoc" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+                                            <stop stop-color="#3b82f6" />
+                                            <stop offset="1" stop-color="#2563eb" />
+                                        </linearGradient>
+                                    </defs>
+                                </svg>
+                            </span>
+                            <div>
+                                <small class="eyebrow">SLOT ADMINISTRATION</small>
+                                <h2 style="margin:2px 0 0;"><strong>Existing Schedule Management</strong></h2>
+                            </div>
                         </div>
                         <span style="display:inline-flex; align-items:center; padding:6px 12px; border-radius:999px; background:#f3f4f6; color:#374151; font-size:13px; font-weight:600; white-space:nowrap;">
                             <?= (int) $filteredSlotCount ?> <?= (int) $filteredSlotCount === 1 ? 'slot' : 'slots' ?>
@@ -840,10 +1174,14 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                         <p>No tutoring slots scheduled yet. Use the form on the right to offer a slot.</p>
                     <?php else: ?>
 
-                        <form method="get" action="schedule.php" id="scheduleFilterForm" style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:14px 0 18px;">
+                        <form method="get" action="schedule.php" id="scheduleFilterForm" style="display:grid; grid-template-columns:1fr 1fr auto; gap:16px; align-items:end; margin:14px 0 16px;">
+                            <?php if (!empty($_GET['week'])): ?>
+                                <input type="hidden" name="week" value="<?= htmlspecialchars((string) $_GET['week']) ?>">
+                            <?php endif; ?>
+
                             <div>
                                 <label for="filterStatus" style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Status</label>
-                                <select name="filter_status" id="filterStatus" onchange="this.form.submit()" style="width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:8px; background:#fff;">
+                                <select name="filter_status" id="filterStatus" onchange="this.form.submit()" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
                                     <option value="" <?= ($filterStatus ?? '') === '' ? 'selected' : '' ?>>All statuses</option>
                                     <option value="AVAILABLE" <?= strtoupper($filterStatus ?? '') === 'AVAILABLE' ? 'selected' : '' ?>>Available</option>
                                     <option value="BOOKED" <?= strtoupper($filterStatus ?? '') === 'BOOKED' ? 'selected' : '' ?>>Booked</option>
@@ -853,7 +1191,7 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
 
                             <div>
                                 <label for="filterSubject" style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Subject</label>
-                                <select name="filter_subject" id="filterSubject" onchange="this.form.submit()" style="width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:8px; background:#fff;">
+                                <select name="filter_subject" id="filterSubject" onchange="this.form.submit()" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
                                     <option value="" <?= ($filterSubject ?? '') === '' ? 'selected' : '' ?>>All subjects</option>
                                     <?php foreach (($subjectOptions ?? []) as $optId => $optLabel): ?>
                                         <option value="<?= htmlspecialchars((string) $optId) ?>" <?= (string) ($filterSubject ?? '') === (string) $optId ? 'selected' : '' ?>>
@@ -862,6 +1200,17 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                                     <?php endforeach; ?>
                                 </select>
                             </div>
+
+                            <?php
+                            $resetHref = 'schedule.php' . (!empty($_GET['week']) ? '?week=' . urlencode((string) $_GET['week']) : '');
+                            $hasActiveFilter = (($filterStatus ?? '') !== '' || ($filterSubject ?? '') !== '');
+                            ?>
+                            <a href="<?= htmlspecialchars($resetHref) ?>"
+                                class="reset-filters-btn<?= $hasActiveFilter ? ' is-active' : '' ?>"
+                                style="display:inline-flex; align-items:center; gap:6px; height:40px; padding:0 12px; border-radius:8px; font-size:12px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; text-decoration:none; white-space:nowrap; color:#64748b; background:transparent; border:1px solid transparent;">
+                                <span aria-hidden="true">✕</span>
+                                <span>RESET FILTERS</span>
+                            </a>
                         </form>
                         <div class="scroll">
                             <table>

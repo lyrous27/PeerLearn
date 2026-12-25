@@ -125,7 +125,7 @@ $stmt->close();
 
 $spmRows = [];
 $spmStmt = $conn->prepare("
-    SELECT subject_name, grade, qualification_status
+    SELECT subject_name, grade
     FROM student_spm_result
     WHERE user_id = ?
     ORDER BY FIELD(subject_name, 'Mathematics', 'Additional Mathematics', 'Physics', 'English')
@@ -139,12 +139,23 @@ if ($spmStmt) {
 
 $subjects = [];
 $subjStmt = $conn->prepare("
-    SELECT s.subject_id, s.subject_code, s.subject_name
-    FROM student_subjects ss
-    INNER JOIN subject s ON ss.subject_id = s.subject_id
-    WHERE ss.user_id = ?
-    ORDER BY s.subject_code ASC
-");
+        SELECT
+            s.subject_id,
+            s.subject_code,
+            s.subject_name,
+            (
+                SELECT COALESCE(up.full_name, t.full_name)
+                FROM tutor_subjects ts
+                LEFT JOIN tutor t ON ts.tutor_id = t.tutor_id
+                LEFT JOIN user_profiles up ON t.user_id = up.user_id
+                WHERE ts.subject_id = s.subject_id
+                LIMIT 1
+            ) AS tutor_name
+        FROM student_subjects ss
+        INNER JOIN subject s ON ss.subject_id = s.subject_id
+        WHERE ss.user_id = ?
+        ORDER BY s.subject_code ASC
+    ");
 if ($subjStmt) {
     $subjStmt->bind_param("i", $userId);
     $subjStmt->execute();
@@ -274,6 +285,83 @@ $avatarUrl = !empty($profile['profile_photo'])
         .me {
             margin-left: auto !important;
             flex-shrink: 0;
+        }
+
+        /* Selected Subjects horizontal slider (matches Subjects Offered) */
+        .card .subj-slider-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            min-width: 0;
+            margin-top: 8px;
+        }
+
+        .card .subj-slider-track {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            gap: 16px;
+            overflow-x: auto;
+            scroll-behavior: smooth;
+            scroll-snap-type: x mandatory;
+            scrollbar-width: none;
+            flex: 1 1 0;
+            min-width: 0;
+            padding: 4px 2px;
+        }
+
+        .card .subj-slider-track::-webkit-scrollbar {
+            display: none;
+        }
+
+        .card .subj-slide-card.box {
+            flex: 0 0 calc((100% - 32px) / 3);
+            width: calc((100% - 32px) / 3);
+            min-width: 260px;
+            max-width: none;
+            scroll-snap-align: start;
+            box-sizing: border-box;
+        }
+
+        .card button.subj-nav-btn {
+            flex: 0 0 40px;
+            width: 40px;
+            height: 40px;
+            min-width: 40px;
+            padding: 0;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #0f172a;
+            font-size: 22px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .subj-nav-btn:hover:not(:disabled) {
+            background: #f8fafc;
+            border-color: #94a3b8;
+        }
+
+        .subj-nav-btn:disabled {
+            opacity: 0.35;
+            cursor: default;
+        }
+
+        @media (max-width: 900px) {
+            .subj-slide-card {
+                flex: 0 0 calc((100% - 16px) / 2);
+            }
+        }
+
+        @media (max-width: 640px) {
+            .subj-slide-card {
+                flex: 0 0 100%;
+            }
         }
     </style>
 </head>
@@ -418,33 +506,39 @@ $avatarUrl = !empty($profile['profile_photo'])
 
                 <h3>Part A · Selected Subjects</h3>
 
-                <div class="grid c3">
-                    <?php
-                    $description = [
-                        'BUM1113' => 'Strengthen essential mathematical concepts through guided practice.',
-                        'BUM1223' => 'Build confidence in core algebra, functions, and problem-solving techniques.',
-                        'BSP1123' => 'Understand mechanics, forces, and foundational physics principles.',
-                    ];
-                    ?>
-                    <?php if (!empty($subjects)): ?>
-                        <?php foreach ($subjects as $subj): ?>
-                            <?php $code = $subj['subject_code']; ?>
-                            <div class="box">
-                                <span class="tag blue">
-                                    <?= htmlspecialchars($code) ?>
-                                </span>
-                                <h3>
-                                    <?= htmlspecialchars($subj['subject_name']) ?>
-                                </h3>
-                                <p>
-                                    <?= htmlspecialchars($description[$code] ?? 'Selected subject module') ?>
-                                </p>
-                                <hr>
-                                <small>Assigned Tutor</small><br>
-                                <b>Muhammad Faris Bin Hasbullah</b>
-                            </div>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
+                <div class="subj-slider-wrap">
+                    <button type="button" class="subj-nav-btn" id="subjPrevBtn" aria-label="Previous subjects">‹</button>
+
+                    <div class="subj-slider-track" id="subjSliderTrack">
+                        <?php
+                        $description = [
+                            'BUM1113' => 'Strengthen essential mathematical concepts through guided practice.',
+                            'BUM1223' => 'Build confidence in core algebra, functions, and problem-solving techniques.',
+                            'BSP1123' => 'Understand mechanics, forces, and foundational physics principles.',
+                        ];
+                        ?>
+                        <?php if (!empty($subjects)): ?>
+                            <?php foreach ($subjects as $subj): ?>
+                                <?php $code = $subj['subject_code']; ?>
+                                <div class="box subj-slide-card">
+                                    <span class="tag blue">
+                                        <?= htmlspecialchars($code) ?>
+                                    </span>
+                                    <h3>
+                                        <?= htmlspecialchars($subj['subject_name']) ?>
+                                    </h3>
+                                    <p>
+                                        <?= htmlspecialchars($description[$code] ?? 'Selected subject module') ?>
+                                    </p>
+                                    <hr>
+                                    <small>Assigned Tutor</small><br>
+                                    <b><?= htmlspecialchars($subj['tutor_name'] ?: 'Not assigned yet') ?></b>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+
+                    <button type="button" class="subj-nav-btn" id="subjNextBtn" aria-label="Next subjects">›</button>
                 </div>
 
                 <h3>Part B · SPM Results</h3>
@@ -455,41 +549,18 @@ $avatarUrl = !empty($profile['profile_photo'])
                             <tr>
                                 <th>SPM subject</th>
                                 <th>Grade</th>
-                                <th>Qualification status</th>
                             </tr>
                         </thead>
 
                         <tbody>
                             <?php foreach ($spmRows as $spm): ?>
-                                <?php
-                                $status = $spm['qualification_status'] ?? 'Pending';
-                                $statusLower = strtolower(trim($status));
-
-                                if ($statusLower === 'verified') {
-                                    $badgeStyle = 'background:#e6f4ea;color:#1e6f3b;';
-                                    $label = '✓ Verified';
-                                } elseif (in_array($statusLower, ['cancel', 'cancelled', 'canceled', 'rejected'], true)) {
-                                    $badgeStyle = 'background:#fce8e6;color:#b3261e;';
-                                    $label = htmlspecialchars($status);
-                                } else {
-                                    $badgeStyle = 'background:#fdf3d7;color:#c25900;';
-                                    $label = htmlspecialchars($status);
-                                }
-                                ?>
                                 <tr>
                                     <td><strong>
                                             <?= htmlspecialchars($spm['subject_name']) ?>
                                         </strong></td>
                                     <td>
-                                        <span
-                                            style="display:inline-block;padding:3px 10px;border-radius:8px;background:#e8f1fc;color:#1d5fd6;font-weight:700;font-size:0.9rem;">
+                                        <span style="display:inline-block;padding:3px 10px;border-radius:8px;background:#e8f1fc;color:#1d5fd6;font-weight:700;font-size:0.9rem;">
                                             <?= htmlspecialchars($spm['grade']) ?>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span
-                                            style="display:inline-block;padding:4px 12px;border-radius:8px;font-weight:600;font-size:0.9rem;<?= $badgeStyle ?>">
-                                            <?= $label ?>
                                         </span>
                                     </td>
                                 </tr>
@@ -509,6 +580,44 @@ $avatarUrl = !empty($profile['profile_photo'])
     </div>
 
     <script src="../assets/js/student.js?v=2" defer></script>
+    <script>
+        const subjTrack = document.getElementById("subjSliderTrack");
+        const subjPrev = document.getElementById("subjPrevBtn");
+        const subjNext = document.getElementById("subjNextBtn");
+
+        if (subjTrack && subjPrev && subjNext) {
+            const updateSubjNav = () => {
+                const maxScroll = subjTrack.scrollWidth - subjTrack.clientWidth;
+                subjPrev.disabled = subjTrack.scrollLeft <= 2;
+                subjNext.disabled = subjTrack.scrollLeft >= maxScroll - 2;
+            };
+
+            const getStep = () => {
+                const card = subjTrack.querySelector(".subj-slide-card");
+                return card ? card.getBoundingClientRect().width + 16 : 320;
+            };
+
+            subjPrev.addEventListener("click", () => {
+                subjTrack.scrollBy({
+                    left: -getStep(),
+                    behavior: "smooth"
+                });
+            });
+
+            subjNext.addEventListener("click", () => {
+                subjTrack.scrollBy({
+                    left: getStep(),
+                    behavior: "smooth"
+                });
+            });
+
+            subjTrack.addEventListener("scroll", updateSubjNav, {
+                passive: true
+            });
+            window.addEventListener("resize", updateSubjNav);
+            updateSubjNav();
+        }
+    </script>
 </body>
 
 </html>

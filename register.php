@@ -43,8 +43,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $programme = trim($_POST['programme'] ?? '');
     $semester = trim($_POST['semester'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
-    $stmt = $conn->prepare("INSERT INTO user_profiles (role, contact_info, full_name, matric_no, faculty, programme, semester, phone, password_hash, profile_photo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    $stmt->bind_param("ssssssssss", $role, $email, $full_name, $matric_no, $faculty, $programme, $semester, $phone, $password_hash, $profilePhotoFilename);
+    $sec_q1_raw = strtolower(trim($_POST['security_q1'] ?? ''));
+    $sec_q2_raw = strtolower(trim($_POST['security_q2'] ?? ''));
+    $sec_q3_raw = strtolower(trim($_POST['security_q3'] ?? ''));
+
+    $security_q1 = $sec_q1_raw !== '' ? password_hash($sec_q1_raw, PASSWORD_DEFAULT) : null;
+    $security_q2 = $sec_q2_raw !== '' ? password_hash($sec_q2_raw, PASSWORD_DEFAULT) : null;
+    $security_q3 = $sec_q3_raw !== '' ? password_hash($sec_q3_raw, PASSWORD_DEFAULT) : null;
+
+    $stmt = $conn->prepare("INSERT INTO user_profiles (role, contact_info, full_name, matric_no, faculty, programme, semester, phone, password_hash, security_q1, security_q2, security_q3, profile_photo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param("sssssssssssss", $role, $email, $full_name, $matric_no, $faculty, $programme, $semester, $phone, $password_hash, $security_q1, $security_q2, $security_q3, $profilePhotoFilename);
 
     if ($stmt->execute()) {
       $new_user_id = $conn->insert_id;
@@ -303,6 +311,17 @@ if (isset($conn)) {
           </div>
           <label class="f">Student ID Card (PDF or image)<input type="file" name="student_card" placeholder="" required
               accept=".pdf,image/*"></label>
+          <div class="sec-questions" style="margin-top: 14px; display: grid; gap: 10px;">
+            <label class="f">Security Question 1: What was your childhood nickname?
+              <input type="text" name="security_q1" placeholder="Enter your answer" required>
+            </label>
+            <label class="f">Security Question 2: What high school did you attend?
+              <input type="text" name="security_q2" placeholder="Enter your answer" required>
+            </label>
+            <label class="f">Security Question 3: In what city were you born?
+              <input type="text" name="security_q3" placeholder="Enter your answer" required>
+            </label>
+          </div>
         </fieldset>
         <div class="wnav"><button type="button" id="back">← Return to Login</button><small id="stepno">STEP 1 OF
             3</small>
