@@ -53,7 +53,7 @@ function adminDashStatusTag($status): string
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 try {
-    
+
     $userId = (int) $_SESSION['user_id'];
     $stmt = $conn->prepare("
         SELECT role, full_name, status
@@ -83,7 +83,7 @@ try {
     }
     $dashboardAdminName = trim((string) ($profile['full_name'] ?? '')) ?: 'Administrator';
 
-   
+
     $userSql = <<<'SQL'
 SELECT COUNT(*) AS total_users,
        SUM(CASE WHEN UPPER(TRIM(role)) = 'STUDENT' THEN 1 ELSE 0 END) AS total_students,
@@ -104,7 +104,7 @@ SQL;
         ? number_format($activeStudents * 100 / $dbStudents, 1) . '% active'
         : 'No registered students';
 
-   
+
     $statusCounts = ['PENDING' => 0, 'CONFIRMED' => 0, 'COMPLETED' => 0, 'CANCELLED' => 0];
     $statusSql = <<<'SQL'
 SELECT UPPER(TRIM(booking_status)) AS booking_state, COUNT(*) AS total
@@ -120,7 +120,7 @@ SQL;
     }
     $statusResult->free();
 
-   
+
     $todayRow = $conn->query('SELECT CURRENT_DATE() AS today')->fetch_assoc();
     $today = new DateTimeImmutable($todayRow['today']);
     $currentMonday = $today->modify('monday this week');
@@ -178,7 +178,7 @@ SQL;
         $growthTag = '';
     }
 
-   
+
     $sessionsSql = <<<'SQL'
 SELECT u.full_name AS student_name, u.matric_no,
        t.full_name AS tutor_name,
@@ -204,7 +204,7 @@ SQL;
     }
     unset($session);
 
-   
+
     $activitySql = <<<'SQL'
 SELECT event_type, event_title, detail_name, detail_subject, event_at
 FROM (
@@ -275,27 +275,6 @@ SQL;
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin.css">
-    <style>
-        .admin-dashboard .dash-row[hidden],
-        .admin-dashboard .dash-empty-row[hidden] { display: none !important; }
-        .admin-dashboard .dashboard-inspect { border: 0; margin: auto; max-height: 90vh; overflow-y: auto; }
-        .admin-dashboard .dashboard-inspect::backdrop { background: rgba(13, 45, 88, .45); }
-        .admin-dashboard .dashboard-inspect .list b { overflow-wrap: anywhere; text-align: right; }
-        .admin-dashboard .status-heading { display: block; margin-bottom: 6px; }
-        @media print {
-            .admin-dashboard .side, .admin-dashboard .top,
-            .admin-dashboard .btn, .admin-dashboard .pager-bar,
-            .admin-dashboard .dashboard-inspect { display: none !important; }
-            .admin-dashboard .wrap { margin: 0; }
-            .admin-dashboard main { max-width: none; padding: 0; }
-            .admin-dashboard .scroll { overflow: visible; }
-            .admin-dashboard .bar-fill, .admin-dashboard .tag {
-                print-color-adjust: exact;
-                -webkit-print-color-adjust: exact;
-            }
-            .admin-dashboard .dash-row[hidden] { display: table-row !important; }
-        }
-    </style>
 </head>
 
 <body class="admin-dashboard">
@@ -307,19 +286,26 @@ SQL;
         <main>
             <div class="title">
                 <div>
-                    <small class="eyebrow">ADMIN PORTAL · SYSTEM OVERVIEW</small>
                     <h1>Admin Dashboard</h1>
-                    <p>Welcome back, <?= adminDashEscape($dashboardAdminName) ?>! Overview of peer tutoring performance and activity.</p>
+                    <p>Welcome back, <?= adminDashEscape($dashboardAdminName) ?>! Overview of peer tutoring performance
+                        and activity.</p>
                 </div>
                 <div class="title-actions">
-                    <span class="tag green">● Database connected</span>
                     <button type="button" class="btn" onclick="window.print()">⬆ Export Report</button>
                 </div>
             </div>
 
             <div class="grid c4">
                 <div class="card stat">
-                    <i class="blue">♙</i>
+                    <i class="blue" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18"
+                            height="18">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
+                    </i>
                     <div>
                         <small>Total Users</small>
                         <strong><?= $dbUsers ?></strong>
@@ -328,16 +314,29 @@ SQL;
                     </div>
                 </div>
                 <div class="card stat">
-                    <i class="green">☺</i>
+                    <i class="green" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18"
+                            height="18">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
+                    </i>
                     <div>
                         <small>Total Students</small>
                         <strong><?= $dbStudents ?></strong>
                         <small><?= $activeStudents ?> active students</small>
-                        <div class="stat-meta"><span class="stat-pill green"><?= adminDashEscape($activeRate) ?></span></div>
+                        <div class="stat-meta"><span class="stat-pill green"><?= adminDashEscape($activeRate) ?></span>
+                        </div>
                     </div>
                 </div>
                 <div class="card stat">
-                    <i class="amber">✦</i>
+                    <i class="amber" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18"
+                            height="18">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
+                    </i>
                     <div>
                         <small>Peer Tutors</small>
                         <strong><?= str_pad((string) $dbTutors, 2, '0', STR_PAD_LEFT) ?></strong>
@@ -346,23 +345,50 @@ SQL;
                     </div>
                 </div>
                 <div class="card stat">
-                    <i class="blue">▤</i>
+                    <i class="blue" aria-hidden>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18"
+                            height="18">
+                            <rect x="3" y="4" width="18" height="18" rx="2" />
+                            <line x1="16" y1="2" x2="16" y2="6" />
+                            <line x1="8" y1="2" x2="8" y2="6" />
+                            <line x1="3" y1="10" x2="21" y2="10" />
+                            <circle cx="8" cy="14" r="1" fill="currentColor" stroke="none" />
+                            <circle cx="12" cy="14" r="1" fill="currentColor" stroke="none" />
+                            <circle cx="16" cy="14" r="1" fill="currentColor" stroke="none" />
+                            <circle cx="8" cy="18" r="1" fill="currentColor" stroke="none" />
+                            <circle cx="12" cy="18" r="1" fill="currentColor" stroke="none" />
+                        </svg>
+                    </i>
                     <div>
                         <small>Total Bookings</small>
                         <strong><?= $dbBookings ?></strong>
                         <small>All recorded bookings</small>
-                        <div class="stat-meta"><span class="stat-pill <?= adminDashEscape($weekChangeTag) ?>"><?= adminDashEscape($weekChangeText) ?></span></div>
+                        <div class="stat-meta"><span
+                                class="stat-pill <?= adminDashEscape($weekChangeTag) ?>"><?= adminDashEscape($weekChangeText) ?></span>
+                        </div>
                     </div>
                 </div>
             </div>
 
             <div class="grid c21">
                 <section class="card">
-                    <div class="card-h">
-                        <div>
-                            <small class="eyebrow">WEEKLY SESSION METRICS</small>
-                            <h2>Booking Volume &amp; Status</h2>
-                            <small><?= adminDashEscape($firstMonday->format('d M Y') . ' – ' . $lastSunday->format('d M Y')) ?> · By scheduled date</small>
+                    <div class="card-h chart-card-h">
+                        <div class="chart-head-left">
+                            <span class="chart-head-ico" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20"
+                                    height="20">
+                                    <circle cx="12" cy="12" r="9" />
+                                    <polyline points="5.5 13 9.5 13 11.5 9.5 13.5 15 15.5 12 18.5 12" />
+                                </svg>
+                            </span>
+                            <div>
+                                <small class="eyebrow">WEEKLY SESSION METRICS</small>
+                                <h2>Booking Volume &amp; Status</h2>
+                                <small>
+                                    <?= adminDashEscape($firstMonday->format('d M Y') . ' – ' . $lastSunday->format('d M Y')) ?>
+                                    · By scheduled date
+                                </small>
+                            </div>
                         </div>
                         <span class="tag">Last 6 weeks</span>
                     </div>
@@ -370,17 +396,26 @@ SQL;
                     <div class="chart-summary">
                         <div>
                             <small>Total for this period</small>
-                            <strong><?= $periodTotal ?> bookings</strong>
+                            <strong>
+                                <?= $periodTotal ?> bookings
+                            </strong>
                         </div>
-                        <span class="tag <?= adminDashEscape($growthTag) ?>"><?= adminDashEscape($growthText) ?></span>
+                        <span class="tag <?= adminDashEscape($growthTag) ?>">
+                            <?= adminDashEscape($growthText) ?>
+                        </span>
                     </div>
 
                     <div class="bar-chart">
                         <?php foreach ($weekly as $item): ?>
                             <div class="bar-item" title="<?= adminDashEscape($item['label']) ?>">
-                                <b><?= $item['c'] ?></b>
-                                <div class="bar-fill" style="height: <?= (int) round($item['c'] / $maxWeek * 135) ?>px;"></div>
-                                <small><?= adminDashEscape($item['w']) ?></small>
+                                <b>
+                                    <?= $item['c'] ?>
+                                </b>
+                                <div class="bar-fill" style="height: <?= (int) round($item['c'] / $maxWeek * 135) ?>px;">
+                                </div>
+                                <small>
+                                    <?= adminDashEscape($item['w']) ?>
+                                </small>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -389,8 +424,12 @@ SQL;
                     <div class="status-strip">
                         <?php foreach ($statusCounts as $state => $count): ?>
                             <div class="status-cell">
-                                <span class="tag <?= adminDashEscape(adminDashStatusTag($state)) ?>">● <?= adminDashEscape(adminDashStatusLabel($state)) ?></span>
-                                <b><?= str_pad((string) $count, 2, '0', STR_PAD_LEFT) ?></b>
+                                <span class="tag <?= adminDashEscape(adminDashStatusTag($state)) ?>">●
+                                    <?= adminDashEscape(adminDashStatusLabel($state)) ?>
+                                </span>
+                                <b>
+                                    <?= str_pad((string) $count, 2, '0', STR_PAD_LEFT) ?>
+                                </b>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -398,9 +437,20 @@ SQL;
 
                 <section class="card">
                     <div class="card-h">
-                        <div>
-                            <small class="eyebrow">RECENT DATABASE ACTIVITY</small>
-                            <h2>System Audit &amp; Activity Feed</h2>
+                        <div class="audit-head-left">
+                            <span class="audit-head-ico" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20"
+                                    height="20">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                    <polyline points="14 2 14 8 20 8" />
+                                    <line x1="8" y1="13" x2="16" y2="13" />
+                                    <line x1="8" y1="17" x2="13" y2="17" />
+                                </svg>
+                            </span>
+                            <div>
+                                <small class="eyebrow">RECENT DATABASE ACTIVITY</small>
+                                <h2>System Audit &amp; Activity Feed</h2>
+                            </div>
                         </div>
                         <span class="tag green">Updated on load</span>
                     </div>
@@ -411,18 +461,50 @@ SQL;
                         <?php endif; ?>
                         <?php foreach ($activities as $activity): ?>
                             <?php
-                            $isAttendance = in_array($activity['event_type'], ['checkin', 'checkout'], true);
-                            $icon = $isAttendance ? '✓' : ($activity['event_type'] === 'tutor' ? '☺' : '▤');
+                            $type = $activity['event_type'] ?? '';
+                            $isAttendance = in_array($type, ['checkin', 'checkout'], true);
+                            $isTutor = ($type === 'tutor');
+                            $icoClass = $isAttendance ? ' ok' : ($isTutor ? ' tutor' : ' doc');
                             ?>
                             <li class="audit-item">
                                 <div class="audit-left">
-                                    <span class="audit-ico<?= $isAttendance ? ' ok' : '' ?>"><?= $icon ?></span>
+                                    <span class="audit-ico<?= $icoClass ?>" aria-hidden="true">
+                                        <?php if ($isAttendance): ?>
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                                                width="18" height="18">
+                                                <polyline points="20 6 9 17 4 12" />
+                                            </svg>
+                                        <?php elseif ($isTutor): ?>
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                                width="18" height="18">
+                                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                                <circle cx="9" cy="7" r="4" />
+                                                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                                                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                                            </svg>
+                                        <?php else: ?>
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                                width="18" height="18">
+                                                <rect x="4" y="4" width="16" height="16" rx="2" />
+                                                <line x1="8" y1="9" x2="16" y2="9" />
+                                                <line x1="8" y1="13" x2="16" y2="13" />
+                                                <line x1="8" y1="17" x2="13" y2="17" />
+                                            </svg>
+                                        <?php endif; ?>
+                                    </span>
                                     <div>
-                                        <b><?= adminDashEscape($activity['event_title']) ?></b><br>
-                                        <small><?= adminDashEscape($activity['detail_name']) ?> · <?= adminDashEscape($activity['detail_subject']) ?></small>
+                                        <b>
+                                            <?= adminDashEscape($activity['event_title']) ?>
+                                        </b><br>
+                                        <small>
+                                            <?= adminDashEscape($activity['detail_name']) ?> ·
+                                            <?= adminDashEscape($activity['detail_subject']) ?>
+                                        </small>
                                     </div>
                                 </div>
-                                <span class="audit-time"><?= adminDashEscape(date('d M Y, g:i A', strtotime($activity['event_at']))) ?></span>
+                                <span class="audit-time">
+                                    <?= adminDashEscape(date('d M Y, g:i A', strtotime($activity['event_at']))) ?>
+                                </span>
                             </li>
                         <?php endforeach; ?>
                     </ul>
@@ -457,8 +539,7 @@ SQL;
                         </thead>
                         <tbody>
                             <?php foreach ($sessions as $s): ?>
-                                <tr class="dash-row"
-                                    data-student="<?= adminDashEscape($s['student_name']) ?>"
+                                <tr class="dash-row" data-student="<?= adminDashEscape($s['student_name']) ?>"
                                     data-matric="<?= adminDashEscape($s['matric_no'] ?: '—') ?>"
                                     data-tutor="<?= adminDashEscape($s['tutor_name'] ?: '—') ?>"
                                     data-subject="<?= adminDashEscape($s['subject_name'] . ' (' . $s['subject_code'] . ')') ?>"
@@ -469,19 +550,38 @@ SQL;
                                     data-payment="<?= adminDashEscape(adminDashStatusLabel($s['payment_status'])) ?>">
                                     <td>
                                         <div class="stu-cell">
-                                            <span class="stu-av"><?= adminDashEscape(adminDashInitials($s['student_name'])) ?></span>
-                                            <b><?= adminDashEscape($s['student_name']) ?></b>
+                                            <span class="stu-av">
+                                                <?= adminDashEscape(adminDashInitials($s['student_name'])) ?>
+                                            </span>
+                                            <b>
+                                                <?= adminDashEscape($s['student_name']) ?>
+                                            </b>
                                         </div>
                                     </td>
-                                    <td><?= adminDashEscape($s['matric_no'] ?: '—') ?></td>
-                                    <td><?= adminDashEscape($s['tutor_name'] ?: '—') ?></td>
-                                    <td><b><?= adminDashEscape($s['subject_name']) ?></b><br><small><?= adminDashEscape($s['subject_code']) ?></small></td>
-                                    <td><?= adminDashEscape($s['date_label']) ?><br><small><?= adminDashEscape($s['time_label']) ?></small></td>
-                                    <td><span class="tag <?= adminDashEscape(adminDashStatusTag($s['booking_status'])) ?>">● <?= adminDashEscape(adminDashStatusLabel($s['booking_status'])) ?></span></td>
+                                    <td>
+                                        <?= adminDashEscape($s['matric_no'] ?: '—') ?>
+                                    </td>
+                                    <td>
+                                        <?= adminDashEscape($s['tutor_name'] ?: '—') ?>
+                                    </td>
+                                    <td><b>
+                                            <?= adminDashEscape($s['subject_name']) ?>
+                                        </b><br><small>
+                                            <?= adminDashEscape($s['subject_code']) ?>
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <?= adminDashEscape($s['date_label']) ?><br><small>
+                                            <?= adminDashEscape($s['time_label']) ?>
+                                        </small>
+                                    </td>
+                                    <td><span class="tag <?= adminDashEscape(adminDashStatusTag($s['booking_status'])) ?>">●
+                                            <?= adminDashEscape(adminDashStatusLabel($s['booking_status'])) ?>
+                                        </span></td>
                                     <td><button type="button" class="btn ghost dash-inspect-button">Inspect</button></td>
                                 </tr>
                             <?php endforeach; ?>
-                            <tr class="dash-empty-row"<?= $sessions ? ' hidden' : '' ?>>
+                            <tr class="dash-empty-row" <?= $sessions ? ' hidden' : '' ?>>
                                 <td colspan="7">No tutoring sessions found.</td>
                             </tr>
                         </tbody>
@@ -489,7 +589,11 @@ SQL;
                 </div>
 
                 <div class="pager-bar">
-                    <span class="dash-pager-info">Showing <?= $sessions ? '1–' . min(4, count($sessions)) : '0' ?> of <?= count($sessions) ?> records</span>
+                    <span class="dash-pager-info">Showing
+                        <?= $sessions ? '1–' . min(4, count($sessions)) : '0' ?>
+                        of
+                        <?= count($sessions) ?> records
+                    </span>
                     <div class="pager-btns dash-pager-buttons"></div>
                 </div>
             </section>
@@ -588,7 +692,6 @@ SQL;
             });
             dialog.querySelector('.dash-close-inspect').addEventListener('click', () => dialog.close());
 
-          
             const menu = root.querySelector('.top .menu');
             const sidebar = root.querySelector('.side');
             if (menu && sidebar && !menu.hasAttribute('onclick') && !menu.onclick) {
