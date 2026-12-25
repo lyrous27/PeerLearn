@@ -656,7 +656,26 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
 
             <div class="grid c3" style="margin: 16px 0 20px;">
                 <div class="card" style="display:flex; align-items:flex-start; gap:14px;">
-                    <div aria-hidden="true" style="width:44px; height:44px; border-radius:12px; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;">📅</div>
+                    <div aria-hidden="true" style="width:44px;height:44px;border-radius:12px;background:linear-gradient(145deg,#f0f6ff,#dceaff);color:#2563eb;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 7px rgba(37,99,235,.12);flex-shrink:0;">
+                        <svg viewBox="0 0 24 24" width="25" height="25" fill="none">
+                            <rect x="3" y="5" width="18" height="16" rx="3" fill="url(#calBlue)" stroke="#2563eb" stroke-width="1.2" />
+                            <path d="M3 9h18" stroke="#2563eb" stroke-width="1.2" />
+                            <path d="M8 3v4M16 3v4" stroke="#2563eb" stroke-width="2" stroke-linecap="round" />
+                            <g fill="#fff">
+                                <rect x="6" y="11" width="3" height="2.5" rx=".7" />
+                                <rect x="10.5" y="11" width="3" height="2.5" rx=".7" />
+                                <rect x="15" y="11" width="3" height="2.5" rx=".7" />
+                                <rect x="6" y="15" width="3" height="2.5" rx=".7" />
+                                <rect x="10.5" y="15" width="3" height="2.5" rx=".7" />
+                            </g>
+                            <defs>
+                                <linearGradient id="calBlue" x1="3" y1="5" x2="21" y2="21">
+                                    <stop stop-color="#60a5fa" />
+                                    <stop offset="1" stop-color="#2563eb" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
                     <div>
                         <small class="eyebrow">METRIC 01 · CAPACITY</small>
                         <h2 style="margin: 4px 0; font-size:28px; line-height:1.1;"><?= str_pad((string) $metricCapacityTotal, 2, '0', STR_PAD_LEFT) ?></h2>
@@ -665,7 +684,19 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                 </div>
 
                 <div class="card" style="display:flex; align-items:flex-start; gap:14px;">
-                    <div aria-hidden="true" style="width:44px; height:44px; border-radius:12px; background:#ecfdf5; color:#059669; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;">✅</div>
+                    <div aria-hidden="true" style="width:44px;height:44px;border-radius:12px;background:linear-gradient(145deg,#effdf7,#d1fae5);color:#059669;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 7px rgba(5,150,105,.12);flex-shrink:0;">
+                        <svg viewBox="0 0 24 24" width="25" height="25" fill="none">
+                            <rect x="3" y="5" width="18" height="16" rx="3" fill="url(#calGreen)" stroke="#059669" stroke-width="1.2" />
+                            <path d="M3 9h18M8 3v4M16 3v4" stroke="#059669" stroke-width="1.5" stroke-linecap="round" />
+                            <path d="m7 14 3 3 7-7" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                            <defs>
+                                <linearGradient id="calGreen" x1="3" y1="5" x2="21" y2="21">
+                                    <stop stop-color="#6ee7b7" />
+                                    <stop offset="1" stop-color="#10b981" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
                     <div>
                         <small class="eyebrow">METRIC 02 · ENGAGEMENT</small>
                         <h2 style="margin: 4px 0; font-size:28px; line-height:1.1;"><?= str_pad((string) $metricEngagement, 2, '0', STR_PAD_LEFT) ?></h2>
@@ -674,7 +705,20 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
                 </div>
 
                 <div class="card" style="display:flex; align-items:flex-start; gap:14px;">
-                    <div aria-hidden="true" style="width:44px; height:44px; border-radius:12px; background:#fffbeb; color:#d97706; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;">⏱️</div>
+                    <div aria-hidden="true" style="width:44px;height:44px;border-radius:12px;background:linear-gradient(145deg,#fffbeb,#fef0c7);color:#d97706;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 7px rgba(217,119,6,.12);flex-shrink:0;">
+                        <svg viewBox="0 0 24 24" width="25" height="25" fill="none">
+                            <circle cx="12" cy="14" r="8" fill="url(#clockGold)" stroke="#d97706" stroke-width="1.2" />
+                            <path d="M9 3h6M12 3v3M17.5 7l1.5-1.5" stroke="#b45309" stroke-width="2" stroke-linecap="round" />
+                            <path d="M12 9v5l3 2" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            <circle cx="12" cy="14" r="1" fill="white" />
+                            <defs>
+                                <linearGradient id="clockGold" x1="5" y1="6" x2="19" y2="22">
+                                    <stop stop-color="#fde68a" />
+                                    <stop offset="1" stop-color="#f59e0b" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
                     <div>
                         <small class="eyebrow">METRIC 03 · CONSTRAINTS</small>
                         <h2 style="margin: 4px 0; font-size:28px; line-height:1.1;"><?= str_pad((string) $metricConstraints, 2, '0', STR_PAD_LEFT) ?></h2>
@@ -694,8 +738,18 @@ $tutorMatric  = $tutorMatric ?? ($dbTutorId !== '' ? 'ID#' . $dbTutorId : ($matr
             <?php endif; ?>
             <aside class="card" style="width:100%; box-sizing:border-box; margin:0 0 20px 0;">
                 <div class="card-h" style="display:flex !important; flex-direction:row !important; align-items:center !important; justify-content:flex-start !important; gap:12px !important;">
-                    <span aria-hidden="true" style="width:38px; height:38px; border-radius:10px; background:#eff6ff; color:#2563eb; display:inline-flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; margin:0 !important;">
-                        📅
+                    <span aria-hidden="true" style="width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,#eff6ff,#dbeafe);color:#2563eb;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 3px 7px rgba(37,99,235,.12);flex-shrink:0;">
+                        <svg viewBox="0 0 24 24" width="23" height="23" fill="none">
+                            <rect x="3" y="5" width="18" height="16" rx="3" fill="url(#addBlue)" stroke="#2563eb" stroke-width="1.2" />
+                            <path d="M3 9h18M8 3v4M16 3v4" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" />
+                            <path d="M12 12v6M9 15h6" stroke="white" stroke-width="2.2" stroke-linecap="round" />
+                            <defs>
+                                <linearGradient id="addBlue" x1="3" y1="5" x2="21" y2="21">
+                                    <stop stop-color="#93c5fd" />
+                                    <stop offset="1" stop-color="#3b82f6" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
                     </span>
                     <div style="display:flex; flex-direction:column; align-items:flex-start; text-align:left; margin:0 !important; margin-left:0 !important;">
                         <small class="eyebrow" style="display:block; text-align:left; margin:0 !important;">CREATE A TUTORING SLOT</small>
