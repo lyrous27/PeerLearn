@@ -228,11 +228,17 @@ if ($conn instanceof mysqli) {
                 $initials = 'ST';
             }
 
+            $bookingUpper = strtoupper(trim((string) ($row['booking_status'] ?? '')));
             $attUpper = strtoupper(trim((string) ($row['attendance_status'] ?? '')));
-            if (in_array($attUpper, ['CHECKED_OUT', 'VERIFIED', 'COMPLETED'], true)) {
+
+            if ($bookingUpper === 'COMPLETED' || $attUpper === 'VERIFIED') {
+                $status = 'Completed';
+                $tutorStatus = 'Verified';
+                $tutorVerified = true;
+            } elseif ($attUpper === 'CHECKED_OUT') {
                 $status = 'Checked Out';
-                $tutorStatus = ($attUpper === 'VERIFIED') ? 'Verified' : 'Pending review';
-                $tutorVerified = ($attUpper === 'VERIFIED');
+                $tutorStatus = 'Pending review';
+                $tutorVerified = false;
             } elseif ($attUpper === 'CHECKED_IN') {
                 $status = 'Checked In';
                 $tutorStatus = 'Pending review';
@@ -316,20 +322,31 @@ $selectedRecord = $records[0] ?? [
 
 $filterSubject = trim((string) ($_GET['subject'] ?? ''));
 $filterDate    = trim((string) ($_GET['date'] ?? ''));
-$filterStatus  = trim((string) ($_GET['status'] ?? ''));
-$filterQuery   = trim((string) ($_GET['q'] ?? ''));
+$filterStatus = trim((string) ($_GET['status'] ?? ''));
+$filterStatusNorm = strtolower($filterStatus);
+if ($filterStatusNorm === 'complete') {
+    $filterStatusNorm = 'completed';
+}
+$filterQuery = trim((string) ($_GET['q'] ?? ''));
 
 $filteredRecords = array_values(array_filter(
     $records,
-    static function (array $r) use ($filterSubject, $filterDate, $filterStatus, $filterQuery): bool {
+    static function (array $r) use ($filterSubject, $filterDate, $filterStatusNorm, $filterQuery): bool {
         if ($filterSubject !== '' && strcasecmp((string) ($r['subject_code'] ?? ''), $filterSubject) !== 0) {
             return false;
         }
         if ($filterDate !== '' && (string) ($r['session_date'] ?? '') !== $filterDate) {
             return false;
         }
-        if ($filterStatus !== '' && strcasecmp((string) ($r['status'] ?? ''), $filterStatus) !== 0) {
-            return false;
+        if ($filterStatusNorm !== '') {
+            $rowStatusNorm = strtolower(trim((string) ($r['status'] ?? '')));
+            if ($filterStatusNorm === 'completed') {
+                if (!in_array($rowStatusNorm, ['completed', 'verified'], true) && empty($r['tutor_verified'])) {
+                    return false;
+                }
+            } elseif ($rowStatusNorm !== $filterStatusNorm) {
+                return false;
+            }
         }
         if ($filterQuery !== '') {
             $haystack = strtolower(
@@ -576,12 +593,18 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 
         .pill-in {
             background: #fef3c7;
-            color: #92400e;
+            color: #926d0e;
         }
 
         .pill-out {
             background: #dcfce7;
-            color: #166534;
+            color: #a6580a;
+        }
+
+        .pill-done {
+            background: #dcfce7;
+            color: #0a612b;
+            border: 1px solid #bbf7d0;
         }
 
         .pill-inc {
@@ -1148,6 +1171,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                             <option value="Checked In" <?= strcasecmp($filterStatus, 'Checked In') === 0 ? 'selected' : '' ?>>Checked In</option>
                             <option value="Checked Out" <?= strcasecmp($filterStatus, 'Checked Out') === 0 ? 'selected' : '' ?>>Checked Out</option>
                             <option value="Incomplete" <?= strcasecmp($filterStatus, 'Incomplete') === 0 ? 'selected' : '' ?>>Incomplete</option>
+                            <option value="Completed" <?= in_array(strtolower($filterStatus), ['complete', 'completed'], true) ? 'selected' : '' ?>>Completed</option>
                         </select>
                     </label>
 
@@ -1189,12 +1213,17 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                                 <?php foreach ($records as $rec): ?>
                                     <?php
                                     $st = (string) $rec['status'];
+                                    $stLower = strtolower(trim($st));
                                     $stClass = 'pill-in';
-                                    if ($st === 'Checked Out') {
+
+                                    if (in_array($stLower, ['completed', 'verified'], true) || !empty($rec['tutor_verified'])) {
+                                        $stClass = 'pill-done';
+                                    } elseif ($st === 'Checked Out') {
                                         $stClass = 'pill-out';
                                     } elseif ($st === 'Incomplete') {
                                         $stClass = 'pill-inc';
                                     }
+
                                     $searchBlob = strtolower(
                                         $rec['student_name'] . ' ' .
                                             $rec['matric_no'] . ' ' .
@@ -1326,12 +1355,17 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                             </div>
                         </div>
                         <?php
-                        $selStatus = (string) $selectedRecord['status'];
-                        $selStatusClass = 'pill-in';
-                        if ($selStatus === 'Checked Out') {
+                        $selStatus = (string) ($selectedRecord['status'] ?? '');
+                        $selStatusLower = strtolower(trim($selStatus));
+
+                        if (in_array($selStatusLower, ['completed', 'verified'], true)) {
+                            $selStatusClass = 'pill-done';
+                        } elseif ($selStatus === 'Checked Out') {
                             $selStatusClass = 'pill-out';
                         } elseif ($selStatus === 'Incomplete') {
                             $selStatusClass = 'pill-inc';
+                        } else {
+                            $selStatusClass = 'pill-in';
                         }
                         ?>
                         <span class="pill-status <?= htmlspecialchars($selStatusClass) ?>" id="panelStatusBadge">
@@ -1678,11 +1712,14 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 
                 const badgeEl = document.getElementById('panelStatusBadge');
                 if (badgeEl) {
-                    badgeEl.textContent = rec.status;
-                    badgeEl.className = 'pill-status ' + (
-                        rec.status === 'Checked Out' ? 'pill-out' :
-                        rec.status === 'Incomplete' ? 'pill-inc' : 'pill-in'
-                    );
+                    const statusLower = String(rec.status || '').trim().toLowerCase();
+                    const badgeClass =
+                        (statusLower === 'completed' || statusLower === 'verified' || Boolean(rec.tutor_verified)) ?
+                        'pill-done' :
+                        (rec.status === 'Checked Out' ?
+                            'pill-out' :
+                            (rec.status === 'Incomplete' ? 'pill-inc' : 'pill-in'));
+                    badgeEl.className = 'pill-status ' + badgeClass;
                 }
 
                 const qrPill = document.getElementById('panelQrPill');
