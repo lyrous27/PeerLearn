@@ -19,7 +19,7 @@ if ($reqTutorId > 0) {
                 COALESCE(NULLIF(t.full_name, ''), up.full_name, t.contact_info) AS full_name,
                 COALESCE(NULLIF(t.phone, ''), up.phone) AS phone,
                 t.specialization, t.contact_info,
-                t.statement, t.academic_background, t.teaching_experience,
+                t.statement, t.academic_background, t.teaching_experience, t.hourly_rate,
                 up.faculty, up.programme, up.semester, up.matric_no
          FROM tutor t
          LEFT JOIN user_profiles up ON up.user_id = t.user_id
@@ -39,7 +39,7 @@ if ($reqTutorId > 0) {
                 COALESCE(NULLIF(t.full_name, ''), up.full_name, t.contact_info) AS full_name,
                 COALESCE(NULLIF(t.phone, ''), up.phone) AS phone,
                 t.specialization, COALESCE(t.contact_info, up.contact_info) AS contact_info,
-                t.statement, t.academic_background, t.teaching_experience,
+                t.statement, t.academic_background, t.teaching_experience, t.hourly_rate,
                 up.faculty, up.programme, up.semester, up.matric_no
          FROM user_profiles up
          LEFT JOIN tutor t ON t.user_id = up.user_id
@@ -59,7 +59,7 @@ if ($reqTutorId > 0) {
                 COALESCE(NULLIF(t.full_name, ''), up.full_name, t.contact_info) AS full_name,
                 COALESCE(NULLIF(t.phone, ''), up.phone) AS phone,
                 t.specialization, t.contact_info,
-                t.statement, t.academic_background, t.teaching_experience,
+                t.statement, t.academic_background, t.teaching_experience, t.hourly_rate,
                 up.faculty, up.programme, up.semester, up.matric_no
          FROM tutor t
          LEFT JOIN user_profiles up ON up.user_id = t.user_id
@@ -118,6 +118,49 @@ if ($tutorRowId > 0 && isset($conn) && $conn instanceof mysqli) {
         $galStmt->close();
     }
 }
+
+$weeklySchedule = [
+    'Monday'    => ['label' => 'Monday',    'slots' => [], 'count' => 0],
+    'Tuesday'   => ['label' => 'Tuesday',   'slots' => [], 'count' => 0],
+    'Wednesday' => ['label' => 'Wednesday', 'slots' => [], 'count' => 0],
+    'Thursday'  => ['label' => 'Thursday',  'slots' => [], 'count' => 0],
+    'Friday'    => ['label' => 'Friday',    'slots' => [], 'count' => 0],
+    'Weekend'   => ['label' => 'Weekend',   'slots' => [], 'count' => 0],
+];
+
+if (isset($conn) && $conn instanceof mysqli) {
+    $slotRes = $conn->query(
+        "SELECT date, time, end_time, status
+         FROM subject_timeslots
+         WHERE LOWER(TRIM(COALESCE(status, ''))) = 'available'
+         ORDER BY date ASC, time ASC"
+    );
+
+    if ($slotRes) {
+        while ($row = $slotRes->fetch_assoc()) {
+            $tsDate = strtotime((string) ($row['date'] ?? ''));
+            if ($tsDate === false) {
+                continue;
+            }
+
+            $dayName = date('l', $tsDate);
+            $bucket  = in_array($dayName, ['Saturday', 'Sunday'], true) ? 'Weekend' : $dayName;
+
+            $startTs = !empty($row['time']) ? strtotime((string) $row['time']) : false;
+            $endTs   = !empty($row['end_time']) ? strtotime((string) $row['end_time']) : false;
+
+            if ($startTs !== false && isset($weeklySchedule[$bucket])) {
+                $weeklySchedule[$bucket]['slots'][] = [
+                    'start' => $startTs,
+                    'end'   => $endTs !== false ? $endTs : $startTs,
+                ];
+                $weeklySchedule[$bucket]['count']++;
+            }
+        }
+        $slotRes->free();
+    }
+}
+
 $hasGallerySlider = count($galleryRows) > 3;
 
 $profile = [];
@@ -228,6 +271,118 @@ if (!empty($_SESSION['user_id'])) {
             color: #0f172a;
             outline: none;
         }
+
+        .gallery-slider-wrap.has-arrows {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            min-width: 0;
+        }
+
+        .gallery-slider-wrap.has-arrows>.gallery-track {
+            display: grid !important;
+            grid-auto-flow: column !important;
+            grid-auto-columns: calc((100% - 28px) / 3) !important;
+            grid-template-columns: none !important;
+            gap: 14px !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            scroll-snap-type: x mandatory;
+            scroll-behavior: smooth;
+            scrollbar-width: none;
+            min-width: 0;
+        }
+
+        .gallery-slider-wrap.has-arrows>.gallery-track::-webkit-scrollbar {
+            display: none;
+        }
+
+        .gallery-slider-wrap.has-arrows>.gallery-track>.card {
+            min-width: 0;
+            scroll-snap-align: start;
+        }
+
+        .grid.c2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+            align-items: stretch;
+        }
+
+        .grid.c2>.box {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+        }
+
+        .materials-carousel-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .materials-track {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: calc((100% - 32px) / 3);
+            gap: 16px;
+            overflow-x: auto;
+            scroll-behavior: smooth;
+            scrollbar-width: none;
+            width: 100%;
+            padding: 4px 2px;
+        }
+
+        .materials-track::-webkit-scrollbar {
+            display: none;
+        }
+
+        .material-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background: #fff;
+            border: 1px solid #e5e9f0;
+            border-radius: 14px;
+            padding: 18px 20px;
+            min-height: 170px;
+            box-sizing: border-box;
+        }
+
+        .material-card h3 {
+            margin: 10px 0 6px;
+            font-size: 16px;
+        }
+
+        .material-card p {
+            margin: 0 0 12px;
+            color: #64748b;
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        .material-card-footer hr {
+            border: 0;
+            border-top: 1px solid #eef2f6;
+            margin: 0 0 10px;
+        }
+
+        .carousel-arrow {
+            flex: 0 0 36px;
+            height: 36px;
+            border-radius: 10px;
+            /* use 0 for sharp corners */
+            border: 1px solid #dce3ec;
+            background: #fff;
+            color: #1e293b;
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+        }
     </style>
 </head>
 
@@ -291,7 +446,6 @@ if (!empty($_SESSION['user_id'])) {
 
                 <div>
                     <small class="eyebrow">TUTOR PROFILE INFORMATION</small>
-                    <span class="tag amber right">★ 4.9 tutor rating</span>
                     <h2 class="big">
                         <?= htmlspecialchars($tutorName) ?>
                     </h2>
@@ -301,7 +455,7 @@ if (!empty($_SESSION['user_id'])) {
                     <hr>
 
                     <div class="grid c2">
-                        <div class="box">
+                        <div class="box" style="height:100%;display:flex;flex-direction:column;justify-content:flex-start;">
                             <b>Academic Background</b><br>
                             <?= htmlspecialchars($tutorAcademicBg !== '' ? $tutorAcademicBg : ($tutorProgramme !== '' ? $tutorProgramme : 'Undergraduate Programme'), ENT_QUOTES, 'UTF-8') ?><br>
                             <small>
@@ -309,12 +463,12 @@ if (!empty($_SESSION['user_id'])) {
                             </small>
                         </div>
 
-                        <div class="box">
+                        <div class="box" style="height:100%;display:flex;flex-direction:column;justify-content:flex-start;">
                             <b>Contact & Teaching Focus</b><br>
                             <?= htmlspecialchars($tutorSpec !== '' ? $tutorSpec : 'Peer tutoring & coursework guidance', ENT_QUOTES, 'UTF-8') ?><br>
                             <small>
                                 <?php if ($tutorPhone !== ''): ?>
-                                    <?= 'Phone: ' . htmlspecialchars($tutorPhone, ENT_QUOTES, 'UTF-8') ?>
+                                    Phone: <?= htmlspecialchars($tutorPhone, ENT_QUOTES, 'UTF-8') ?>
                                 <?php elseif ($tutorTeachingExp !== ''): ?>
                                     <?= htmlspecialchars($tutorTeachingExp, ENT_QUOTES, 'UTF-8') ?>
                                 <?php else: ?>
@@ -332,29 +486,37 @@ if (!empty($_SESSION['user_id'])) {
                     </div>
             </section>
 
+            <?php $hasSubjSlider = is_array($subjectsList) && count($subjectsList) > 3; ?>
             <h2>Subjects Offered</h2>
+            <div class="materials-carousel-wrap <?= $hasSubjSlider ? 'has-arrows' : 'is-static' ?>">
+                <?php if ($hasSubjSlider): ?>
+                    <button type="button" class="carousel-arrow carousel-prev" id="subjPrevBtn" aria-label="Previous subjects">‹</button>
+                <?php endif; ?>
 
-            <div class="grid c3">
-                <?php if (empty($subjectsList)): ?>
-                    <div class="card">
-                        <p>No subjects listed at the moment.</p>
-                    </div>
-                <?php else: ?>
-                    <?php foreach ($subjectsList as $sub): ?>
-                        <div class="card">
-                            <span class="tag blue">
-                                <?= htmlspecialchars($sub['subject_code']) ?>
-                            </span>
-                            <h3>
-                                <?= htmlspecialchars($sub['subject_name']) ?>
-                            </h3>
-                            <p>Guided peer tutoring and problem-solving support for
-                                <?= htmlspecialchars($sub['subject_name']) ?>.
-                            </p>
-                            <hr>
-                            <small>✓ Course module</small>
+                <div class="materials-track" id="subjectsGrid">
+                    <?php if (empty($subjectsList)): ?>
+                        <div class="material-card">
+                            <p>No subjects listed at the moment.</p>
                         </div>
-                    <?php endforeach; ?>
+                    <?php else: ?>
+                        <?php foreach ($subjectsList as $sub): ?>
+                            <div class="material-card">
+                                <div class="material-card-top">
+                                    <span class="tag blue"><?= htmlspecialchars($sub['subject_code'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <h3><?= htmlspecialchars($sub['subject_name'], ENT_QUOTES, 'UTF-8') ?></h3>
+                                </div>
+                                <p>Guided peer tutoring and problem-solving support for <?= htmlspecialchars($sub['subject_name'], ENT_QUOTES, 'UTF-8') ?>.</p>
+                                <div class="material-card-footer">
+                                    <hr>
+                                    <small>✓ Course module</small>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+
+                <?php if ($hasSubjSlider): ?>
+                    <button type="button" class="carousel-arrow carousel-next" id="subjNextBtn" aria-label="Next subjects">›</button>
                 <?php endif; ?>
             </div>
 
@@ -364,27 +526,15 @@ if (!empty($_SESSION['user_id'])) {
                 <div class="card stat">
                     <i class="blue">▤</i>
                     <div>
+                        <?php
+                        $rawRate = $tutorData['hourly_rate'] ?? null;
+                        $rateText = ($rawRate !== null && $rawRate !== '' && is_numeric($rawRate))
+                            ? rtrim(rtrim(number_format((float) $rawRate, 2, '.', ''), '0'), '.')
+                            : '18';
+                        ?>
                         <small>Preferred Hourly Rate</small>
-                        <strong>RM 18 / hour</strong>
+                        <strong>RM <?= htmlspecialchars($rateText, ENT_QUOTES, 'UTF-8') ?> / hour</strong>
                         <small>Affordable peer learning support</small>
-                    </div>
-                </div>
-
-                <div class="card stat">
-                    <i class="amber">◷</i>
-                    <div>
-                        <small>Tutoring Duration</small>
-                        <strong>60–90 minutes</strong>
-                        <small>Flexible to suit your learning needs</small>
-                    </div>
-                </div>
-
-                <div class="card stat">
-                    <i class="green">♙</i>
-                    <div>
-                        <small>Tutoring Venue</small>
-                        <strong>Library Discussion Room</strong>
-                        <small>In person &amp; online</small>
                     </div>
                 </div>
             </div>
@@ -400,98 +550,94 @@ if (!empty($_SESSION['user_id'])) {
                 </div>
 
                 <div class="week">
-                    <div>
-                        <small>Monday</small>
-                        <b>4:00 – 6:00 PM</b>
-                        <small>Available</small>
-                    </div>
+                    <?php foreach ($weeklySchedule as $bucket => $info): ?>
+                        <?php
+                        $slots    = $info['slots'];
+                        $total    = (int) ($info['count'] ?? 0);
+                        $hasSlots = $total > 0;
 
-                    <div class="off">
-                        <small>Tuesday</small>
-                        <b>Not available</b>
-                        <small>Unavailable</small>
-                    </div>
+                        if ($hasSlots) {
+                            $minStart = min(array_column($slots, 'start'));
+                            $maxEnd   = max(array_column($slots, 'end'));
 
-                    <div>
-                        <small>Wednesday</small>
-                        <b>2:00 – 5:00 PM</b>
-                        <small>Available</small>
-                    </div>
-
-                    <div>
-                        <small>Thursday</small>
-                        <b>4:00 – 6:00 PM</b>
-                        <small>Available</small>
-                    </div>
-
-                    <div>
-                        <small>Friday</small>
-                        <b>10:00 AM – 12:00 PM</b>
-                        <small>Available</small>
-                    </div>
-
-                    <div>
-                        <small>Weekend</small>
-                        <b>By arrangement</b>
-                        <small>Available</small>
-                    </div>
+                            if ($bucket === 'Weekend') {
+                                $timeLabel = 'By arrangement';
+                            } else {
+                                $startFmt  = date('g:i A', $minStart);
+                                $endFmt    = date('g:i A', $maxEnd);
+                                $timeLabel = ($endFmt !== $startFmt) ? ($startFmt . ' – ' . $endFmt) : $startFmt;
+                            }
+                            $stateLabel = 'Available · ' . $total . ($total === 1 ? ' session' : ' sessions');
+                            $cardClass  = '';
+                        } else {
+                            $timeLabel  = 'Not available';
+                            $stateLabel = 'Unavailable';
+                            $cardClass  = ' class="off"';
+                        }
+                        ?>
+                        <div<?= $cardClass ?>>
+                            <small><?= htmlspecialchars($info['label'], ENT_QUOTES, 'UTF-8') ?></small>
+                            <b><?= htmlspecialchars($timeLabel, ENT_QUOTES, 'UTF-8') ?></b>
+                            <small><?= htmlspecialchars($stateLabel, ENT_QUOTES, 'UTF-8') ?></small>
                 </div>
-            </section>
+            <?php endforeach; ?>
+    </div>
+    </section>
 
-            <h2>Teaching Gallery</h2>
+    <h2>Teaching Gallery</h2>
 
-            <div class="gallery-slider-wrap <?= $hasGallerySlider ? 'has-arrows' : 'is-static' ?>">
+    <div class="gallery-slider-wrap <?= $hasGallerySlider ? 'has-arrows' : 'is-static' ?>">
+        <?php if ($hasGallerySlider): ?>
+            <button type="button" class="gallery-arrow gallery-prev" id="galleryPrevBtn" aria-label="Previous gallery items">
+                < </button>
+                <?php endif; ?>
+
+                <div class="grid c3 gallery-track" id="galleryGrid">
+                    <?php if (!empty($galleryRows)): ?>
+                        <?php foreach ($galleryRows as $item): ?>
+                            <?php
+                            $rawPath = trim((string)($item['image_path'] ?? ''));
+                            $imgSrc  = htmlspecialchars($rawPath, ENT_QUOTES, 'UTF-8');
+                            $caption = htmlspecialchars((string)($item['caption'] ?? 'Teaching gallery'), ENT_QUOTES, 'UTF-8');
+                            ?>
+                            <figure class="card">
+                                <div class="pic">
+                                    <?php if ($rawPath !== ''): ?>
+                                        <img src="<?= $imgSrc ?>" alt="<?= $caption ?>" onerror="this.remove();">
+                                    <?php endif; ?>
+                                </div>
+                                <figcaption><?= $caption ?></figcaption>
+                            </figure>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <p class="muted">No gallery items uploaded yet.</p>
+                    <?php endif; ?>
+                </div>
+
                 <?php if ($hasGallerySlider): ?>
-                    <button type="button" class="gallery-arrow gallery-prev" id="galleryPrevBtn" aria-label="Previous gallery items">
-                        < </button>
-                        <?php endif; ?>
-
-                        <div class="grid c3 gallery-track" id="galleryGrid">
-                            <?php if (!empty($galleryRows)): ?>
-                                <?php foreach ($galleryRows as $item): ?>
-                                    <?php
-                                    $rawPath = trim((string)($item['image_path'] ?? ''));
-                                    $imgSrc  = htmlspecialchars($rawPath, ENT_QUOTES, 'UTF-8');
-                                    $caption = htmlspecialchars((string)($item['caption'] ?? 'Teaching gallery'), ENT_QUOTES, 'UTF-8');
-                                    ?>
-                                    <figure class="card">
-                                        <div class="pic">
-                                            <?php if ($rawPath !== ''): ?>
-                                                <img src="<?= $imgSrc ?>" alt="<?= $caption ?>" onerror="this.remove();">
-                                            <?php endif; ?>
-                                        </div>
-                                        <figcaption><?= $caption ?></figcaption>
-                                    </figure>
-                                <?php endforeach; ?>
-                            <?php else: ?>
-                                <p class="muted">No gallery items uploaded yet.</p>
-                            <?php endif; ?>
-                        </div>
-
-                        <?php if ($hasGallerySlider): ?>
-                            <button type="button" class="gallery-arrow gallery-next" id="galleryNextBtn" aria-label="Next gallery items">></button>
-                        <?php endif; ?>
+                    <button type="button" class="gallery-arrow gallery-next" id="galleryNextBtn" aria-label="Next gallery items">></button>
+                <?php endif; ?>
+    </div>
+    <section class="card">
+        <div class="card-h">
+            <div>
+                <small class="eyebrow">START LEARNING TOGETHER</small>
+                <h2>Ready to Arrange a Session?</h2>
             </div>
-            <section class="card">
-                <div class="card-h">
-                    <div>
-                        <small class="eyebrow">START LEARNING TOGETHER</small>
-                        <h2>Ready to Arrange a Session?</h2>
-                    </div>
 
-                    <a class="btn" href="schedule.php<?= $tutorRowId > 0 ? '?tutor_id=' . $tutorRowId : '' ?>">View
-                        Available Sessions ›</a>
-                </div>
+            <a class="btn" href="schedule.php<?= $tutorRowId > 0 ? '?tutor_id=' . $tutorRowId : '' ?>">View
+                Available Sessions ›</a>
+        </div>
 
-                <p>Review
-                    <?= htmlspecialchars($tutorFirstName) ?>'s weekly availability and find a time that works for you.
-                </p>
-            </section>
+        <p>Review
+            <?= htmlspecialchars($tutorFirstName) ?>'s weekly availability and find a time that works for you.
+        </p>
+    </section>
 
-            <footer>
-                &copy; 2026 PeerLearn · Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA)
-            </footer>
-        </main>
+    <footer>
+        &copy; 2026 PeerLearn · Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA)
+    </footer>
+    </main>
     </div>
 
     <div class="toast" role="status"></div>
@@ -512,6 +658,25 @@ if (!empty($_SESSION['user_id'])) {
             galleryNext.addEventListener("click", () => {
                 galleryGrid.scrollBy({
                     left: galleryStep(),
+                    behavior: "smooth"
+                });
+            });
+        }
+
+        const subjGrid = document.getElementById("subjectsGrid");
+        const subjPrev = document.getElementById("subjPrevBtn");
+        const subjNext = document.getElementById("subjNextBtn");
+        if (subjGrid && subjPrev && subjNext) {
+            const subjStep = () => subjGrid.clientWidth + 14;
+            subjPrev.addEventListener("click", () => {
+                subjGrid.scrollBy({
+                    left: -subjStep(),
+                    behavior: "smooth"
+                });
+            });
+            subjNext.addEventListener("click", () => {
+                subjGrid.scrollBy({
+                    left: subjStep(),
                     behavior: "smooth"
                 });
             });
