@@ -870,6 +870,21 @@ header.top {
   white-space: nowrap;
 }
 
+.wrap > header.top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+}
+
+.wrap > header.top .top-right-tools {
+  margin-left: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 14px !important;
+  flex-shrink: 0 !important;
+}
+
 @media (max-width: 700px) {
   .cal,
   .week-prev {
