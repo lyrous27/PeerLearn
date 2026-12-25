@@ -539,6 +539,107 @@ $subjectsList = getSubjects($conn);
             background: #f8fafc !important;
             border-color: #94a3b8 !important;
         }
+
+        .gallery-slider-wrap.has-arrows {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            min-width: 0;
+        }
+
+        .gallery-slider-wrap.has-arrows>#galleryCardsGrid.gallery-track {
+            display: grid !important;
+            grid-auto-flow: column !important;
+            grid-auto-columns: calc((100% - 28px) / 3) !important;
+            grid-template-columns: none !important;
+            gap: 14px !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            scroll-snap-type: x mandatory;
+            scroll-behavior: smooth;
+            scrollbar-width: none;
+            min-width: 0;
+        }
+
+        .gallery-slider-wrap.has-arrows>#galleryCardsGrid.gallery-track::-webkit-scrollbar {
+            display: none;
+        }
+
+        .gallery-slider-wrap.has-arrows>#galleryCardsGrid.gallery-track>.gal-item-card {
+            min-width: 0;
+            scroll-snap-align: start;
+        }
+
+        .gallery-arrow {
+            width: 36px;
+            height: 40px;
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            background: #fcfdfe;
+            color: #334155;
+            font-size: 16px;
+            font-weight: 500;
+            line-height: 1;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            padding: 0;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+        }
+
+        .gallery-arrow:hover,
+        .gallery-arrow:focus-visible {
+            background: #f1f5f9;
+            border-color: rgba(148, 163, 184, 0.45);
+            color: #0f172a;
+            outline: none;
+        }
+
+        /* This is for the icon inside the profile information */
+        .sec-box-icon {
+            width: 36px;
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: #eaf2ff;
+            color: #3974d6;
+            border-radius: 10px;
+            flex-shrink: 0;
+        }
+
+        .sec-box-icon svg {
+            width: 21px;
+            height: 21px;
+        }
+
+        /* This is for the icon inside tutoring information & operational settings*/
+        .sec-box-icon {
+            width: 36px;
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: #eaf2ff;
+            color: #3974d6;
+            border-radius: 10px;
+            flex-shrink: 0;
+        }
+
+        .sec-box-icon svg {
+            width: 21px;
+            height: 21px;
+        }
+
+        /* This is for the icon inside teaching gallery management*/
+        .sec-box-icon svg {
+            width: 21px;
+            height: 21px;
+            display: block;
+        }
     </style>
 </head>
 
@@ -626,7 +727,21 @@ $subjectsList = getSubjects($conn);
                 <section class="card" id="section1Card">
                     <div class="sec-hdr">
                         <div class="sec-hdr-left">
-                            <span class="sec-box-ico">☺</span>
+                            <span class="sec-box-icon">
+                                <svg viewBox="0 0 24 24" fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round">
+
+                                    <circle cx="10" cy="7" r="4" />
+                                    <path d="M3 21v-2a7 7 0 0 1 14 0v2" />
+
+                                    <circle cx="19" cy="17" r="4" fill="#3974D6" stroke="none" />
+                                    <path d="m17.5 18.5 3-3" stroke="white" stroke-width="1.8" />
+                                    <path d="m17 19 0.5-1.5 3  -3" stroke="white" />
+                                </svg>
+                            </span>
                             <div>
                                 <small class="eyebrow">SECTION 1</small>
                                 <h2>Profile Information</h2>
@@ -771,7 +886,26 @@ $subjectsList = getSubjects($conn);
                 <section class="card">
                     <div class="sec-hdr">
                         <div class="sec-hdr-left">
-                            <span class="sec-box-ico">📅</span>
+                            <span class="sec-box-icon">
+                                <svg viewBox="0 0 24 24" fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round">
+
+                                    <!-- Calendar -->
+                                    <rect x="2.5" y="5" width="15" height="15" rx="2" />
+                                    <path d="M6 3v4M14 3v4M2.5 9h15" />
+
+                                    <!-- Calendar dates -->
+                                    <path d="M6 12h1M10 12h1M6 16h1M10 16h1" />
+
+                                    <!-- Clock badge -->
+                                    <circle cx="17" cy="17" r="5" fill="#3974D6" stroke="none" />
+                                    <path d="M17 14.5v2.5l1.5 1" stroke="white" />
+
+                                </svg>
+                            </span>
                             <div>
                                 <small class="eyebrow">SECTION 3</small>
                                 <h2>Tutoring Information &amp; Operational Settings</h2>
@@ -823,7 +957,33 @@ $subjectsList = getSubjects($conn);
             <section class="card">
                 <div class="sec-hdr">
                     <div class="sec-hdr-left">
-                        <span class="sec-box-ico">✦</span>
+                        <span class="sec-box-icon">
+                            <svg viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.6"
+                                stroke-linecap="round"
+                                stroke-linejoin="round">
+
+                                <!-- Whiteboard -->
+                                <rect x="9" y="3" width="13" height="9" rx="1.2" />
+                                <path d="M12 6h7M12 8.5h5" />
+                                <path d="M15.5 12v2M11 14h9" />
+
+                                <!-- Teacher -->
+                                <circle cx="5" cy="7" r="2" />
+                                <path d="M2 14v-1.5a3 3 0 0 1 5.5-1.7" />
+                                <path d="M6.5 10.5 10 8.5" />
+
+                                <!-- Students -->
+                                <circle cx="5" cy="18" r="1.5" />
+                                <circle cx="12" cy="18" r="1.5" />
+                                <circle cx="19" cy="18" r="1.5" />
+                                <path d="M2.5 22v-.5a2.5 2.5 0 0 1 5 0v.5" />
+                                <path d="M9.5 22v-.5a2.5 2.5 0 0 1 5 0v.5" />
+                                <path d="M16.5 22v-.5a2.5 2.5 0 0 1 5 0v.5" />
+
+                            </svg>
+                        </span>
                         <div>
                             <small class="eyebrow">SECTION 4</small>
                             <h2>Teaching Gallery Management</h2>
@@ -849,34 +1009,46 @@ $subjectsList = getSubjects($conn);
                     <button type="submit" class="btn-add-gal-soft" id="addGalBtn">↑ Add to Gallery</button>
                 </form>
 
-                <div class="gal-3-grid" id="galleryCardsGrid">
-                    <?php foreach ($galleryItems as $gal): ?>
-                        <?php
-                        $gid = (int) $gal['gallery_id' ?? 0];
-                        $cap = (string) ($gal['caption'] ?? '');
-                        if ($cap === '') {
-                            $cap = 'Teaching gallery image';
-                        }
-                        $path = (string) ($gal['image_path'] ?? '');
-                        $fileLabel = basename($path);
-                        ?>
-                        <div class="gal-item-card" data-gallery-id="<?= $gid ?>">
-                            <div class="gal-preview-box">
-                                <?php if ($path !== ''): ?>
-                                    <img src="<?= htmlspecialchars($path, ENT_QUOTES, 'UTF-8') ?>"
-                                        alt="<?= htmlspecialchars($cap, ENT_QUOTES, 'UTF-8') ?>"
-                                        style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;">
-                                <?php endif; ?>
+                <?php $hasGalSlider = is_array($galleryItems) && count($galleryItems) > 3; ?>
+                <div class="gallery-slider-wrap <?= $hasGalSlider ? 'has-arrows' : 'is-static' ?>">
+                    <?php if ($hasGalSlider): ?>
+                        <button type="button" class="gallery-arrow gallery-prev" id="galPrevBtn" aria-label="Previous gallery items">
+                            < </button>
+                            <?php endif; ?>
+
+                            <div class="gal-3-grid gallery-track" id="galleryCardsGrid">
+                                <?php foreach ($galleryItems as $gal): ?>
+                                    <?php
+                                    $gid = (int) ($gal['gallery_id'] ?? 0);
+                                    $cap = (string) ($gal['caption'] ?? '');
+                                    if ($cap === '') {
+                                        $cap = 'Teaching gallery image';
+                                    }
+                                    $path = (string) ($gal['image_path'] ?? '');
+                                    $fileLabel = basename($path);
+                                    ?>
+                                    <div class="gal-item-card" data-gallery-id="<?= $gid ?>">
+                                        <div class="gal-preview-box">
+                                            <?php if ($path !== ''): ?>
+                                                <img src="<?= htmlspecialchars($path, ENT_QUOTES, 'UTF-8') ?>"
+                                                    alt="<?= htmlspecialchars($cap, ENT_QUOTES, 'UTF-8') ?>"
+                                                    style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;">
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="gal-cap-bar">
+                                            <span><?= htmlspecialchars($cap, ENT_QUOTES, 'UTF-8') ?></span>
+                                            <button type="button"
+                                                class="gal-del-x"
+                                                aria-label="Remove image"
+                                                data-gallery-id="<?= $gid ?>">X</button>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
                             </div>
-                            <div class="gal-cap-bar">
-                                <span><?= htmlspecialchars($cap, ENT_QUOTES, 'UTF-8') ?></span>
-                                <button type="button"
-                                    class="gal-del-x"
-                                    aria-label="Remove image"
-                                    data-gallery-id="<?= $gid ?>">X</button>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
+
+                            <?php if ($hasGalSlider): ?>
+                                <button type="button" class="gallery-arrow gallery-next" id="galNextBtn" aria-label="Next gallery items">></button>
+                            <?php endif; ?>
                 </div>
             </section>
 
@@ -944,6 +1116,25 @@ $subjectsList = getSubjects($conn);
                 }
             });
         });
+
+        const galGrid = document.getElementById("galleryCardsGrid");
+        const galPrev = document.getElementById("galPrevBtn");
+        const galNext = document.getElementById("galNextBtn");
+        if (galGrid && galPrev && galNext) {
+            const galStep = () => galGrid.clientWidth + 14;
+            galPrev.addEventListener("click", () => {
+                galGrid.scrollBy({
+                    left: -galStep(),
+                    behavior: "smooth"
+                });
+            });
+            galNext.addEventListener("click", () => {
+                galGrid.scrollBy({
+                    left: galStep(),
+                    behavior: "smooth"
+                });
+            });
+        }
     </script>
 
     <script src="../assets/js/tutor_profile.js" defer></script>
