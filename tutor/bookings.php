@@ -358,6 +358,75 @@ if (isset($conn) && $conn instanceof mysqli) {
             background: #e5f7ef;
             color: #39a77a;
         }
+
+        /* Completed status pill (matches attendance.php) */
+        .pill-done,
+        .status-pill.is-completed,
+        .bk-status--completed,
+        #bkPanelStatus.pill-done {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+
+        /* Split layout when inspection panel is open */
+        #bkSplit.is-open {
+            display: grid;
+            grid-template-columns: minmax(0, 1.35fr) minmax(320px, 420px);
+            gap: 18px;
+            align-items: start;
+        }
+
+        @media (max-width: 1024px) {
+            #bkSplit.is-open {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        #bkSplit>section.card {
+            min-width: 0;
+        }
+
+        #bkSplit .scroll {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: scroll;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        #bkSplit #bkTable {
+            min-width: 1120px;
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        #bkSplit .scroll {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        #bkSplit #bkTable {
+            min-width: 920px;
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .page-btn,
+        .page-btn.page-arrow {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #334155;
+        }
     </style>
 </head>
 
@@ -775,12 +844,17 @@ if (isset($conn) && $conn instanceof mysqli) {
                             $name        = trim((string) ($b['student_name'] ?? 'Student'));
                             $parts       = preg_split('/\s+/', $name) ?: ['S'];
                             $ini         = strtoupper(substr($parts[0], 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : ''));
-                            $rawStatus   = strtoupper(trim((string) ($b['booking_status'] ?? 'PENDING')));
+                            $rawStatus = strtoupper(trim((string) ($b['booking_status'] ?? 'PENDING')));
+                            $attStatus = strtoupper(trim((string) ($b['attendance_status'] ?? '')));
+
+                            if ($attStatus === 'VERIFIED') {
+                                $rawStatus = 'COMPLETED';
+                            }
 
                             $statusMap = [
                                 'PENDING'          => ['Pending', 'Pending', 'amber'],
-                                'CONFIRMED'        => ['Confirmed', 'Confirmed', 'green'],
-                                'COMPLETED'        => ['Completed', 'Completed', 'blue'],
+                                'CONFIRMED'        => ['Confirmed', 'Confirmed', 'blue'],
+                                'COMPLETED'        => ['Completed', 'Completed', 'green'],
                                 'CANCELLED'        => ['Cancelled', 'Cancelled', 'red'],
                                 'CANCEL_REQUESTED' => ['Cancel Requested', 'Cancel Requested', 'amber'],
                             ];
