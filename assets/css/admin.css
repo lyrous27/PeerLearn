@@ -1476,7 +1476,7 @@ main {
   align-items: flex-end !important;
   justify-content: space-between !important;
   gap: 16px !important;
-  flex-wrap: nowrap !important;
+  flex-wrap: wrap !important;
 }
 
 .title > div:first-child {
@@ -1925,3 +1925,290 @@ main {
     background: #fff !important;
   }
 }
+
+@media (min-width: 701px) {
+  header.top {
+    padding: 0 28px !important; 
+  }
+}
+
+
+@media (min-width: 701px) {
+  .side {
+    width: 270px !important; 
+    padding: 16px !important; 
+  }
+
+  .side nav a {
+    padding: 10px 12px !important;
+    font-size: 13.5px;
+  }
+
+  body.admin-dashboard .wrap,
+  body.admin-reports .wrap,
+  body.admin-users .wrap,
+  .wrap {
+    margin-left: 270px !important; 
+    padding-top: 62px !important;
+  }
+
+  body.admin-dashboard header.top,
+  body.admin-reports header.top,
+  body.admin-users header.top,
+  header.top {
+    left: 270px !important; 
+  }
+}
+
+.btn {
+  height: 38px !important;
+  padding: 0 14px !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  line-height: 1 !important;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="search"],
+input[type="date"],
+select {
+  height: 38px !important;
+  padding: 0 11px !important;
+  border-radius: 8px !important;
+}
+
+table .btn {
+  height: 32px !important;
+  padding: 0 12px !important;
+  font-size: 12px !important;
+}
+
+.pager-btn,
+.subj-page-btn {
+  height: 34px !important;
+  min-width: 34px !important;
+  border-radius: 8px !important;
+}
+
+.title {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  flex-wrap: wrap !important;
+}
+
+.title > div:last-child,
+.title > .title-actions,
+.title > .filters,
+.title > .filters > form {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  flex-wrap: nowrap !important;
+}
+
+.title .btn {
+  height: 38px !important;
+  padding: 0 16px !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+  flex: 0 0 auto !important;
+}
+
+.title input[type="date"] {
+  height: 38px !important;
+  width: 150px !important;
+  min-width: 150px !important;
+  padding: 0 11px !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  flex: 0 0 auto !important;
+}
+
+.title .tag {
+  height: 30px !important;
+  padding: 0 12px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  white-space: nowrap !important;
+}
+
+@media (min-width: 701px) {
+  .side {
+    width: 270px !important;
+    padding: 20px 18px !important;
+    gap: 14px !important;
+  }
+
+  .side .brand {
+    margin-bottom: 14px !important;
+    padding: 16px !important;
+  }
+
+  .side > small {
+    margin-top: 8px !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+    letter-spacing: 0.08em !important;
+  }
+
+  .side nav {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+  }
+
+  .side nav a {
+    padding: 12px 14px !important;
+    font-size: 14.5px !important;
+    border-radius: 10px !important;
+    margin-bottom: 0 !important;
+  }
+
+  .side nav a i {
+    width: 20px !important;
+    height: 20px !important;
+    font-size: 16px !important;
+  }
+
+  .side .help-box {
+    padding: 14px !important;
+    font-size: 12px !important;
+  }
+
+  .side a.logout {
+    padding: 12px 14px !important;
+    font-size: 14px !important;
+  }
+
+  body.admin-dashboard .wrap,
+  body.admin-reports .wrap,
+  body.admin-users .wrap,
+  .wrap {
+    margin-left: 270px !important;
+    padding-top: 62px !important;
+  }
+
+  body.admin-dashboard header.top,
+  body.admin-reports header.top,
+  body.admin-users header.top,
+  header.top {
+    left: 270px !important;
+  }
+}
+
+
+@media (min-width: 701px) {
+  .wrap {
+    margin-left: 270px !important;
+    padding-top: 62px !important;
+  }
+
+  header.top {
+    left: 270px !important;
+    padding-left: 28px !important;
+    padding-right: 28px !important;
+  }
+
+  main {
+    width: 100% !important;
+    max-width: none !important;
+    box-sizing: border-box !important;
+    padding: 24px 28px !important;
+  }
+
+  main > .title {
+    margin-top: 0 !important;
+    margin-bottom: 18px !important;
+  }
+}
+
+@media (min-width: 701px) {
+  .side nav {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important; 
+  }
+
+  .side nav a {
+    padding: 12px 14px !important;
+    margin: 0 !important;
+  }
+}
+
+@media (min-width: 701px) {
+  /* 1. ADMIN PORTAL  STUDENT NAVIGATION */
+  .side > small {
+    display: block !important;
+    color: #8fa6c6 !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+    margin: 8px 0 0 0 !important;
+    padding: 0 8px !important;
+  }
+
+  .side .help-box {
+    margin-top: auto !important;
+    position: relative !important;
+    display: block !important;
+    background: rgba(255, 255, 255, 0.07) !important;
+    border: 1px solid rgba(255, 255, 255, 0.09) !important;
+    border-radius: 10px !important;
+    padding: 13px 12px 13px 52px !important; 
+    font-size: 12px !important;
+    color: #fff !important;
+    box-sizing: border-box !important;
+  }
+
+  .side .help-box::before {
+    content: "▤";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #dbe6f5;
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  .side .help-box small {
+    display: block !important;
+    color: #aabbd0 !important;
+    font-size: 11px !important;
+    margin-top: 2px !important;
+  }
+}
+
+  .side .help-box {
+    color: #9eb6d3 !important; 
+  }
+
+  .side .help-box b,
+  .side .help-box strong {
+    color: #ffffff !important; 
+  }
+

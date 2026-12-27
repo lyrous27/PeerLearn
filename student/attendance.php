@@ -404,7 +404,8 @@ if ($stmt = $conn->prepare($histSql)) {
     <link
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/student.css">
+        <link rel="stylesheet" href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
+
     <style>
         td form[enctype="multipart/form-data"] {
             display: flex;

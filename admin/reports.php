@@ -616,6 +616,12 @@ $maxWeek = max(1, max($weekCounts));
             URL.revokeObjectURL(url);
         }
     </script>
+    <script>
+    window.DB_USER_METRICS = {
+        students: <?= (int) $totalStudents ?>
+    };
+</script>
+
     <script src="../assets/js/admin.js"></script>
 </body>
 

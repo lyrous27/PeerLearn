@@ -91,7 +91,8 @@ $sessions = mysqli_stmt_get_result($stmt);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Session Feedback</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/student.css">
+   <link rel="stylesheet" href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
+
     <style>
         .notice.ok { background: #e4f7ee; border-color: #b7e2c0; }
         .notice.bad { background: #fdeaea; border-color: #f3bdbd; }
