@@ -1164,7 +1164,7 @@ main {
 /* subject.php */
 .subj-stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr)) ;
   gap: 16px;
   margin-bottom: 18px;
 }
@@ -1276,10 +1276,10 @@ main {
   width: calc(100% - 32px) !important;
 }
 
-/* 3-column subjects statistics grid */
+/* 2-column subjects statistics grid */
 .subj-stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr)) ;
   gap: 16px;
   margin-bottom: 18px;
 }
