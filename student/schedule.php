@@ -14,9 +14,9 @@ $bookingError = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_booking'])) {
     $studentIdPost = (int) $_SESSION['user_id'];
-    $slotIdPost    = (int) ($_POST['slot_id'] ?? 0);
-    $budgetPost    = (float) ($_POST['budget'] ?? 25);
-    $topicPost     = trim((string) ($_POST['topic'] ?? ''));
+    $slotIdPost = (int) ($_POST['slot_id'] ?? 0);
+    $budgetPost = (float) ($_POST['budget'] ?? 25);
+    $topicPost = trim((string) ($_POST['topic'] ?? ''));
 
     if ($budgetPost <= 0) {
         $bookingError = 'Please enter a valid proposed budget greater than RM 0.';
@@ -83,10 +83,10 @@ foreach ($availableSlots as $slotRow) {
     $sid = (int) ($slotRow['subject_id'] ?? 0);
     if ($sid > 0 && !isset($slotSubjects[$sid])) {
         $slotSubjects[$sid] = [
-            'subject_id'   => $sid,
+            'subject_id' => $sid,
             'subject_code' => (string) ($slotRow['subject_code'] ?? ''),
             'subject_name' => (string) ($slotRow['subject_name'] ?? ('Subject #' . $sid)),
-            'description'  => (string) ($slotRow['description'] ?? ''),
+            'description' => (string) ($slotRow['description'] ?? ''),
         ];
     }
 }
@@ -115,15 +115,15 @@ foreach ($availableSlots as $slotRow) {
     $bucket = in_array($dayName, ['Saturday', 'Sunday'], true) ? 'Weekend' : $dayName;
 
     $startStr = !empty($slotRow['time']) ? date('g:i A', strtotime((string) $slotRow['time'])) : '';
-    $endStr   = !empty($slotRow['end_time']) ? date('g:i A', strtotime((string) $slotRow['end_time'])) : '';
+    $endStr = !empty($slotRow['end_time']) ? date('g:i A', strtotime((string) $slotRow['end_time'])) : '';
     $timeRange = ($startStr && $endStr) ? ($startStr . ' – ' . $endStr) : ($startStr ?: 'Scheduled');
 
     $slotsByDay[$bucket][] = [
-        'subject_id'  => (int) ($slotRow['subject_id'] ?? 0),
-        'tutor_id'    => (int) ($slotRow['tutor_id'] ?? 0),
+        'subject_id' => (int) ($slotRow['subject_id'] ?? 0),
+        'tutor_id' => (int) ($slotRow['tutor_id'] ?? 0),
         'hourly_rate' => isset($slotRow['hourly_rate']) && is_numeric($slotRow['hourly_rate']) ? (float) $slotRow['hourly_rate'] : 0.0,
-        'time_range'  => $timeRange,
-        'status'      => (string) ($slotRow['status'] ?? 'Available'),
+        'time_range' => $timeRange,
+        'status' => (string) ($slotRow['status'] ?? 'Available'),
     ];
 }
 
@@ -143,14 +143,14 @@ foreach ($daysOrder as $dayLabel) {
             : $avail[0]['time_range'];
 
         $weeklyPreview[$dayLabel] = [
-            'off'    => false,
-            'label'  => $label,
+            'off' => false,
+            'label' => $label,
             'status' => 'Available',
         ];
     } else {
         $weeklyPreview[$dayLabel] = [
-            'off'    => true,
-            'label'  => 'Not available',
+            'off' => true,
+            'label' => 'Not available',
             'status' => 'Unavailable',
         ];
     }
@@ -167,7 +167,8 @@ foreach ($daysOrder as $dayLabel) {
     <link
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
-        <link rel="stylesheet" href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
+    <link rel="stylesheet"
+        href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
 
 </head>
 
@@ -184,6 +185,7 @@ foreach ($daysOrder as $dayLabel) {
             <a href="tutor-profile.php"><i>♙</i>Tutor Profile</a>
             <a href="schedule.php" class="active"><i>◷</i>Available Schedule</a>
             <a href="bookings.php"><i>▤</i>My Bookings</a>
+            <a href="payment.php"><i>▯</i>My Payment</a>
             <a href="attendance.php"><i>▯</i>Attendance &amp; Learning Materials</a>
             <a href="feedback.php"><i>✎</i>Feedback</a>
             <a href="profile.php"><i>☺</i>My Profile</a>
@@ -242,7 +244,8 @@ foreach ($daysOrder as $dayLabel) {
                             $descText = (string) ($subj['description'] ?? '');
                             ?>
                             <label class="pick">
-                                <input type="radio" name="subject" data-subject-id="<?= (int) $subj['subject_id'] ?>" value="<?= htmlspecialchars($radioVal) ?>" <?= $firstSubj ? 'checked' : '' ?>>
+                                <input type="radio" name="subject" data-subject-id="<?= (int) $subj['subject_id'] ?>"
+                                    value="<?= htmlspecialchars($radioVal) ?>" <?= $firstSubj ? 'checked' : '' ?>>
                                 <span>
                                     <small><?= htmlspecialchars(($subj['subject_code'] ?? '') !== '' ? $subj['subject_code'] : 'SUBJECT') ?></small>
                                     <b><?= htmlspecialchars($subj['subject_name']) ?></b>
@@ -264,7 +267,8 @@ foreach ($daysOrder as $dayLabel) {
                         <h2>Weekly Schedule Preview</h2>
                     </div>
 
-                    <span class="tag blue">Semester <?= htmlspecialchars($profile['semester'] ?? '1') ?> &middot; 2026/2027</span>
+                    <span class="tag blue">Semester <?= htmlspecialchars($profile['semester'] ?? '1') ?> &middot;
+                        2026/2027</span>
                 </div>
 
                 <div class="week">
@@ -280,20 +284,20 @@ foreach ($daysOrder as $dayLabel) {
                 <!-- the dropdown for date and and day automatically key in from database !-->
                 <?php
                 $filterDates = [];
-                $filterDays  = [];
+                $filterDays = [];
                 $dayOrderMap = [
-                    'Monday'    => 1,
-                    'Tuesday'   => 2,
+                    'Monday' => 1,
+                    'Tuesday' => 2,
                     'Wednesday' => 3,
-                    'Thursday'  => 4,
-                    'Friday'    => 5,
-                    'Saturday'  => 6,
-                    'Sunday'    => 7,
+                    'Thursday' => 4,
+                    'Friday' => 5,
+                    'Saturday' => 6,
+                    'Sunday' => 7,
                 ];
 
                 foreach ($availableSlots ?? [] as $slotItem) {
-                    $rawD = (string)($slotItem['date'] ?? '');
-                    $tsD  = $rawD !== '' ? strtotime($rawD) : false;
+                    $rawD = (string) ($slotItem['date'] ?? '');
+                    $tsD = $rawD !== '' ? strtotime($rawD) : false;
                     if ($tsD) {
                         $formattedD = date('d M Y', $tsD);
                         $filterDates[$tsD] = $formattedD;
@@ -360,33 +364,33 @@ foreach ($daysOrder as $dayLabel) {
                             <?php if (!empty($availableSlots)): ?>
                                 <?php foreach ($availableSlots as $slot): ?>
                                     <?php
-                                    $rawDate   = (string)($slot['date'] ?? '');
-                                    $tsDate    = $rawDate !== '' ? strtotime($rawDate) : false;
+                                    $rawDate = (string) ($slot['date'] ?? '');
+                                    $tsDate = $rawDate !== '' ? strtotime($rawDate) : false;
                                     $dateLabel = $tsDate ? date('d M Y', $tsDate) : htmlspecialchars($rawDate, ENT_QUOTES, 'UTF-8');
-                                    $dayLabel  = $tsDate ? date('l', $tsDate) : '';
+                                    $dayLabel = $tsDate ? date('l', $tsDate) : '';
 
-                                    $startFmt  = !empty($slot['time']) ? date('g:i A', strtotime((string)$slot['time'])) : '';
-                                    $endFmt    = !empty($slot['end_time']) ? date('g:i A', strtotime((string)$slot['end_time'])) : '';
+                                    $startFmt = !empty($slot['time']) ? date('g:i A', strtotime((string) $slot['time'])) : '';
+                                    $endFmt = !empty($slot['end_time']) ? date('g:i A', strtotime((string) $slot['end_time'])) : '';
                                     $timeLabel = ($startFmt && $endFmt) ? ($startFmt . ' – ' . $endFmt) : $startFmt;
 
                                     $durationMin = 0;
                                     if ($tsDate && !empty($slot['time']) && !empty($slot['end_time'])) {
                                         $tStart = strtotime($rawDate . ' ' . $slot['time']);
-                                        $tEnd   = strtotime($rawDate . ' ' . $slot['end_time']);
+                                        $tEnd = strtotime($rawDate . ' ' . $slot['end_time']);
                                         if ($tEnd > $tStart) {
-                                            $durationMin = (int)round(($tEnd - $tStart) / 60);
+                                            $durationMin = (int) round(($tEnd - $tStart) / 60);
                                         }
                                     }
 
-                                    $venue    = trim((string)($slot['venue'] ?? ''));
-                                    $format   = (stripos($venue, 'online') !== false) ? 'Online' : 'In person';
-                                    $status   = trim((string)($slot['status'] ?? 'Available'));
+                                    $venue = trim((string) ($slot['venue'] ?? ''));
+                                    $format = (stripos($venue, 'online') !== false) ? 'Online' : 'In person';
+                                    $status = trim((string) ($slot['status'] ?? 'Available'));
                                     $tagClass = (strcasecmp($status, 'Available') === 0) ? 'green' : 'amber';
                                     ?>
-                                    <tr data-slot-id="<?= (int)($slot['slot_id'] ?? 0) ?>"
-                                        data-tutor-id="<?= (int)($slot['tutor_id'] ?? 0) ?>"
-                                        data-subject-id="<?= (int)($slot['subject_id'] ?? 0) ?>"
-                                        data-rate="<?= htmlspecialchars((string)($slot['hourly_rate'] ?? $defaultHourlyRate ?? 20.00), ENT_QUOTES, 'UTF-8') ?>"
+                                    <tr data-slot-id="<?= (int) ($slot['slot_id'] ?? 0) ?>"
+                                        data-tutor-id="<?= (int) ($slot['tutor_id'] ?? 0) ?>"
+                                        data-subject-id="<?= (int) ($slot['subject_id'] ?? 0) ?>"
+                                        data-rate="<?= htmlspecialchars((string) ($slot['hourly_rate'] ?? $defaultHourlyRate ?? 20.00), ENT_QUOTES, 'UTF-8') ?>"
                                         data-date="<?= htmlspecialchars($dateLabel, ENT_QUOTES, 'UTF-8') ?>"
                                         data-day="<?= htmlspecialchars($dayLabel, ENT_QUOTES, 'UTF-8') ?>"
                                         data-time="<?= htmlspecialchars($timeLabel, ENT_QUOTES, 'UTF-8') ?>"
@@ -398,7 +402,9 @@ foreach ($daysOrder as $dayLabel) {
                                         <td><?= htmlspecialchars($timeLabel, ENT_QUOTES, 'UTF-8') ?></td>
                                         <td><?= $durationMin > 0 ? $durationMin . ' minutes' : '-' ?></td>
                                         <td><?= htmlspecialchars($venue, ENT_QUOTES, 'UTF-8') ?></td>
-                                        <td><span class="tag <?= $tagClass ?>"><?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?></span></td>
+                                        <td><span
+                                                class="tag <?= $tagClass ?>"><?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?></span>
+                                        </td>
                                         <td><button type="button" class="btn ghost pickrow">Select</button></td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -419,7 +425,7 @@ foreach ($daysOrder as $dayLabel) {
             <?php endif; ?>
 
             <form method="POST" action="" id="bookingForm">
-                <input type="hidden" name="tutor_id" id="tutorId" value="<?= (int)$tutorId ?>">
+                <input type="hidden" name="tutor_id" id="tutorId" value="<?= (int) $tutorId ?>">
                 <input type="hidden" name="subject_id" id="subjectId" value="">
                 <input type="hidden" name="slot_id" id="slotId" value="">
                 <input type="hidden" name="duration_min" id="durationMin" value="0">
@@ -434,7 +440,9 @@ foreach ($daysOrder as $dayLabel) {
 
                         <div class="box">
                             <small>Tutor's Preferred Hourly Rate</small><br>
-                            <b>RM <span id="tutorPreferredRate"><?= htmlspecialchars(number_format($defaultHourlyRate, 2), ENT_QUOTES, 'UTF-8') ?></span></b> per hour
+                            <b>RM <span
+                                    id="tutorPreferredRate"><?= htmlspecialchars(number_format($defaultHourlyRate, 2), ENT_QUOTES, 'UTF-8') ?></span></b>
+                            per hour
                         </div>
 
                         <label>
@@ -500,11 +508,13 @@ foreach ($daysOrder as $dayLabel) {
 
                         <label class="check">
                             <input type="checkbox" id="agree">
-                            I confirm that the booking details are correct and understand that this request remains pending
+                            I confirm that the booking details are correct and understand that this request remains
+                            pending
                             until the tutor confirms it.
                         </label>
 
-                        <button type="submit" class="btn wide" name="request_booking" id="request" disabled>Request Booking</button>
+                        <button type="submit" class="btn wide" name="request_booking" id="request" disabled>Request
+                            Booking</button>
                     </section>
                 </div>
             </form>

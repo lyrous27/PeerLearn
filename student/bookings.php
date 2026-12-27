@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') === '
     header('Content-Type: application/json; charset=utf-8');
 
     $bookingId = (int) ($_POST['booking_id'] ?? 0);
-    $reason    = trim((string) ($_POST['reason'] ?? ''));
+    $reason = trim((string) ($_POST['reason'] ?? ''));
 
     if ($bookingId <= 0) {
         http_response_code(400);
@@ -54,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') === '
     }
 
     $sessionTs = strtotime((string) $bookingRow['session_date'] . ' 00:00:00');
-    $cutoffTs  = strtotime('+2 days 00:00:00');
+    $cutoffTs = strtotime('+2 days 00:00:00');
     if ($sessionTs !== false && $sessionTs < $cutoffTs) {
         http_response_code(400);
         echo json_encode(['ok' => false, 'error' => 'Cancellation requests must be submitted at least 2 days before the session']);
@@ -87,16 +87,16 @@ if ($profStmt) {
     $profStmt->close();
 }
 
-$studentName    = trim((string) ($studentProfile['full_name'] ?? ''));
-$studentMatric  = trim((string) ($studentProfile['matric_no'] ?? ''));
-$studentSem    = trim((string) ($studentProfile['semester'] ?? ''));
+$studentName = trim((string) ($studentProfile['full_name'] ?? ''));
+$studentMatric = trim((string) ($studentProfile['matric_no'] ?? ''));
+$studentSem = trim((string) ($studentProfile['semester'] ?? ''));
 $studentFaculty = trim((string) ($studentProfile['faculty'] ?? ''));
-$studentProg    = trim((string) ($studentProfile['programme'] ?? ''));
+$studentProg = trim((string) ($studentProfile['programme'] ?? ''));
 
 $bookings = [];
 $counts = [
-    'total'     => 0,
-    'pending'   => 0,
+    'total' => 0,
+    'pending' => 0,
     'confirmed' => 0,
     'completed' => 0,
     'cancelled' => 0,
@@ -196,8 +196,124 @@ if ($stmt) {
     <link
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
-        <link rel="stylesheet" href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
+    <link rel="stylesheet"
+        href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
+    <style>
+        .bk-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
 
+        .bk-head-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .bk-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: #eef4ff;
+            color: #1668dc;
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+
+        .bk-eyebrow {
+            font-family: 'DM Sans', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: #1668dc;
+            text-transform: uppercase;
+            display: block;
+        }
+
+        .bk-title {
+            font-family: 'Manrope', 'DM Sans', sans-serif;
+            margin: 2px 0 0;
+            font-size: 18px;
+            font-weight: 800;
+            color: #0f172a;
+            letter-spacing: -0.01em;
+        }
+
+        .bk-badge {
+            font-family: 'DM Sans', sans-serif;
+            background: #eef3f9;
+            color: #475569;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+
+        .bk-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid #e6ecf5;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13px;
+            color: #64748b;
+        }
+
+        .bk-pagination {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .bk-page-btn {
+            min-width: 36px;
+            height: 36px;
+            padding: 0 10px;
+            border: 1px solid #dbe3ef;
+            background: #fff;
+            color: #64748b;
+            border-radius: 8px;
+            font-family: 'DM Sans', sans-serif;
+            font-weight: 600;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+        }
+
+        .bk-page-btn.active {
+            background: #1668dc;
+            border-color: #1668dc;
+            color: #fff;
+        }
+
+        .bk-page-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .grid.c21 {
+            display: grid;
+            grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+            gap: 18px;
+            align-items: start;
+        }
+
+        @media (max-width: 1024px) {
+            .grid.c21 {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
 </head>
 
 <body>
@@ -213,6 +329,7 @@ if ($stmt) {
             <a href="tutor-profile.php"><i>♙</i>Tutor Profile</a>
             <a href="schedule.php"><i>◷</i>Available Schedule</a>
             <a href="bookings.php" class="active"><i>▤</i>My Bookings</a>
+            <a href="payment.php"><i>▯</i>My Payment</a>
             <a href="attendance.php"><i>▯</i>Attendance &amp; Learning Materials</a>
             <a href="feedback.php"><i>✎</i>Feedback</a>
             <a href="profile.php"><i>☺</i>My Profile</a>
@@ -240,55 +357,95 @@ if ($stmt) {
                     </p>
                 </div>
 
-                <span class="chip">Semester <?= htmlspecialchars($studentSem !== '' ? $studentSem : '-', ENT_QUOTES, 'UTF-8') ?> · 2026/2027</span>
+                <span class="chip">Semester
+                    <?= htmlspecialchars($studentSem !== '' ? $studentSem : '-', ENT_QUOTES, 'UTF-8') ?> ·
+                    2026/2027</span>
             </div>
 
             <section class="card">
                 <div class="card-h">
                     <div>
                         <small class="eyebrow">STUDENT INFORMATION</small>
-                        <h2><?= htmlspecialchars($studentName !== '' ? $studentName : 'Student', ENT_QUOTES, 'UTF-8') ?></h2>
+                        <h2><?= htmlspecialchars($studentName !== '' ? $studentName : 'Student', ENT_QUOTES, 'UTF-8') ?>
+                        </h2>
                     </div>
                 </div>
 
                 <p>
-                    <?= htmlspecialchars($studentMatric !== '' ? $studentMatric : '-', ENT_QUOTES, 'UTF-8') ?> · Universiti Malaysia Pahang Al-Sultan Abdullah · Semester <?= htmlspecialchars($studentSem !== '' ? $studentSem : '-', ENT_QUOTES, 'UTF-8') ?>, 2026/2027
+                    <?= htmlspecialchars($studentMatric !== '' ? $studentMatric : '-', ENT_QUOTES, 'UTF-8') ?> ·
+                    Universiti Malaysia Pahang Al-Sultan Abdullah · Semester
+                    <?= htmlspecialchars($studentSem !== '' ? $studentSem : '-', ENT_QUOTES, 'UTF-8') ?>, 2026/2027
                 </p>
             </section>
 
             <div class="grid c4">
                 <div class="card stat">
-                    <i class="blue">▤</i>
+                    <i class="blue" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                            <line x1="16" y1="2" x2="16" y2="6" />
+                            <line x1="8" y1="2" x2="8" y2="6" />
+                            <line x1="3" y1="10" x2="21" y2="10" />
+                            <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" />
+                        </svg>
+                    </i>
                     <div>
                         <small>Total Bookings</small>
-                        <strong><?= (int) $counts['total'] ?></strong>
+                        <strong>
+                            <?= (int) $counts['total'] ?>
+                        </strong>
                         <small>All booking records</small>
                     </div>
                 </div>
 
                 <div class="card stat">
-                    <i class="amber">◷</i>
+                    <i class="amber" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+                            <circle cx="12" cy="12" r="9" />
+                            <polyline points="12 7 12 12 15.5 14" />
+                        </svg>
+                    </i>
                     <div>
                         <small>Pending Bookings</small>
-                        <strong><?= (int) $counts['pending'] ?></strong>
+                        <strong>
+                            <?= (int) $counts['pending'] ?>
+                        </strong>
                         <small>Awaiting tutor review</small>
                     </div>
                 </div>
 
                 <div class="card stat">
-                    <i class="blue">✓</i>
+                    <i class="blue" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+                            <circle cx="12" cy="12" r="9" />
+                            <polyline points="8.5 12.2 10.8 14.5 15.5 9.5" />
+                        </svg>
+                    </i>
                     <div>
                         <small>Confirmed Bookings</small>
-                        <strong><?= (int) $counts['confirmed'] ?></strong>
+                        <strong>
+                            <?= (int) $counts['confirmed'] ?>
+                        </strong>
                         <small>Ready for your session</small>
                     </div>
                 </div>
 
                 <div class="card stat">
-                    <i class="green">✓</i>
+                    <i class="green" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+                            <circle cx="12" cy="12" r="9" />
+                            <polyline points="6.5 12.5 9.5 12.5 11.2 8.5 13 15.5 14.7 12.5 17.5 12.5" />
+                        </svg>
+                    </i>
                     <div>
                         <small>Completed Bookings</small>
-                        <strong><?= (int) $counts['completed'] ?></strong>
+                        <strong>
+                            <?= (int) $counts['completed'] ?>
+                        </strong>
                         <small>Sessions completed</small>
                     </div>
                 </div>
@@ -321,7 +478,8 @@ if ($stmt) {
                                 <?php
                                 $subjCode = trim((string) (($subj['subject_code'] ?? $subj['code'] ?? '')));
                                 $subjName = trim((string) (($subj['subject_name'] ?? $subj['name'] ?? '')));
-                                if ($subjCode === '') continue;
+                                if ($subjCode === '')
+                                    continue;
                                 $optionLabel = $subjName !== '' ? ($subjCode . ' · ' . $subjName) : $subjCode;
                                 ?>
                                 <option value="<?= htmlspecialchars($subjCode, ENT_QUOTES, 'UTF-8') ?>">
@@ -335,11 +493,25 @@ if ($stmt) {
 
             <div class="grid c21">
                 <section class="card">
-                    <div class="card-h">
-                        <div>
-                            <small class="eyebrow">BOOKING SEARCH AND FILTER</small>
-                            <h2>Booking Records Table</h2>
+                    <div class="card-h bk-head">
+                        <div class="bk-head-left">
+                            <div class="bk-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+                                    <rect x="4" y="3" width="16" height="18" rx="2" />
+                                    <line x1="8" y1="8" x2="16" y2="8" />
+                                    <line x1="8" y1="12" x2="16" y2="12" />
+                                    <line x1="8" y1="16" x2="13" y2="16" />
+                                </svg>
+                            </div>
+                            <div>
+                                <small class="eyebrow bk-eyebrow">BOOKING SEARCH AND FILTER</small>
+                                <h2 class="bk-title">Booking Records Table</h2>
+                            </div>
                         </div>
+                        <span class="bk-badge" id="bookingTotalBadge">
+                            <?= count($bookings) ?> records
+                        </span>
                     </div>
 
                     <div class="scroll">
@@ -357,7 +529,7 @@ if ($stmt) {
 
                             <tbody>
                                 <?php if (empty($bookings)): ?>
-                                    <tr>
+                                    <tr class="empty-row">
                                         <td colspan="6" style="text-align:center;padding:24px;color:var(--muted);">
                                             No booking records found yet.
                                         </td>
@@ -365,32 +537,32 @@ if ($stmt) {
                                 <?php else: ?>
                                     <?php foreach ($bookings as $b): ?>
                                         <?php
-                                        $bookingId   = (int) ($b['booking_id'] ?? 0);
-                                        $displayId   = 'PL-2026-' . str_pad((string) $bookingId, 3, '0', STR_PAD_LEFT);
-                                        $code        = trim((string) ($b['subject_code'] ?? ''));
-                                        $name        = trim((string) ($b['subject_name'] ?? ''));
+                                        $bookingId = (int) ($b['booking_id'] ?? 0);
+                                        $displayId = 'PL-2026-' . str_pad((string) $bookingId, 3, '0', STR_PAD_LEFT);
+                                        $code = trim((string) ($b['subject_code'] ?? ''));
+                                        $name = trim((string) ($b['subject_name'] ?? ''));
                                         $courseLabel = trim($code . ($name !== '' ? ' · ' . $name : ''));
 
-                                        $rawDate  = trim((string) ($b['date'] ?? ''));
-                                        $tsDate   = $rawDate !== '' ? strtotime($rawDate) : false;
+                                        $rawDate = trim((string) ($b['date'] ?? ''));
+                                        $tsDate = $rawDate !== '' ? strtotime($rawDate) : false;
                                         $dateText = $tsDate ? date('d M Y', $tsDate) : $rawDate;
-                                        $dayText  = $tsDate ? date('l', $tsDate) : '';
+                                        $dayText = $tsDate ? date('l', $tsDate) : '';
 
-                                        $rawStart  = trim((string) ($b['time'] ?? ''));
-                                        $rawEnd    = trim((string) ($b['end_time'] ?? ''));
-                                        $tsStart   = $rawStart !== '' ? strtotime($rawStart) : false;
-                                        $tsEnd     = $rawEnd !== '' ? strtotime($rawEnd) : false;
+                                        $rawStart = trim((string) ($b['time'] ?? ''));
+                                        $rawEnd = trim((string) ($b['end_time'] ?? ''));
+                                        $tsStart = $rawStart !== '' ? strtotime($rawStart) : false;
+                                        $tsEnd = $rawEnd !== '' ? strtotime($rawEnd) : false;
                                         $startText = $tsStart ? date('g:i A', $tsStart) : $rawStart;
-                                        $endText   = $tsEnd ? date('g:i A', $tsEnd) : $rawEnd;
+                                        $endText = $tsEnd ? date('g:i A', $tsEnd) : $rawEnd;
 
                                         $mins = ($tsStart && $tsEnd && $tsEnd > $tsStart) ? (int) round(($tsEnd - $tsStart) / 60) : 0;
                                         $durText = $mins > 0 ? $mins . ' minutes' : '';
 
                                         $timeRange = trim($startText . ($endText !== '' ? ' - ' . $endText : ''));
-                                        $dataTime  = trim($timeRange . ($durText !== '' ? ' · ' . $durText : ''));
-                                        $dataDate  = trim($dateText . ($dayText !== '' ? ' · ' . $dayText : ''));
+                                        $dataTime = trim($timeRange . ($durText !== '' ? ' · ' . $durText : ''));
+                                        $dataDate = trim($dateText . ($dayText !== '' ? ' · ' . $dayText : ''));
 
-                                        $statusRaw   = trim((string) ($b['booking_status'] ?? 'Pending'));
+                                        $statusRaw = trim((string) ($b['booking_status'] ?? 'Pending'));
                                         $statusUpper = strtoupper($statusRaw);
                                         $statusLabel = ucfirst(strtolower($statusRaw));
 
@@ -406,8 +578,7 @@ if ($stmt) {
                                             $tagClass = 'amber';
                                         }
                                         ?>
-                                        <tr
-                                            data-booking-id="<?= $bookingId ?>"
+                                        <tr data-booking-id="<?= $bookingId ?>"
                                             data-raw-date="<?= htmlspecialchars($rawDate, ENT_QUOTES, 'UTF-8') ?>"
                                             data-id="<?= htmlspecialchars($displayId, ENT_QUOTES, 'UTF-8') ?>"
                                             data-course="<?= htmlspecialchars($courseLabel, ENT_QUOTES, 'UTF-8') ?>"
@@ -418,19 +589,40 @@ if ($stmt) {
                                             data-tutor="<?= htmlspecialchars(trim((string) ($b['tutor_name'] ?? 'Assigned Tutor')), ENT_QUOTES, 'UTF-8') ?>"
                                             data-venue="<?= htmlspecialchars(trim((string) ($b['venue'] ?? '-')), ENT_QUOTES, 'UTF-8') ?>"
                                             data-rate="<?= htmlspecialchars(trim((string) ($b['tutor_rate'] ?? '')), ENT_QUOTES, 'UTF-8') ?>"
-                                            data-mins="<?= (int) ($mins ?? 0) ?>">
-                                            <td><b><?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?></b><br><small><?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?></small></td>
-                                            <td><?= htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8') ?><br><small><?= htmlspecialchars($dayText, ENT_QUOTES, 'UTF-8') ?></small></td>
-                                            <td><?= htmlspecialchars($timeRange, ENT_QUOTES, 'UTF-8') ?><br><small><?= htmlspecialchars($durText, ENT_QUOTES, 'UTF-8') ?></small></td>
-                                            <td><span class="tag <?= $tagClass ?>"><?= htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8') ?></span></td>
+                                            data-mins="<?= (int) $mins ?>">
+                                            <td><b>
+                                                    <?= htmlspecialchars($displayId, ENT_QUOTES, 'UTF-8') ?>
+                                                </b></td>
+                                            <td><b>
+                                                    <?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>
+                                                </b><br><small>
+                                                    <?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>
+                                                </small></td>
                                             <td>
-                                                <button type="button" class="btn ghost view">View details</button>
+                                                <?= htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8') ?><br><small>
+                                                    <?= htmlspecialchars($dayText, ENT_QUOTES, 'UTF-8') ?>
+                                                </small>
                                             </td>
+                                            <td>
+                                                <?= htmlspecialchars($timeRange, ENT_QUOTES, 'UTF-8') ?><br><small>
+                                                    <?= htmlspecialchars($durText, ENT_QUOTES, 'UTF-8') ?>
+                                                </small>
+                                            </td>
+                                            <td><span class="tag <?= $tagClass ?>">
+                                                    <?= htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8') ?>
+                                                </span></td>
+                                            <td><button type="button" class="btn ghost view">View details</button></td>
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
                             </tbody>
                         </table>
+                    </div>
+
+                    <div class="bk-footer">
+                        <span id="pagerInfo">Showing 0-0 of 0</span>
+                        <div class="bk-pagination" id="pagerBtns"></div>
+                    </div>
                 </section>
 
                 <section class="card" id="printDetailsCard">
@@ -440,7 +632,7 @@ if ($stmt) {
                             <h2>Booking Details Panel</h2>
                         </div>
 
-                        <span class="tag" id="dStatus"></span>
+                        <span class="tag" id="dStatus">-</span>
                     </div>
 
                     <div class="box">
@@ -450,27 +642,27 @@ if ($stmt) {
                     <ul class="list">
                         <li>
                             <small>Booking ID</small>
-                            <b id="dId"></b>
+                            <b id="dId">-</b>
                         </li>
                         <li>
                             <small>Course / Subject</small>
-                            <b id="dCourse"></b>
+                            <b id="dCourse">-</b>
                         </li>
                         <li>
                             <small>Session Date</small>
-                            <b id="dDate"></b>
+                            <b id="dDate">-</b>
                         </li>
                         <li>
                             <small>Session Time &amp; Duration</small>
-                            <b id="dTime"></b>
+                            <b id="dTime">-</b>
                         </li>
                         <li>
                             <small>Confirmed Venue</small>
-                            <b id="dVen">UMPSA Library</b>
+                            <b id="dVen">-</b>
                         </li>
                         <li>
                             <small>Tutor Rate</small>
-                            <b id="dRate">RM 25.00 / hour</b>
+                            <b id="dRate">-</b>
                         </li>
                     </ul>
 
@@ -492,7 +684,7 @@ if ($stmt) {
                     </button>
 
                     <div class="grid c2">
-                        <button type="button" class="btn ghost">
+                        <button type="button" class="btn ghost" id="downloadSlipBtn">
                             Download Slip
                         </button>
 
@@ -613,8 +805,8 @@ if ($stmt) {
     </style>
 
     <script src="../assets/js/student.js?v=2"></script>
-    <script>
-        (function() {
+
+    <script>(function () {
             const bookingsTable = document.getElementById("bookings");
             if (!bookingsTable) return;
 
@@ -624,6 +816,7 @@ if ($stmt) {
             const pills = Array.from(document.querySelectorAll(".pills .btn.pill"));
             const pagerInfo = document.getElementById("pagerInfo");
             const pagerBtns = document.getElementById("pagerBtns");
+            const totalBadge = document.getElementById("bookingTotalBadge");
 
             const dId = document.getElementById("dId");
             const dCourse = document.getElementById("dCourse");
@@ -632,12 +825,17 @@ if ($stmt) {
             const dStatus = document.getElementById("dStatus");
             const dTutor = document.getElementById("dTutor");
             const dVen = document.getElementById("dVen");
+            const dRate = document.getElementById("dRate");
 
             const rows = tbody ? Array.from(tbody.querySelectorAll("tr[data-id]")) : [];
+            const emptyRow = tbody ? tbody.querySelector("tr.empty-row") : null;
             const perPage = 4;
             let currentPage = 1;
             let activeStatus = "all";
             let currentSlipData = null;
+
+            const prevSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="15 18 9 12 15 6" /></svg>`;
+            const nextSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="9 18 15 12 9 6" /></svg>`;
 
             function showDetails(row) {
                 if (!row) return;
@@ -650,15 +848,16 @@ if ($stmt) {
                 if (dTutor) dTutor.textContent = row.dataset.tutor || "-";
                 if (dVen) dVen.textContent = row.dataset.venue || "-";
 
-                if (dRate) {
-                    const rawRate = (row.dataset.rate || "").trim();
-                    const mins = Number(row.dataset.mins || 0);
-                    const hourly = parseFloat(rawRate.replace(/[^\d.]/g, ""));
+                const rawRate = (row.dataset.rate || "").trim();
+                const mins = Number(row.dataset.mins || 0);
+                const hourly = parseFloat(rawRate.replace(/[^\d.]/g, ""));
+                const validRate = Number.isFinite(hourly) ? hourly : 0;
+                const total = mins > 0 ? validRate * (mins / 60) : 0;
 
+                if (dRate) {
                     if (!Number.isFinite(hourly)) {
                         dRate.textContent = rawRate || "-";
                     } else if (mins > 0) {
-                        const total = hourly * (mins / 60);
                         dRate.textContent = `RM ${total.toFixed(2)}`;
                     } else {
                         dRate.textContent = `RM ${hourly.toFixed(2)} / hour`;
@@ -668,29 +867,20 @@ if ($stmt) {
                 if (dStatus) {
                     dStatus.textContent = status;
                     const s = status.toLowerCase();
-                    dStatus.className = "tag " + (
-                        s === "confirmed" ? "green" :
-                        s === "completed" ? "blue" :
-                        s === "cancelled" ? "red" : "amber"
-                    );
-                    const rawRate = (row.dataset.rate || "").trim();
-                    const mins = Number(row.dataset.mins || 0);
-                    const hourly = parseFloat(rawRate.replace(/[^\d.]/g, ""));
-                    const validRate = Number.isFinite(hourly) ? hourly : 0;
-                    const total = mins > 0 ? validRate * (mins / 60) : 0;
-
-                    currentSlipData = {
-                        bookingId: (row.dataset.code || row.dataset.id || "-").trim(),
-                        course: (row.dataset.course || "-").trim(),
-                        tutor: (row.dataset.tutor || "-").trim(),
-                        date: (row.dataset.date || "-").trim(),
-                        timeAndDuration: (row.dataset.time || "-").trim(),
-                        venue: (row.dataset.venue || "-").trim(),
-                        rate: validRate,
-                        total: total,
-                        status: status || "-"
-                    };
+                    dStatus.className = "tag " + (s === "confirmed" ? "green" : s === "completed" ? "blue" : s === "cancelled" ? "red" : "amber");
                 }
+
+                currentSlipData = {
+                    bookingId: (row.dataset.code || row.dataset.id || "-").trim(),
+                    course: (row.dataset.course || "-").trim(),
+                    tutor: (row.dataset.tutor || "-").trim(),
+                    date: (row.dataset.date || "-").trim(),
+                    timeAndDuration: (row.dataset.time || "-").trim(),
+                    venue: (row.dataset.venue || "-").trim(),
+                    rate: validRate,
+                    total: total,
+                    status: status || "-"
+                };
 
                 // Sync cancellation button state and booking ID with the currently selected row
                 const rawStatus = status.toUpperCase();
@@ -702,9 +892,7 @@ if ($stmt) {
                     const locked = ["CANCELLED", "COMPLETED", "CANCEL_REQUESTED"].includes(rawStatus);
                     cancelBtn.disabled = locked;
                     cancelBtn.dataset.bookingId = String(bookingId);
-                    cancelBtn.textContent = rawStatus === "CANCEL_REQUESTED" ?
-                        "Cancellation Pending" :
-                        "✕ Request Cancellation";
+                    cancelBtn.textContent = rawStatus === "CANCEL_REQUESTED" ? "Cancellation Pending" : "✕ Request Cancellation";
                 }
             }
 
@@ -712,7 +900,7 @@ if ($stmt) {
                 const q = searchInput ? searchInput.value.trim().toLowerCase() : "";
                 const subRaw = subjectFilter ? subjectFilter.value.trim().toLowerCase() : "";
 
-                return rows.filter(function(row) {
+                return rows.filter(function (row) {
                     const rowId = (row.dataset.id || "").toLowerCase();
                     const rowCode = (row.dataset.code || "").trim().toLowerCase();
                     const rowCourse = (row.dataset.course || "").trim().toLowerCase();
@@ -728,8 +916,9 @@ if ($stmt) {
 
             // Trigger AJAX cancellation request for the active booking
             const cancelBtn = document.getElementById("cancel");
+
             if (cancelBtn) {
-                cancelBtn.addEventListener("click", function() {
+                cancelBtn.addEventListener("click", function () {
                     if (cancelBtn.disabled) return;
                     const id = Number(cancelBtn.dataset.bookingId || 0);
                     if (!id || typeof window.requestBookingCancellation !== "function") return;
@@ -738,31 +927,69 @@ if ($stmt) {
             }
 
             function renderPagination(total, totalPages) {
+                const footer = pagerInfo ? pagerInfo.closest(".bk-footer, .pay-footer") : null;
+
+                if (totalBadge) {
+                    totalBadge.textContent = `${total} ${total === 1 ? "record" : "records"}`;
+                }
+
+                if (footer) {
+                    footer.style.display = total === 0 ? "none" : "";
+                }
+
                 if (pagerInfo) {
                     if (total === 0) {
                         pagerInfo.textContent = "Showing 0-0 of 0";
                     } else {
                         const start = (currentPage - 1) * perPage + 1;
                         const end = Math.min(currentPage * perPage, total);
-                        pagerInfo.textContent = "Showing " + start + "-" + end + " of " + total;
+                        pagerInfo.textContent = `Showing ${start}-${end} of ${total}`;
                     }
                 }
 
                 if (!pagerBtns) return;
                 pagerBtns.innerHTML = "";
-                if (totalPages <= 1) return;
+                if (total === 0 || totalPages <= 1) return;
+
+                const prevBtn = document.createElement("button");
+                prevBtn.type = "button";
+                prevBtn.className = "bk-page-btn";
+                prevBtn.setAttribute("aria-label", "Previous page");
+                prevBtn.disabled = currentPage <= 1;
+                prevBtn.innerHTML = prevSvg;
+                prevBtn.addEventListener("click", function () {
+                    if (currentPage > 1) {
+                        currentPage--;
+                        renderTable();
+                    }
+                });
+                pagerBtns.appendChild(prevBtn);
 
                 for (let i = 1; i <= totalPages; i++) {
                     const btn = document.createElement("button");
                     btn.type = "button";
-                    btn.className = "btn " + (i === currentPage ? "primary" : "ghost");
+                    btn.className = "bk-page-btn" + (i === currentPage ? " active" : "");
                     btn.textContent = String(i);
-                    btn.addEventListener("click", function() {
+                    btn.addEventListener("click", function () {
                         currentPage = i;
                         renderTable();
                     });
                     pagerBtns.appendChild(btn);
                 }
+
+                const nextBtn = document.createElement("button");
+                nextBtn.type = "button";
+                nextBtn.className = "bk-page-btn";
+                nextBtn.setAttribute("aria-label", "Next page");
+                nextBtn.disabled = currentPage >= totalPages;
+                nextBtn.innerHTML = nextSvg;
+                nextBtn.addEventListener("click", function () {
+                    if (currentPage < totalPages) {
+                        currentPage++;
+                        renderTable();
+                    }
+                });
+                pagerBtns.appendChild(nextBtn);
             }
 
             function renderTable() {
@@ -771,12 +998,17 @@ if ($stmt) {
                 const totalPages = Math.max(1, Math.ceil(total / perPage));
                 if (currentPage > totalPages) currentPage = totalPages;
 
-                rows.forEach(function(row) {
+                rows.forEach(function (row) {
                     row.style.display = "none";
                 });
 
+                if (emptyRow) {
+                    emptyRow.style.display = total === 0 ? "" : "none";
+                }
+
                 const startIdx = (currentPage - 1) * perPage;
-                matched.slice(startIdx, startIdx + perPage).forEach(function(row) {
+
+                matched.slice(startIdx, startIdx + perPage).forEach(function (row) {
                     row.style.display = "";
                 });
 
@@ -784,9 +1016,9 @@ if ($stmt) {
             }
 
             // Status pills (uses .on class and data-s attribute from bookings.php)
-            pills.forEach(function(pill) {
-                pill.addEventListener("click", function() {
-                    pills.forEach(function(p) {
+            pills.forEach(function (pill) {
+                pill.addEventListener("click", function () {
+                    pills.forEach(function (p) {
                         p.classList.remove("on");
                     });
                     pill.classList.add("on");
@@ -798,13 +1030,14 @@ if ($stmt) {
 
             // Search & subject dropdown
             if (searchInput) {
-                searchInput.addEventListener("input", function() {
+                searchInput.addEventListener("input", function () {
                     currentPage = 1;
                     renderTable();
                 });
             }
+
             if (subjectFilter) {
-                subjectFilter.addEventListener("change", function() {
+                subjectFilter.addEventListener("change", function () {
                     currentPage = 1;
                     renderTable();
                 });
@@ -812,7 +1045,7 @@ if ($stmt) {
 
             // Click "View details" button on any row
             if (tbody) {
-                tbody.addEventListener("click", function(e) {
+                tbody.addEventListener("click", function (e) {
                     const btn = e.target.closest(".view");
                     if (!btn) return;
                     showDetails(btn.closest("tr[data-id]"));
@@ -823,12 +1056,14 @@ if ($stmt) {
             renderTable();
             if (rows.length > 0) showDetails(rows[0]);
 
-            document.addEventListener("click", function(e) {
+            document.addEventListener("click", function (e) {
                 const slipBtn = e.target.closest("#downloadSlipBtn, button");
                 if (!slipBtn) return;
+
                 if (slipBtn.id !== "downloadSlipBtn" && !/download\s*slip/i.test(slipBtn.textContent || "")) {
                     return;
                 }
+
                 if (!currentSlipData) return;
 
                 e.preventDefault();
@@ -847,6 +1082,7 @@ if ($stmt) {
                 ].join("\n");
 
                 const safeFileId = currentSlipData.bookingId.replace(/[^a-zA-Z0-9_-]/g, "") || "booking";
+
                 const blob = new Blob([slipText], {
                     type: "text/plain;charset=utf-8"
                 });

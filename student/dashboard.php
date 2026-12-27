@@ -342,6 +342,7 @@ if ($prepSubject === 0 && $next) {
             <a href="tutor-profile.php"><i>♙</i>Tutor Profile</a>
             <a href="schedule.php"><i>◷</i>Available Schedule</a>
             <a href="bookings.php"><i>▤</i>My Bookings</a>
+            <a href="payment.php"><i>▯</i>My Payment</a>
             <a href="attendance.php"><i>▯</i>Attendance &amp; Learning Materials</a>
             <a href="feedback.php"><i>✎</i>Feedback</a>
             <a href="profile.php"><i>☺</i>My Profile</a>

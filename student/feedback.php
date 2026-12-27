@@ -16,10 +16,10 @@ $flashError = '';
 // 1. Handle feedback submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $bookingId = (int) ($_POST['booking_id'] ?? $_POST['session'] ?? 0);
-    $rating    = (int) ($_POST['rating'] ?? 0);
-    $teaching  = (int) ($_POST['teaching'] ?? 0);
+    $rating = (int) ($_POST['rating'] ?? 0);
+    $teaching = (int) ($_POST['teaching'] ?? 0);
     $materials = (int) ($_POST['materials'] ?? 0);
-    $comment   = trim((string) ($_POST['comment'] ?? ''));
+    $comment = trim((string) ($_POST['comment'] ?? ''));
 
     if ($bookingId <= 0 || $rating < 1 || $rating > 5) {
         $flashError = 'Please select a completed session and an overall rating (1–5).';
@@ -61,8 +61,8 @@ if (isset($_GET['submitted'])) {
 
 // 2. Load completed sessions for the dropdown (adjust table/column names if your bookings table differs)
 $completedSessions = [];
-$previousFeedback  = [];
-$headerTutorName   = 'Tutor';
+$previousFeedback = [];
+$headerTutorName = 'Tutor';
 
 if (isset($conn) && $conn instanceof mysqli) {
     $sessionOptions = [];
@@ -182,10 +182,10 @@ $feedbackSuccess = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $bookingId = (int) ($_POST['booking_id'] ?? $_POST['session'] ?? 0);
-    $rating    = (float) ($_POST['rating'] ?? 0);
-    $teaching  = (int) ($_POST['teaching'] ?? 0);
+    $rating = (float) ($_POST['rating'] ?? 0);
+    $teaching = (int) ($_POST['teaching'] ?? 0);
     $materials = (int) ($_POST['materials'] ?? 0);
-    $comments  = trim((string) ($_POST['comments'] ?? ''));
+    $comments = trim((string) ($_POST['comments'] ?? ''));
 
     try {
         // Adjust column names to match feedback_report Structure in phpMyAdmin
@@ -218,7 +218,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
-        <link rel="stylesheet" href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
+    <link rel="stylesheet"
+        href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
 
     <style>
         .fb-modal-backdrop {
@@ -338,6 +339,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <a href="tutor-profile.php"><i>♙</i>Tutor Profile</a>
             <a href="schedule.php"><i>◷</i>Available Schedule</a>
             <a href="bookings.php"><i>▤</i>My Bookings</a>
+            <a href="payment.php"><i>▯</i>My Payment</a>
             <a href="attendance.php"><i>▯</i>Attendance &amp; Learning Materials</a>
             <a href="feedback.php" class="active"><i>✎</i>Feedback</a>
             <a href="profile.php"><i>☺</i>My Profile</a>
@@ -537,9 +539,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 <?php foreach ($previousFeedback as $fb): ?>
                                     <?php
                                     $subjLabel = trim(($fb['subject_code'] ?? '') . ' · ' . ($fb['subject_name'] ?? 'Session'), ' ·');
-                                    $rawDate  = $fb['booking_date'] ?? $fb['checked_in_at'] ?? $fb['checked_out_at'] ?? '';
+                                    $rawDate = $fb['booking_date'] ?? $fb['checked_in_at'] ?? $fb['checked_out_at'] ?? '';
                                     $sessDate = !empty($rawDate) ? date('d M Y', strtotime((string) $rawDate)) : '-';
-                                    $fbDate    = !empty($fb['timestamps']) ? date('d M Y', strtotime((string) $fb['timestamps'])) : '-';
+                                    $fbDate = !empty($fb['timestamps']) ? date('d M Y', strtotime((string) $fb['timestamps'])) : '-';
                                     $ratingVal = number_format((float) ($fb['rating'] ?? 0), 1);
                                     $detailMsg = ($subjLabel ?: 'Session') . ' (' . ($fb['tutor_name'] ?? 'Tutor') . ') — ★ ' . $ratingVal . ' / 5.0: ' . (string) ($fb['comments'] ?? '');
                                     ?>
@@ -550,25 +552,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         <td><?= htmlspecialchars($fbDate, ENT_QUOTES, 'UTF-8') ?></td>
                                         <td>
                                             <?php
-                                            $teachingNum  = (int) ($fb['teaching'] ?? 0);
+                                            $teachingNum = (int) ($fb['teaching'] ?? 0);
                                             $materialsNum = (int) ($fb['materials'] ?? 0);
                                             if ((!$teachingNum || !$materialsNum) && preg_match('/Teaching:\s*(\d)\/5\s*\|\s*Materials:\s*(\d)\/5/', (string) ($fb['comments'] ?? ''), $m)) {
-                                                $teachingNum  = $teachingNum ?: (int) $m[1];
+                                                $teachingNum = $teachingNum ?: (int) $m[1];
                                                 $materialsNum = $materialsNum ?: (int) $m[2];
                                             }
                                             $cleanComment = preg_replace('/^\[Teaching:\s*\d\/5\s*\|\s*Materials:\s*\d\/5\]\s*/', '', (string) ($fb['comments'] ?? ''));
                                             ?>
-                                            <button
-                                                type="button"
-                                                class="btn ghost view-fb-btn"
+                                            <button type="button" class="btn ghost view-fb-btn"
                                                 data-subject="<?= htmlspecialchars($subjLabel ?: 'Session', ENT_QUOTES, 'UTF-8') ?>"
                                                 data-tutor="<?= htmlspecialchars((string) ($fb['tutor_name'] ?? 'Tutor'), ENT_QUOTES, 'UTF-8') ?>"
                                                 data-session-date="<?= htmlspecialchars($sessDate, ENT_QUOTES, 'UTF-8') ?>"
                                                 data-feedback-date="<?= htmlspecialchars($fbDate, ENT_QUOTES, 'UTF-8') ?>"
                                                 data-rating="<?= htmlspecialchars(number_format((float) ($fb['rating'] ?? 0), 1), ENT_QUOTES, 'UTF-8') ?>"
-                                                data-teaching="<?= $teachingNum ?>"
-                                                data-materials="<?= $materialsNum ?>"
-                                                data-comments="<?= htmlspecialchars($cleanComment, ENT_QUOTES, 'UTF-8') ?>">View Details</button>
+                                                data-teaching="<?= $teachingNum ?>" data-materials="<?= $materialsNum ?>"
+                                                data-comments="<?= htmlspecialchars($cleanComment, ENT_QUOTES, 'UTF-8') ?>">View
+                                                Details</button>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -586,7 +586,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                             <h3 id="fbModalTitle"></h3>
                                             <p id="fbModalTutor" class="fb-tutor"></p>
                                         </div>
-                                        <button type="button" id="fbModalClose" class="fb-close" aria-label="Close">×</button>
+                                        <button type="button" id="fbModalClose" class="fb-close"
+                                            aria-label="Close">×</button>
                                     </div>
 
                                     <div class="fb-grid">

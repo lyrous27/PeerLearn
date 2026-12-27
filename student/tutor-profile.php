@@ -82,9 +82,9 @@ $tutorProgramme = trim((string) ($tutorData['programme'] ?? ''));
 $tutorPhone = trim((string) ($tutorData['phone'] ?? ''));
 $tutorSpec = trim((string) ($tutorData['specialization'] ?? ''));
 $tutorCode = trim((string) ($tutorData['tutor_code'] ?? ($tutorData['matric_no'] ?? '')));
-$tutorStatement   = trim((string)($tutorData['statement'] ?? ''));
-$tutorAcademicBg  = trim((string)($tutorData['academic_background'] ?? ''));
-$tutorTeachingExp = trim((string)($tutorData['teaching_experience'] ?? ''));
+$tutorStatement = trim((string) ($tutorData['statement'] ?? ''));
+$tutorAcademicBg = trim((string) ($tutorData['academic_background'] ?? ''));
+$tutorTeachingExp = trim((string) ($tutorData['teaching_experience'] ?? ''));
 
 $subtitleParts = ['Peer Tutor'];
 if ($tutorFaculty !== '') {
@@ -120,12 +120,12 @@ if ($tutorRowId > 0 && isset($conn) && $conn instanceof mysqli) {
 }
 
 $weeklySchedule = [
-    'Monday'    => ['label' => 'Monday',    'slots' => [], 'count' => 0],
-    'Tuesday'   => ['label' => 'Tuesday',   'slots' => [], 'count' => 0],
+    'Monday' => ['label' => 'Monday', 'slots' => [], 'count' => 0],
+    'Tuesday' => ['label' => 'Tuesday', 'slots' => [], 'count' => 0],
     'Wednesday' => ['label' => 'Wednesday', 'slots' => [], 'count' => 0],
-    'Thursday'  => ['label' => 'Thursday',  'slots' => [], 'count' => 0],
-    'Friday'    => ['label' => 'Friday',    'slots' => [], 'count' => 0],
-    'Weekend'   => ['label' => 'Weekend',   'slots' => [], 'count' => 0],
+    'Thursday' => ['label' => 'Thursday', 'slots' => [], 'count' => 0],
+    'Friday' => ['label' => 'Friday', 'slots' => [], 'count' => 0],
+    'Weekend' => ['label' => 'Weekend', 'slots' => [], 'count' => 0],
 ];
 
 if (isset($conn) && $conn instanceof mysqli) {
@@ -144,15 +144,15 @@ if (isset($conn) && $conn instanceof mysqli) {
             }
 
             $dayName = date('l', $tsDate);
-            $bucket  = in_array($dayName, ['Saturday', 'Sunday'], true) ? 'Weekend' : $dayName;
+            $bucket = in_array($dayName, ['Saturday', 'Sunday'], true) ? 'Weekend' : $dayName;
 
             $startTs = !empty($row['time']) ? strtotime((string) $row['time']) : false;
-            $endTs   = !empty($row['end_time']) ? strtotime((string) $row['end_time']) : false;
+            $endTs = !empty($row['end_time']) ? strtotime((string) $row['end_time']) : false;
 
             if ($startTs !== false && isset($weeklySchedule[$bucket])) {
                 $weeklySchedule[$bucket]['slots'][] = [
                     'start' => $startTs,
-                    'end'   => $endTs !== false ? $endTs : $startTs,
+                    'end' => $endTs !== false ? $endTs : $startTs,
                 ];
                 $weeklySchedule[$bucket]['count']++;
             }
@@ -190,7 +190,8 @@ if (!empty($_SESSION['user_id'])) {
     <link
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
-        <link rel="stylesheet" href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
+    <link rel="stylesheet"
+        href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
 
     <style>
         .gallery-slider-wrap.has-arrows {
@@ -400,6 +401,7 @@ if (!empty($_SESSION['user_id'])) {
             <a href="tutor-profile.php" class="active"><i>♙</i>Tutor Profile</a>
             <a href="schedule.php"><i>◷</i>Available Schedule</a>
             <a href="bookings.php"><i>▤</i>My Bookings</a>
+            <a href="payment.php"><i>▯</i>My Payment</a>
             <a href="attendance.php"><i>▯</i>Attendance &amp; Learning Materials</a>
             <a href="feedback.php"><i>✎</i>Feedback</a>
             <a href="profile.php"><i>☺</i>My Profile</a>
@@ -456,7 +458,8 @@ if (!empty($_SESSION['user_id'])) {
                     <hr>
 
                     <div class="grid c2">
-                        <div class="box" style="height:100%;display:flex;flex-direction:column;justify-content:flex-start;">
+                        <div class="box"
+                            style="height:100%;display:flex;flex-direction:column;justify-content:flex-start;">
                             <b>Academic Background</b><br>
                             <?= htmlspecialchars($tutorAcademicBg !== '' ? $tutorAcademicBg : ($tutorProgramme !== '' ? $tutorProgramme : 'Undergraduate Programme'), ENT_QUOTES, 'UTF-8') ?><br>
                             <small>
@@ -464,7 +467,8 @@ if (!empty($_SESSION['user_id'])) {
                             </small>
                         </div>
 
-                        <div class="box" style="height:100%;display:flex;flex-direction:column;justify-content:flex-start;">
+                        <div class="box"
+                            style="height:100%;display:flex;flex-direction:column;justify-content:flex-start;">
                             <b>Contact & Teaching Focus</b><br>
                             <?= htmlspecialchars($tutorSpec !== '' ? $tutorSpec : 'Peer tutoring & coursework guidance', ENT_QUOTES, 'UTF-8') ?><br>
                             <small>
@@ -491,7 +495,8 @@ if (!empty($_SESSION['user_id'])) {
             <h2>Subjects Offered</h2>
             <div class="materials-carousel-wrap <?= $hasSubjSlider ? 'has-arrows' : 'is-static' ?>">
                 <?php if ($hasSubjSlider): ?>
-                    <button type="button" class="carousel-arrow carousel-prev" id="subjPrevBtn" aria-label="Previous subjects">‹</button>
+                    <button type="button" class="carousel-arrow carousel-prev" id="subjPrevBtn"
+                        aria-label="Previous subjects">‹</button>
                 <?php endif; ?>
 
                 <div class="materials-track" id="subjectsGrid">
@@ -503,10 +508,12 @@ if (!empty($_SESSION['user_id'])) {
                         <?php foreach ($subjectsList as $sub): ?>
                             <div class="material-card">
                                 <div class="material-card-top">
-                                    <span class="tag blue"><?= htmlspecialchars($sub['subject_code'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <span
+                                        class="tag blue"><?= htmlspecialchars($sub['subject_code'], ENT_QUOTES, 'UTF-8') ?></span>
                                     <h3><?= htmlspecialchars($sub['subject_name'], ENT_QUOTES, 'UTF-8') ?></h3>
                                 </div>
-                                <p>Guided peer tutoring and problem-solving support for <?= htmlspecialchars($sub['subject_name'], ENT_QUOTES, 'UTF-8') ?>.</p>
+                                <p>Guided peer tutoring and problem-solving support for
+                                    <?= htmlspecialchars($sub['subject_name'], ENT_QUOTES, 'UTF-8') ?>.</p>
                                 <div class="material-card-footer">
                                     <hr>
                                     <small>✓ Course module</small>
@@ -517,7 +524,8 @@ if (!empty($_SESSION['user_id'])) {
                 </div>
 
                 <?php if ($hasSubjSlider): ?>
-                    <button type="button" class="carousel-arrow carousel-next" id="subjNextBtn" aria-label="Next subjects">›</button>
+                    <button type="button" class="carousel-arrow carousel-next" id="subjNextBtn"
+                        aria-label="Next subjects">›</button>
                 <?php endif; ?>
             </div>
 
@@ -547,41 +555,42 @@ if (!empty($_SESSION['user_id'])) {
                         <h2>Weekly Timetable Preview</h2>
                     </div>
 
-                    <span class="tag blue">Semester <?= htmlspecialchars($profile['semester'] ?? '1') ?> &middot; 2026/2027</span>
+                    <span class="tag blue">Semester <?= htmlspecialchars($profile['semester'] ?? '1') ?> &middot;
+                        2026/2027</span>
                 </div>
 
                 <div class="week">
                     <?php foreach ($weeklySchedule as $bucket => $info): ?>
                         <?php
-                        $slots    = $info['slots'];
-                        $total    = (int) ($info['count'] ?? 0);
+                        $slots = $info['slots'];
+                        $total = (int) ($info['count'] ?? 0);
                         $hasSlots = $total > 0;
 
                         if ($hasSlots) {
                             $minStart = min(array_column($slots, 'start'));
-                            $maxEnd   = max(array_column($slots, 'end'));
+                            $maxEnd = max(array_column($slots, 'end'));
 
                             if ($bucket === 'Weekend') {
                                 $timeLabel = 'By arrangement';
                             } else {
-                                $startFmt  = date('g:i A', $minStart);
-                                $endFmt    = date('g:i A', $maxEnd);
+                                $startFmt = date('g:i A', $minStart);
+                                $endFmt = date('g:i A', $maxEnd);
                                 $timeLabel = ($endFmt !== $startFmt) ? ($startFmt . ' – ' . $endFmt) : $startFmt;
                             }
                             $stateLabel = 'Available · ' . $total . ($total === 1 ? ' session' : ' sessions');
-                            $cardClass  = '';
+                            $cardClass = '';
                         } else {
-                            $timeLabel  = 'Not available';
+                            $timeLabel = 'Not available';
                             $stateLabel = 'Unavailable';
-                            $cardClass  = ' class="off"';
+                            $cardClass = ' class="off"';
                         }
                         ?>
                         <div<?= $cardClass ?>>
                             <small><?= htmlspecialchars($info['label'], ENT_QUOTES, 'UTF-8') ?></small>
                             <b><?= htmlspecialchars($timeLabel, ENT_QUOTES, 'UTF-8') ?></b>
                             <small><?= htmlspecialchars($stateLabel, ENT_QUOTES, 'UTF-8') ?></small>
-                </div>
-            <?php endforeach; ?>
+                    </div>
+                <?php endforeach; ?>
     </div>
     </section>
 
@@ -589,7 +598,8 @@ if (!empty($_SESSION['user_id'])) {
 
     <div class="gallery-slider-wrap <?= $hasGallerySlider ? 'has-arrows' : 'is-static' ?>">
         <?php if ($hasGallerySlider): ?>
-            <button type="button" class="gallery-arrow gallery-prev" id="galleryPrevBtn" aria-label="Previous gallery items">
+            <button type="button" class="gallery-arrow gallery-prev" id="galleryPrevBtn"
+                aria-label="Previous gallery items">
                 < </button>
                 <?php endif; ?>
 
@@ -597,9 +607,9 @@ if (!empty($_SESSION['user_id'])) {
                     <?php if (!empty($galleryRows)): ?>
                         <?php foreach ($galleryRows as $item): ?>
                             <?php
-                            $rawPath = trim((string)($item['image_path'] ?? ''));
-                            $imgSrc  = htmlspecialchars($rawPath, ENT_QUOTES, 'UTF-8');
-                            $caption = htmlspecialchars((string)($item['caption'] ?? 'Teaching gallery'), ENT_QUOTES, 'UTF-8');
+                            $rawPath = trim((string) ($item['image_path'] ?? ''));
+                            $imgSrc = htmlspecialchars($rawPath, ENT_QUOTES, 'UTF-8');
+                            $caption = htmlspecialchars((string) ($item['caption'] ?? 'Teaching gallery'), ENT_QUOTES, 'UTF-8');
                             ?>
                             <figure class="card">
                                 <div class="pic">
@@ -616,7 +626,8 @@ if (!empty($_SESSION['user_id'])) {
                 </div>
 
                 <?php if ($hasGallerySlider): ?>
-                    <button type="button" class="gallery-arrow gallery-next" id="galleryNextBtn" aria-label="Next gallery items">></button>
+                    <button type="button" class="gallery-arrow gallery-next" id="galleryNextBtn"
+                        aria-label="Next gallery items">></button>
                 <?php endif; ?>
     </div>
     <section class="card">

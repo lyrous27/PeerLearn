@@ -154,8 +154,9 @@ function status_tag($s)
     <link
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
-        <link rel="stylesheet" href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
-  
+    <link rel="stylesheet"
+        href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
+
     <style>
         .notice.ok {
             background: #e4f7ee;
@@ -191,6 +192,7 @@ function status_tag($s)
             <a href="tutor-profile.php"><i>♙</i>Tutor Profile</a>
             <a href="schedule.php"><i>◷</i>Available Schedule</a>
             <a href="bookings.php"><i>▤</i>My Bookings</a>
+            <a href="payment.php"><i>▯</i>My Payment</a>
             <a href="cancel_booking.php" class="<?= $page == 'cancel_booking.php' ? 'active' : '' ?>"><i>✕</i>Cancel
                 Booking</a>
             <a href="materials.php" class="<?= $page == 'materials.php' ? 'active' : '' ?>"><i>▯</i>Learning
