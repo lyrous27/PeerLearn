@@ -456,27 +456,6 @@ $inactivePillClass = $inactiveCount > 0 ? 'amber' : 'muted';
                     </div>
                 </div>
 
-                <div class="subj-stat-card">
-                    <div class="subj-icon amber" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
-                            <circle cx="12" cy="12" r="9" />
-                            <polyline points="12 7 12 12 15.5 14" />
-                        </svg>
-                    </div>
-                    <div class="subj-stat-body">
-                        <small class="subj-label">Inactive Subjects</small>
-                        <strong class="subj-value">
-                            <?= htmlspecialchars($inactiveFmt, ENT_QUOTES, 'UTF-8') ?>
-                        </strong>
-                        <div class="subj-foot">
-                            <span class="subj-sub">Archived / Suspended</span>
-                            <span class="subj-pill <?= htmlspecialchars($inactivePillClass, ENT_QUOTES, 'UTF-8') ?>">
-                                <?= htmlspecialchars($inactivePillText, ENT_QUOTES, 'UTF-8') ?>
-                            </span>
-                        </div>
-                    </div>
-                </div>
             </div>
             <section class="card subj-dir-card">
                 <div class="card-h subj-dir-head">
