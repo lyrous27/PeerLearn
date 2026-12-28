@@ -46,7 +46,7 @@ $avatarUrl = $authUserId > 0
 $nameParts = preg_split('/\s+/', trim($tutorName)) ?: ['TU'];
 $initials = strtoupper(
   substr($nameParts[0], 0, 1) .
-    (count($nameParts) > 1 ? substr($nameParts[count($nameParts) - 1], 0, 1) : '')
+  (count($nameParts) > 1 ? substr($nameParts[count($nameParts) - 1], 0, 1) : '')
 );
 
 /* Kira completed session, pending booking request, upcoming session and total students */
@@ -343,8 +343,7 @@ if ($stmtUpcomingList) {
 
         <div class="me">
           <?php if ($avatarUrl !== null): ?>
-            <img class="av"
-              src="<?= htmlspecialchars($avatarUrl, ENT_QUOTES, 'UTF-8') ?>"
+            <img class="av" src="<?= htmlspecialchars($avatarUrl, ENT_QUOTES, 'UTF-8') ?>"
               alt="<?= htmlspecialchars($tutorName, ENT_QUOTES, 'UTF-8') ?>"
               style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex:0 0 36px;">
           <?php else: ?>
@@ -357,7 +356,8 @@ if ($stmtUpcomingList) {
               <?= htmlspecialchars($tutorName) ?>
             </b><br>
             <small>
-              <?= htmlspecialchars(preg_replace('/^ID\s*#?\s*/i', 'ID # ', trim((string) $tutorMatric)), ENT_QUOTES, 'UTF-8') ?> • Peer Tutor Active
+              <?= htmlspecialchars(preg_replace('/^ID\s*#?\s*/i', 'ID # ', trim((string) $tutorMatric)), ENT_QUOTES, 'UTF-8') ?>
+              • Peer Tutor Active
             </small>
           </div>
         </div>
@@ -389,8 +389,8 @@ if ($stmtUpcomingList) {
       <div class="grid c4">
         <div class="card stat">
           <i class="blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round">
               <circle cx="9" cy="8" r="3" />
               <path d="M3 20v-2a6 6 0 0 1 12 0v2" />
               <path d="M16 5.5a3 3 0 0 1 0 5.5" />
@@ -408,8 +408,8 @@ if ($stmtUpcomingList) {
 
         <div class="card stat">
           <i class="green">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round">
               <rect x="3" y="5" width="18" height="16" rx="2" />
               <path d="M7 3v4M17 3v4M3 10h18" />
               <circle cx="12" cy="15" r="3" />
@@ -426,8 +426,8 @@ if ($stmtUpcomingList) {
         </div>
         <div class="card stat">
           <i class="amber">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round">
               <circle cx="12" cy="12" r="9" />
               <path d="M12 7v5l3 2" />
               <path d="M16.5 3.8 19 4l-.2 2.5" />
@@ -444,8 +444,8 @@ if ($stmtUpcomingList) {
 
         <div class="card stat">
           <i class="blue">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round">
               <rect x="3" y="5" width="18" height="16" rx="2" />
               <path d="M7 3v4M17 3v4M3 10h18" />
               <path d="m8 15 2.5 2.5L16 12" />
@@ -495,11 +495,11 @@ if ($stmtUpcomingList) {
                   $sParts = preg_split('/\s+/', trim($studentLabel)) ?: ['ST'];
                   $sInit = strtoupper(
                     substr($sParts[0], 0, 1) .
-                      (count($sParts) > 1 ? substr($sParts[count($sParts) - 1], 0, 1) : '')
+                    (count($sParts) > 1 ? substr($sParts[count($sParts) - 1], 0, 1) : '')
                   );
                   $dateFmt = date('d M Y', strtotime((string) $req['date']));
                   $timeFmt = date('g:i A', strtotime((string) $req['time']));
-                ?>
+                  ?>
                   <tr>
                     <td>
                       <div class="who">
@@ -581,7 +581,7 @@ if ($stmtUpcomingList) {
                   $timeWindow = $endFmt ? ($startFmt . ' – ' . $endFmt) : $startFmt;
                   $venueLabel = trim((string) ($ses['venue'] ?? 'UMPSA Library'));
                   $statusText = ucfirst(strtolower((string) ($ses['booking_status'] ?? 'Confirmed')));
-                ?>
+                  ?>
                   <tr>
                     <td>
                       <b>
@@ -639,8 +639,8 @@ if ($stmtUpcomingList) {
           <div class="qa-figma">
             <a class="qa-figma-item" href="schedule.php">
               <span class="qa-figma-ico">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round">
                   <rect x="3" y="5" width="18" height="16" rx="2" />
                   <path d="M7 3v4M17 3v4M3 10h18" />
                   <circle cx="12" cy="15" r="3" />
@@ -655,8 +655,8 @@ if ($stmtUpcomingList) {
             </a>
             <a class="qa-figma-item" href="profile.php">
               <span class="qa-figma-ico">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round">
                   <circle cx="12" cy="8" r="4" />
                   <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
                 </svg>
@@ -669,8 +669,8 @@ if ($stmtUpcomingList) {
             </a>
             <a class="qa-figma-item" href="materials.php">
               <span class="qa-figma-ico">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                  stroke-linejoin="round">
                   <path d="M12 7v14" />
                   <path d="M12 7C9 4.5 5 4 3 5v14c3-1 6-.5 9 2" />
                   <path d="M12 7c3-2.5 7-3 9-2v14c-3-1-6-.5-9 2" />
@@ -702,8 +702,8 @@ if ($stmtUpcomingList) {
             <li>
               <div class="feed-figma-left">
                 <span class="feed-figma-ico">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round">
                     <circle cx="12" cy="12" r="9" />
                     <path d="M12 7v5l3 2" />
                   </svg>
@@ -720,8 +720,8 @@ if ($stmtUpcomingList) {
             <li>
               <div class="feed-figma-left">
                 <span class="feed-figma-ico">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round">
                     <rect x="3" y="5" width="18" height="16" rx="2" />
                     <path d="M7 3v4M17 3v4M3 10h18" />
                     <path d="m8 15 2.5 2.5L16 12" />
@@ -739,8 +739,8 @@ if ($stmtUpcomingList) {
             <li>
               <div class="feed-figma-left">
                 <span class="feed-figma-ico">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                    stroke-linejoin="round">
                     <rect x="5" y="3" width="14" height="18" rx="2" />
                     <path d="M9 8h6M9 12h3" />
                     <path d="m9 16 2 2 4-4" />
@@ -771,7 +771,7 @@ if ($stmtUpcomingList) {
       </a>
 
       <footer>
-        &copy; 2026 PeerLearn · Tutor Portal
+        &copy; 2026 PeerLearn · Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA)
       </footer>
     </main>
   </div>
@@ -780,7 +780,7 @@ if ($stmtUpcomingList) {
 
   <script src="../assets/js/tutor.js" defer></script>
   <script>
-    (function() {
+    (function () {
       function showToast(msg) {
         const toast = document.querySelector('.toast');
         if (!toast) return;
@@ -790,7 +790,7 @@ if ($stmtUpcomingList) {
       }
 
       document.querySelectorAll('[data-msg]').forEach((el) => {
-        el.addEventListener('click', function(e) {
+        el.addEventListener('click', function (e) {
           e.preventDefault();
           showToast(this.dataset.msg || '');
         });
@@ -798,7 +798,7 @@ if ($stmtUpcomingList) {
     })();
   </script>
   <script>
-    (function() {
+    (function () {
       const PER_PAGE = 5;
 
       function initTablePager({

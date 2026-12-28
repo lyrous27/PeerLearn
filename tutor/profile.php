@@ -275,9 +275,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
     $faculty = trim((string) ($_POST['faculty'] ?? ''));
     $programme = trim((string) ($_POST['programme'] ?? ''));
     $phone = trim((string) ($_POST['phone'] ?? ''));
-    $statement   = trim((string)($_POST['statement'] ?? ''));
-    $academicBg  = trim((string)($_POST['academic_background'] ?? ''));
-    $teachingExp = trim((string)($_POST['teaching_experience'] ?? ''));
+    $statement = trim((string) ($_POST['statement'] ?? ''));
+    $academicBg = trim((string) ($_POST['academic_background'] ?? ''));
+    $teachingExp = trim((string) ($_POST['teaching_experience'] ?? ''));
 
     if ($fullName === '') {
         $message = 'Full name is required.';
@@ -382,14 +382,14 @@ $tutorMatric = (string) ($profile['tutor_code'] ?? ($profile['matric_no'] ?? ('I
 $facultyVal = (string) ($profile['faculty'] ?? '');
 $programmeVal = (string) ($profile['programme'] ?? '');
 $phoneVal = (string) ($profile['phone'] ?? '');
-$statementVal   = (string)($profile['statement'] ?? '');
-$academicBgVal  = (string)($profile['academic_background'] ?? '');
-$teachingExpVal = (string)($profile['teaching_experience'] ?? '');
+$statementVal = (string) ($profile['statement'] ?? '');
+$academicBgVal = (string) ($profile['academic_background'] ?? '');
+$teachingExpVal = (string) ($profile['teaching_experience'] ?? '');
 
 $nameParts = preg_split('/\s+/', trim($tutorName)) ?: ['TU'];
 $initials = strtoupper(
     substr($nameParts[0], 0, 1) .
-        (count($nameParts) > 1 ? substr($nameParts[count($nameParts) - 1], 0, 1) : '')
+    (count($nameParts) > 1 ? substr($nameParts[count($nameParts) - 1], 0, 1) : '')
 );
 
 $avatarUrl = peerlearn_get_avatar_url($tutorId, '../uploads/avatars/');
@@ -691,7 +691,8 @@ $subjectsList = getSubjects($conn);
                             <?= htmlspecialchars($tutorName) ?>
                         </b><br>
                         <small>
-                            <?= htmlspecialchars(preg_replace('/^ID\s*#?\s*/i', 'ID # ', trim((string) $tutorMatric)), ENT_QUOTES, 'UTF-8') ?> • Peer Tutor Active
+                            <?= htmlspecialchars(preg_replace('/^ID\s*#?\s*/i', 'ID # ', trim((string) $tutorMatric)), ENT_QUOTES, 'UTF-8') ?>
+                            • Peer Tutor Active
                         </small>
                     </div>
                 </div>
@@ -728,11 +729,8 @@ $subjectsList = getSubjects($conn);
                     <div class="sec-hdr">
                         <div class="sec-hdr-left">
                             <span class="sec-box-icon">
-                                <svg viewBox="0 0 24 24" fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="1.8"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                    stroke-linecap="round" stroke-linejoin="round">
 
                                     <circle cx="10" cy="7" r="4" />
                                     <path d="M3 21v-2a7 7 0 0 1 14 0v2" />
@@ -813,8 +811,7 @@ $subjectsList = getSubjects($conn);
 
                             <label class="field-lbl">
                                 Relevant Teaching Experience
-                                <textarea name="teaching_experience" readonly
-                                    data-edit><?= htmlspecialchars($teachingExpVal, ENT_QUOTES, 'UTF-8') ?>
+                                <textarea name="teaching_experience" readonly data-edit><?= htmlspecialchars($teachingExpVal, ENT_QUOTES, 'UTF-8') ?>
                                 </textarea>
                             </label>
                         </div>
@@ -837,7 +834,8 @@ $subjectsList = getSubjects($conn);
                     </div>
 
                     <div class="subj-slider-wrap">
-                        <button type="button" class="subj-arrow subj-prev" id="subjPrevBtn" aria-label="Previous subjects">
+                        <button type="button" class="subj-arrow subj-prev" id="subjPrevBtn"
+                            aria-label="Previous subjects">
                             < </button>
                                 <div class="subj-3-grid" id="subjectsGrid">
                                     <?php if (empty($subjectsList)): ?>
@@ -878,7 +876,8 @@ $subjectsList = getSubjects($conn);
                                         <?php endforeach; ?>
                                     <?php endif; ?>
                                 </div>
-                                <button type="button" class="subj-arrow subj-next" id="subjNextBtn" aria-label="Next subjects">></button>
+                                <button type="button" class="subj-arrow subj-next" id="subjNextBtn"
+                                    aria-label="Next subjects">></button>
                     </div>
                 </section>
 
@@ -887,11 +886,8 @@ $subjectsList = getSubjects($conn);
                     <div class="sec-hdr">
                         <div class="sec-hdr-left">
                             <span class="sec-box-icon">
-                                <svg viewBox="0 0 24 24" fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="1.8"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                    stroke-linecap="round" stroke-linejoin="round">
 
                                     <!-- Calendar -->
                                     <rect x="2.5" y="5" width="15" height="15" rx="2" />
@@ -928,25 +924,35 @@ $subjectsList = getSubjects($conn);
                             Tutoring Duration
                             <?php $curDuration = (string) ($profile['session_duration'] ?? '60=90 minutes'); ?>
                             <select name="session_duration">
-                                <option value="30–45 minutes" <?php if ($curDuration === '30-45 minutes') echo 'selected'; ?>>30-45 minutes</option>
-                                <option value="45–60 minutes" <?php if ($curDuration === '45–60 minutes') echo 'selected'; ?>>45-60 minutes</option>
-                                <option value="60–90 minutes" <?php if ($curDuration === '60–90 minutes') echo 'selected'; ?>>60-90 minutes</option>
-                                <option value="90–120 minutes" <?php if ($curDuration === '90–120 minutes') echo 'selected'; ?>90-120 minutes</option>
+                                <option value="30–45 minutes" <?php if ($curDuration === '30-45 minutes')
+                                    echo 'selected'; ?>>30-45 minutes</option>
+                                <option value="45–60 minutes" <?php if ($curDuration === '45–60 minutes')
+                                    echo 'selected'; ?>>45-60 minutes</option>
+                                <option value="60–90 minutes" <?php if ($curDuration === '60–90 minutes')
+                                    echo 'selected'; ?>>60-90 minutes</option>
+                                <option value="90–120 minutes" <?php if ($curDuration === '90–120 minutes')
+                                    echo 'selected'; ?>90-120 minutes</option>
                             </select>
                         </label>
 
                         <label class="field-lbl">
                             Designated Venue
-                            <input type="text" name="venue" value="<?= htmlspecialchars((string) ($profile['venue'] ?? 'Library Discussion Room')) ?>">
+                            <input type="text" name="venue"
+                                value="<?= htmlspecialchars((string) ($profile['venue'] ?? 'Library Discussion Room')) ?>">
                         </label>
 
                         <label class="field-lbl">
                             Availability Mode
                             <?php $curAvailability = (string) ($profile['availability'] ?? 'In person & online'); ?>
                             <select name="availability_mode">
-                                <option value="In person" <?php if ($curAvailability === 'In person') echo 'selected'; ?>>In person</option>
-                                <option value="Online" <?php if ($curAvailability === 'Online') echo 'selected'; ?>>Online</option>
-                                <option value="In person & online" <?php if ($curAvailability === 'In person & online') echo 'selected'; ?>>In person &amp; online</option>
+                                <option value="In person" <?php if ($curAvailability === 'In person')
+                                    echo 'selected'; ?>>
+                                    In person</option>
+                                <option value="Online" <?php if ($curAvailability === 'Online')
+                                    echo 'selected'; ?>>Online
+                                </option>
+                                <option value="In person & online" <?php if ($curAvailability === 'In person & online')
+                                    echo 'selected'; ?>>In person &amp; online</option>
                             </select>
                         </label>
                     </div>
@@ -958,11 +964,8 @@ $subjectsList = getSubjects($conn);
                 <div class="sec-hdr">
                     <div class="sec-hdr-left">
                         <span class="sec-box-icon">
-                            <svg viewBox="0 0 24 24" fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.6"
-                                stroke-linecap="round"
-                                stroke-linejoin="round">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                stroke-linecap="round" stroke-linejoin="round">
 
                                 <!-- Whiteboard -->
                                 <rect x="9" y="3" width="13" height="9" rx="1.2" />
@@ -1012,7 +1015,8 @@ $subjectsList = getSubjects($conn);
                 <?php $hasGalSlider = is_array($galleryItems) && count($galleryItems) > 3; ?>
                 <div class="gallery-slider-wrap <?= $hasGalSlider ? 'has-arrows' : 'is-static' ?>">
                     <?php if ($hasGalSlider): ?>
-                        <button type="button" class="gallery-arrow gallery-prev" id="galPrevBtn" aria-label="Previous gallery items">
+                        <button type="button" class="gallery-arrow gallery-prev" id="galPrevBtn"
+                            aria-label="Previous gallery items">
                             < </button>
                             <?php endif; ?>
 
@@ -1037,9 +1041,7 @@ $subjectsList = getSubjects($conn);
                                         </div>
                                         <div class="gal-cap-bar">
                                             <span><?= htmlspecialchars($cap, ENT_QUOTES, 'UTF-8') ?></span>
-                                            <button type="button"
-                                                class="gal-del-x"
-                                                aria-label="Remove image"
+                                            <button type="button" class="gal-del-x" aria-label="Remove image"
                                                 data-gallery-id="<?= $gid ?>">X</button>
                                         </div>
                                     </div>
@@ -1047,13 +1049,14 @@ $subjectsList = getSubjects($conn);
                             </div>
 
                             <?php if ($hasGalSlider): ?>
-                                <button type="button" class="gallery-arrow gallery-next" id="galNextBtn" aria-label="Next gallery items">></button>
+                                <button type="button" class="gallery-arrow gallery-next" id="galNextBtn"
+                                    aria-label="Next gallery items">></button>
                             <?php endif; ?>
                 </div>
             </section>
 
             <footer>
-                &copy; 2026 PeerLearn · Tutor Portal
+                &copy; 2026 PeerLearn · Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA)
             </footer>
         </main>
     </div>
@@ -1061,7 +1064,7 @@ $subjectsList = getSubjects($conn);
     <div class="toast" role="status"></div>
 
     <script>
-        document.addEventListener("DOMContentLoaded", function() {
+        document.addEventListener("DOMContentLoaded", function () {
             const grid = document.getElementById("subjectsGrid");
             const prev = document.getElementById("subjPrevBtn");
             const next = document.getElementById("subjNextBtn");
@@ -1094,7 +1097,7 @@ $subjectsList = getSubjects($conn);
                 editBtn.textContent = editing ? "Done" : "Edit Profile";
                 editBtn.setAttribute("aria-pressed", editing ? "true" : "false");
 
-                editableFields.forEach(function(el) {
+                editableFields.forEach(function (el) {
                     el.readOnly = !editing;
                 });
 
@@ -1103,7 +1106,7 @@ $subjectsList = getSubjects($conn);
                 }
             }
 
-            editBtn.addEventListener("click", function() {
+            editBtn.addEventListener("click", function () {
                 if (!isEditing) {
                     setEditMode(true);
                 } else {

@@ -145,7 +145,16 @@ if (isset($conn)) {
       <form id="register" method="post" enctype="multipart/form-data">
         <div class="eyebrow">STUDENT REGISTRATION</div>
         <?php if ($message !== ""): ?>
-          <p><?php echo htmlspecialchars($message); ?></p>
+          <?php
+          $isErrorMsg =
+            stripos($message, 'error') !== false ||
+            stripos($message, 'do not match') !== false ||
+            stripos($message, 'please fill') !== false;
+          ?>
+          <div class="auth-alert <?= $isErrorMsg ? 'auth-alert--error' : '' ?>"
+            role="<?= $isErrorMsg ? 'alert' : 'status' ?>">
+            <?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?>
+          </div>
         <?php endif; ?>
         <h1>CREATE YOUR PEERLEARN ACCOUNT</h1>
         <p class="sub">Campus Peer Tutor Booking System | UMPSA</p>

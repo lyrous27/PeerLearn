@@ -94,8 +94,10 @@ foreach ($bookings as $booking) {
         }
     }
 
-    if ($sessionStart !== false && $sessionStart >= time() &&
-        in_array($status, ['PENDING', 'CONFIRMED', 'BOOKED'], true)) {
+    if (
+        $sessionStart !== false && $sessionStart >= time() &&
+        in_array($status, ['PENDING', 'CONFIRMED', 'BOOKED'], true)
+    ) {
         $upcomingSessions[] = $booking;
     }
 
@@ -104,8 +106,10 @@ foreach ($bookings as $booking) {
 
 
 usort($upcomingSessions, function ($a, $b) {
-    return strcmp($a['session_date'] . ' ' . $a['start_time'],
-                  $b['session_date'] . ' ' . $b['start_time']);
+    return strcmp(
+        $a['session_date'] . ' ' . $a['start_time'],
+        $b['session_date'] . ' ' . $b['start_time']
+    );
 });
 
 $upcomingCount = count($upcomingSessions);
@@ -149,9 +153,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_prep'])) {
         $prepError = 'Please attach a file or enter a memo.';
     } elseif (strlen($prepMemo) > 8000) {
         $prepError = 'Please keep your memo under 8,000 bytes.';
-    } elseif ($hasFile && ((int) $file['error'] !== UPLOAD_ERR_OK
-        || (int) $file['size'] <= 0 || (int) $file['size'] > 5 * 1024 * 1024
-        || !is_uploaded_file($file['tmp_name']))) {
+    } elseif (
+        $hasFile && ((int) $file['error'] !== UPLOAD_ERR_OK
+            || (int) $file['size'] <= 0 || (int) $file['size'] > 5 * 1024 * 1024
+            || !is_uploaded_file($file['tmp_name']))
+    ) {
         $prepError = 'Upload failed. Choose a file up to 5 MB.';
     } else {
         $allowedTypes = [
@@ -160,7 +166,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_prep'])) {
             'ppt' => ['application/vnd.ms-powerpoint', 'application/x-ole-storage', 'application/CDFV2'],
             'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
             'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/zip'],
-            'png' => ['image/png'], 'jpg' => ['image/jpeg'], 'jpeg' => ['image/jpeg'],
+            'png' => ['image/png'],
+            'jpg' => ['image/jpeg'],
+            'jpeg' => ['image/jpeg'],
             'txt' => ['text/plain']
         ];
         $originalName = $hasFile ? basename(str_replace('\\', '/', (string) $file['name'])) : '';
@@ -168,8 +176,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_prep'])) {
 
         if ($hasFile && !class_exists('finfo')) {
             $prepError = 'File uploads need the PHP fileinfo extension.';
-        } elseif ($hasFile && (!isset($allowedTypes[$ext]) ||
-            !in_array((new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']), $allowedTypes[$ext], true))) {
+        } elseif (
+            $hasFile && (!isset($allowedTypes[$ext]) ||
+                !in_array((new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']), $allowedTypes[$ext], true))
+        ) {
             $prepError = 'Unsupported file type. Use PDF, Word, PowerPoint, JPG, PNG or TXT.';
         } else {
             $relativeDir = 'uploads/materials/student_' . $userId;
@@ -205,8 +215,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_prep'])) {
                     $savedFiles[] = $absolutePath;
                     $fileType = strtoupper($ext);
                     $size = (int) filesize($absolutePath);
-                    $insert->bind_param('iisssssi', $userId, $prepSubject, $title, $description,
-                        $fileName, $storedPath, $fileType, $size);
+                    $insert->bind_param(
+                        'iisssssi',
+                        $userId,
+                        $prepSubject,
+                        $title,
+                        $description,
+                        $fileName,
+                        $storedPath,
+                        $fileType,
+                        $size
+                    );
                     if (!$insert->execute()) {
                         throw new RuntimeException('Could not record attachment.');
                     }
@@ -223,8 +242,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_prep'])) {
                     }
                     $fileType = 'TXT';
                     $size = strlen($prepMemo);
-                    $insert->bind_param('iisssssi', $userId, $prepSubject, $title, $description,
-                        $fileName, $storedPath, $fileType, $size);
+                    $insert->bind_param(
+                        'iisssssi',
+                        $userId,
+                        $prepSubject,
+                        $title,
+                        $description,
+                        $fileName,
+                        $storedPath,
+                        $fileType,
+                        $size
+                    );
                     if (!$insert->execute()) {
                         throw new RuntimeException('Could not record memo.');
                     }
@@ -274,18 +302,22 @@ $materialStmt->execute();
 $materials = $materialStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $materialStmt->close();
 
-function dashEscape($value): string {
+function dashEscape($value): string
+{
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-function dashInitials($name): string {
+function dashInitials($name): string
+{
     $words = preg_split('/\s+/', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY);
-    if (!$words) return 'ST';
+    if (!$words)
+        return 'ST';
     return strtoupper(substr($words[0], 0, 1) .
         (count($words) > 1 ? substr($words[1], 0, 1) : substr($words[0], 1, 1)));
 }
 
-function dashTime($session): string {
+function dashTime($session): string
+{
     $time = date('h:i A', strtotime($session['start_time']));
     if (!empty($session['end_time'])) {
         $time .= ' – ' . date('h:i A', strtotime($session['end_time']));
@@ -293,18 +325,22 @@ function dashTime($session): string {
     return $time;
 }
 
-function dashStatus($status): string {
+function dashStatus($status): string
+{
     return ucwords(strtolower(str_replace('_', ' ', trim((string) $status))));
 }
 
-function dashBookingLink($bookingId): string {
+function dashBookingLink($bookingId): string
+{
     return 'bookings.php?booking_id=' . (int) $bookingId . '#printDetailsCard';
 }
 
-function dashMaterialExists($storedPath): bool {
+function dashMaterialExists($storedPath): bool
+{
     $root = realpath(dirname(__DIR__) . '/uploads/materials');
-    if (!$root) return false;
-    $path = realpath(dirname(__DIR__) . '/' . ltrim((string)$storedPath, '/\\'));
+    if (!$root)
+        return false;
+    $path = realpath(dirname(__DIR__) . '/' . ltrim((string) $storedPath, '/\\'));
     return $path !== false && is_file($path) &&
         strpos(strtolower($path), strtolower($root . DIRECTORY_SEPARATOR)) === 0;
 }
@@ -325,12 +361,16 @@ if ($prepSubject === 0 && $next) {
 ?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PeerLearn | Student Dashboard</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet"
+        href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
 </head>
 
 <body class="student-dashboard">
@@ -347,7 +387,9 @@ if ($prepSubject === 0 && $next) {
             <a href="feedback.php"><i>✎</i>Feedback</a>
             <a href="profile.php"><i>☺</i>My Profile</a>
         </nav>
-        <div class="help-box"><span class="dash-help-icon">▤</span><div><b>Need help?</b><br><small>Visit student support</small></div></div>
+        <div class="help-box"><span class="dash-help-icon">▤</span>
+            <div><b>Need help?</b><br><small>Visit student support</small></div>
+        </div>
         <a class="logout" href="../logout.php">⇥ &nbsp; Log out</a>
     </aside>
 
@@ -365,7 +407,7 @@ if ($prepSubject === 0 && $next) {
                     <p>Welcome back, <?= dashEscape($firstName) ?>. A little progress, every day.</p>
                 </div>
                 <div class="dash-term">
-                    <span class="dash-term-icon">▣</span>
+                    <span class="dash-term-icon"></span>
                     <div>
                         <small class="dash-term-label">ACADEMIC TERM</small>
                         <b>Semester <?= dashEscape(($profile['semester'] ?? '') ?: '—') ?>, 2026/2027</b>
@@ -376,16 +418,47 @@ if ($prepSubject === 0 && $next) {
 
             <div class="grid c3 dash-stats">
                 <div class="card stat">
-                    <i class="blue">▣</i>
-                    <div><small>Total bookings</small><strong><?= $totalBookings ?></strong><small><?= $completedThisMonth ?> completed this month</small></div>
+                    <i class="blue" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18"
+                            height="18">
+                            <rect x="3" y="4" width="18" height="18" rx="2" />
+                            <line x1="16" y1="2" x2="16" y2="6" />
+                            <line x1="8" y1="2" x2="8" y2="6" />
+                            <line x1="3" y1="10" x2="21" y2="10" />
+                            <circle cx="8" cy="14" r="1" fill="currentColor" stroke="none" />
+                            <circle cx="12" cy="14" r="1" fill="currentColor" stroke="none" />
+                            <circle cx="16" cy="14" r="1" fill="currentColor" stroke="none" />
+                            <circle cx="8" cy="18" r="1" fill="currentColor" stroke="none" />
+                            <circle cx="12" cy="18" r="1" fill="currentColor" stroke="none" />
+                        </svg>
+                    </i>
+                    <div><small>Total
+                            bookings</small><strong><?= $totalBookings ?></strong><small><?= $completedThisMonth ?>
+                            completed this month</small></div>
                 </div>
                 <div class="card stat">
-                    <i class="amber">◷</i>
-                    <div><small>Upcoming sessions</small><strong><?= $upcomingCount ?></strong><small><?= $upcomingCount ? 'Your next step is already planned' : 'No upcoming sessions yet' ?></small></div>
+                    <i class="amber" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+                            <circle cx="12" cy="12" r="9" />
+                            <polyline points="12 7 12 12 15.5 14" />
+                        </svg>
+                    </i>
+                    <div><small>Upcoming
+                            sessions</small><strong><?= $upcomingCount ?></strong><small><?= $upcomingCount ? 'Your next step is already planned' : 'No upcoming sessions yet' ?></small>
+                    </div>
                 </div>
                 <div class="card stat">
-                    <i class="green">✓</i>
-                    <div><small>Completed sessions</small><strong><?= $completedSessions ?></strong><small><?= dashEscape($attendanceText) ?></small></div>
+                    <i class="green" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+                            <circle cx="12" cy="12" r="9" />
+                            <polyline points="8.5 12.2 10.8 14.5 15.5 9.5" />
+                        </svg>
+                    </i>
+                    <div><small>Completed
+                            sessions</small><strong><?= $completedSessions ?></strong><small><?= dashEscape($attendanceText) ?></small>
+                    </div>
                 </div>
             </div>
 
@@ -393,7 +466,8 @@ if ($prepSubject === 0 && $next) {
             <section class="card dash-next">
                 <?php if ($next): ?>
                     <div>
-                        <small class="eyebrow">● UP NEXT · <?= dashEscape(strtoupper(date('d M Y', strtotime($next['session_date'])))) ?></small>
+                        <small class="eyebrow">● UP NEXT ·
+                            <?= dashEscape(strtoupper(date('d M Y', strtotime($next['session_date'])))) ?></small>
                         <h2>A clearer understanding of <?= dashEscape($next['subject_name']) ?>.</h2>
                         <p>Get ready for your next session with <?= dashEscape($next['tutor_name'] ?: 'your tutor') ?>.</p>
                         <div class="dash-next-meta">
@@ -402,11 +476,16 @@ if ($prepSubject === 0 && $next) {
                         </div>
                     </div>
                     <div class="dash-next-actions">
-                        <span class="tag <?= strtoupper($next['booking_status']) === 'PENDING' ? 'amber' : 'green' ?>">● <?= dashEscape(dashStatus($next['booking_status'])) ?></span>
-                        <a class="btn" href="<?= dashEscape(dashBookingLink($next['booking_id'])) ?>">View my booking &nbsp; ›</a>
+                        <span class="tag <?= strtoupper($next['booking_status']) === 'PENDING' ? 'amber' : 'green' ?>">●
+                            <?= dashEscape(dashStatus($next['booking_status'])) ?></span>
+                        <a class="btn" href="<?= dashEscape(dashBookingLink($next['booking_id'])) ?>">View my booking &nbsp;
+                            ›</a>
                     </div>
                 <?php else: ?>
-                    <div><small class="eyebrow">● UP NEXT</small><h2>Your next session is waiting to be planned.</h2><p>Explore the available schedule to find a tutoring session.</p></div>
+                    <div><small class="eyebrow">● UP NEXT</small>
+                        <h2>Your next session is waiting to be planned.</h2>
+                        <p>Explore the available schedule to find a tutoring session.</p>
+                    </div>
                     <div class="dash-next-actions"><a class="btn" href="schedule.php">Explore schedule &nbsp; ›</a></div>
                 <?php endif; ?>
             </section>
@@ -414,7 +493,10 @@ if ($prepSubject === 0 && $next) {
             <div class="dash-material-grid">
                 <section class="card dash-materials">
                     <div class="dash-card-head">
-                        <div><h2>My Learning Materials</h2><span class="dash-count"><?= $materialCount ?> resources</span></div>
+                        <div>
+                            <h2>My Learning Materials</h2><span class="dash-count"><?= $materialCount ?>
+                                resources</span>
+                        </div>
                         <span class="dash-card-icon" aria-hidden="true">▣</span>
                     </div>
                     <div class="dash-card-body">
@@ -430,10 +512,11 @@ if ($prepSubject === 0 && $next) {
                                 $fileAvailable = dashMaterialExists($material['stored_path']);
                                 $previewable = in_array($ext, ['pdf', 'png', 'jpg', 'jpeg'], true);
                                 $link = 'attendance.php?download_material=' . (int) $material['material_id'];
-                            ?>
+                                ?>
                                 <article class="dash-material">
                                     <div class="dash-file-icon" aria-label="<?= dashEscape($type) ?> file">
-                                        <span class="dash-file-paper"></span><span class="dash-file-type"><?= dashEscape($type) ?></span>
+                                        <span class="dash-file-paper"></span><span
+                                            class="dash-file-type"><?= dashEscape($type) ?></span>
                                     </div>
                                     <div class="dash-material-info">
                                         <b><?= dashEscape($material['title']) ?></b>
@@ -442,8 +525,11 @@ if ($prepSubject === 0 && $next) {
                                     </div>
                                     <div class="dash-file-actions">
                                         <?php if ($fileAvailable): ?>
-                                            <?php if ($previewable): ?><a class="btn ghost dash-preview" href="<?= dashEscape($link) ?>" target="_blank" rel="noopener">Preview</a><?php endif; ?>
-                                            <a class="dash-download" href="<?= dashEscape($link . '&dl=1') ?>">⇩ &nbsp; Download</a>
+                                            <?php if ($previewable): ?><a class="btn ghost dash-preview"
+                                                    href="<?= dashEscape($link) ?>" target="_blank"
+                                                    rel="noopener">Preview</a><?php endif; ?>
+                                            <a class="dash-download" href="<?= dashEscape($link . '&dl=1') ?>">⇩ &nbsp;
+                                                Download</a>
                                         <?php else: ?><small>File unavailable</small><?php endif; ?>
                                     </div>
                                 </article>
@@ -463,12 +549,16 @@ if ($prepSubject === 0 && $next) {
                     </div>
                     <div class="dash-card-body">
                         <p>Bring your questions. Share a resource. Make the most of your time together.</p>
-                        <?php if ($prepMessage !== ''): ?><p class="dash-message green" role="status"><?= dashEscape($prepMessage) ?></p><?php endif; ?>
-                        <?php if ($prepError !== ''): ?><p class="dash-message red" role="alert"><?= dashEscape($prepError) ?></p><?php endif; ?>
+                        <?php if ($prepMessage !== ''): ?>
+                            <p class="dash-message green" role="status"><?= dashEscape($prepMessage) ?></p><?php endif; ?>
+                        <?php if ($prepError !== ''): ?>
+                            <p class="dash-message red" role="alert"><?= dashEscape($prepError) ?></p><?php endif; ?>
                         <form method="post" enctype="multipart/form-data" class="dash-prep-form">
-                            <input type="hidden" name="prep_token" value="<?= dashEscape($_SESSION['dashboard_prep_token']) ?>">
+                            <input type="hidden" name="prep_token"
+                                value="<?= dashEscape($_SESSION['dashboard_prep_token']) ?>">
                             <label>Material title
-                                <input type="text" name="material_title" maxlength="120" placeholder="Enter a material title" value="<?= dashEscape($prepTitle) ?>">
+                                <input type="text" name="material_title" maxlength="120"
+                                    placeholder="Enter a material title" value="<?= dashEscape($prepTitle) ?>">
                             </label>
                             <label>Subject
                                 <select name="prep_subject_id" required>
@@ -485,17 +575,20 @@ if ($prepSubject === 0 && $next) {
                                 <b id="dashFileLabel">Choose a revision pack</b>
                                 <small>Upload PDF, notes or images (max 5 MB)</small>
                                 <span class="dash-browse">Browse files</span>
-                                <input type="file" name="material_file" id="dashMaterialFile" accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.txt">
+                                <input type="file" name="material_file" id="dashMaterialFile"
+                                    accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.txt">
                             </label>
                             <details class="dash-memo" <?= $prepMemo !== '' ? 'open' : '' ?>>
                                 <summary>Add a quick memo (optional)</summary>
                                 <label>Study memo
-                                    <textarea name="memo" maxlength="4000" placeholder="Type questions or reminders..."><?= dashEscape($prepMemo) ?></textarea>
+                                    <textarea name="memo" maxlength="4000"
+                                        placeholder="Type questions or reminders..."><?= dashEscape($prepMemo) ?></textarea>
                                 </label>
                             </details>
                             <div class="dash-upload-actions">
                                 <small>Saved resources can be viewed by your tutor.</small>
-                                <button class="btn" type="submit" name="save_prep" value="1">⇧ &nbsp; Add material</button>
+                                <button class="btn" type="submit" name="save_prep" value="1">⇧ &nbsp; Add
+                                    material</button>
                             </div>
                         </form>
                     </div>
@@ -505,24 +598,47 @@ if ($prepSubject === 0 && $next) {
 
             <section class="card dash-upcoming">
                 <div class="dash-card-head">
-                    <div><h2>Upcoming Sessions</h2><span class="dash-count"><?= $upcomingCount ?> scheduled</span></div>
+                    <div>
+                        <h2>Upcoming Sessions</h2><span class="dash-count"><?= $upcomingCount ?> scheduled</span>
+                    </div>
                     <a href="bookings.php">VIEW ALL BOOKINGS &nbsp; ›</a>
                 </div>
                 <div class="scroll">
                     <table>
-                        <thead><tr><th>Peer tutor</th><th>Subject</th><th>Date &amp; time</th><th>Venue</th><th>Status</th><th></th></tr></thead>
+                        <thead>
+                            <tr>
+                                <th>Peer tutor</th>
+                                <th>Subject</th>
+                                <th>Date &amp; time</th>
+                                <th>Venue</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                        </thead>
                         <tbody>
                             <?php if (!$upcomingSessions): ?>
-                                <tr><td colspan="6" class="dash-empty">No upcoming sessions. <a href="schedule.php">Find an available session</a>.</td></tr>
+                                <tr>
+                                    <td colspan="6" class="dash-empty">No upcoming sessions. <a href="schedule.php">Find an
+                                            available session</a>.</td>
+                                </tr>
                             <?php endif; ?>
                             <?php foreach ($upcomingSessions as $session): ?>
                                 <tr>
-                                    <td><div class="dash-tutor-cell"><span class="dash-tutor-icon"><?= dashEscape(dashInitials($session['tutor_name'])) ?></span><b><?= dashEscape($session['tutor_name'] ?: 'Tutor') ?></b></div></td>
+                                    <td>
+                                        <div class="dash-tutor-cell"><span
+                                                class="dash-tutor-icon"><?= dashEscape(dashInitials($session['tutor_name'])) ?></span><b><?= dashEscape($session['tutor_name'] ?: 'Tutor') ?></b>
+                                        </div>
+                                    </td>
                                     <td><?= dashEscape($session['subject_code'] . ' ' . $session['subject_name']) ?></td>
-                                    <td><?= dashEscape(date('d M Y', strtotime($session['session_date']))) ?><br><small><?= dashEscape(dashTime($session)) ?></small></td>
+                                    <td><?= dashEscape(date('d M Y', strtotime($session['session_date']))) ?><br><small><?= dashEscape(dashTime($session)) ?></small>
+                                    </td>
                                     <td><?= dashEscape($session['venue'] ?: '—') ?></td>
-                                    <td><span class="tag <?= strtoupper($session['booking_status']) === 'PENDING' ? 'amber' : 'green' ?>">● <?= dashEscape(dashStatus($session['booking_status'])) ?></span></td>
-                                    <td><a class="btn ghost" href="<?= dashEscape(dashBookingLink($session['booking_id'])) ?>">View details</a></td>
+                                    <td><span
+                                            class="tag <?= strtoupper($session['booking_status']) === 'PENDING' ? 'amber' : 'green' ?>">●
+                                            <?= dashEscape(dashStatus($session['booking_status'])) ?></span></td>
+                                    <td><a class="btn ghost"
+                                            href="<?= dashEscape(dashBookingLink($session['booking_id'])) ?>">View
+                                            details</a></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -553,4 +669,5 @@ if ($prepSubject === 0 && $next) {
         });
     </script>
 </body>
+
 </html>

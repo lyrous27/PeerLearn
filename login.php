@@ -38,9 +38,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['fp_action'])) {
             exit;
         }
         if (
-            !password_verify($a1, (string)$user['security_q1']) ||
-            !password_verify($a2, (string)$user['security_q2']) ||
-            !password_verify($a3, (string)$user['security_q3'])
+            !password_verify($a1, (string) $user['security_q1']) ||
+            !password_verify($a2, (string) $user['security_q2']) ||
+            !password_verify($a3, (string) $user['security_q3'])
         ) {
             echo json_encode(['ok' => false, 'message' => 'One or more security answers do not match.']);
             exit;
@@ -48,8 +48,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['fp_action'])) {
 
         $token = bin2hex(random_bytes(32));
         $_SESSION['fp_reset'] = [
-            'user_id' => (int)$user['user_id'],
-            'token'   => $token,
+            'user_id' => (int) $user['user_id'],
+            'token' => $token,
             'expires' => time() + 600,
         ];
 
@@ -58,10 +58,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['fp_action'])) {
     }
 
     if ($fpAction === 'reset_password') {
-        $token   = (string) ($_POST['reset_token'] ?? '');
+        $token = (string) ($_POST['reset_token'] ?? '');
         $newPass = (string) ($_POST['new_password'] ?? '');
         $confirm = (string) ($_POST['confirm_password'] ?? '');
-        $fp      = $_SESSION['fp_reset'] ?? null;
+        $fp = $_SESSION['fp_reset'] ?? null;
 
         if (!$fp || !hash_equals((string) $fp['token'], $token) || time() > (int) $fp['expires']) {
             echo json_encode(['ok' => false, 'message' => 'Reset session expired. Verify your security answers again.']);
@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['fp_action'])) {
         }
 
         $hash = password_hash($newPass, PASSWORD_DEFAULT);
-        $uid  = (int) $fp['user_id'];
+        $uid = (int) $fp['user_id'];
 
         $stmt = $conn->prepare("UPDATE user_profiles SET password_hash = ? WHERE user_id = ?");
         $stmt->bind_param('si', $hash, $uid);
@@ -301,6 +301,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             color: #15803d;
             border: 1px solid #bbf7d0;
         }
+
+        .auth-alert {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            margin: 12px 0 18px;
+            background: #ffffff;
+            border: 1px solid #e6ecf5;
+            border-left: 4px solid #dc2626;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13.5px;
+            color: #1e293b;
+            text-align: left;
+        }
     </style>
 </head>
 
@@ -334,7 +351,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <h1>Welcome back</h1>
                 <p class="sub">Log in to continue your learning journey.</p>
                 <?php if ($error !== ""): ?>
-                    <div class="msg">
+                    <div class="auth-alert" role="alert">
                         <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
                     </div>
                 <?php endif; ?>
@@ -411,7 +428,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <div class="fp-field">
                     <label for="fpIdentifier">Student email or matric number</label>
-                    <input type="text" id="fpIdentifier" name="identifier" placeholder="e.g. nomatric@student.umpsa.edu.my" required>
+                    <input type="text" id="fpIdentifier" name="identifier"
+                        placeholder="e.g. nomatric@student.umpsa.edu.my" required>
                 </div>
 
                 <div class="fp-field">
