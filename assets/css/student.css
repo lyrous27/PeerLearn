@@ -3038,3 +3038,484 @@ body.student-dashboard {
   background: #eef4ff;
   color: #1668dc;
 }
+
+/* Student cell & info */
+.stu-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stu-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #e6eefb;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.stu-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.stu-info b {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.stu-info small {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+/* Booking side panel (#bkPanel) */
+#bkPanel .pstudent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#bkPanel .pav.big {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #e6eefb;
+  color: #1d4ed8;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#bkPanel .kv {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+
+#bkPanel .kv li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid #eef2f7;
+}
+
+#bkPanel .kv li span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+#bkPanel .kv li b {
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+
+#bkPanel .total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  margin: 10px 0 14px;
+}
+
+#bkPanel .card-h {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#bkPanel #pClose {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 4px 8px !important;
+  margin: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  transform: none !important;
+  color: #64748b;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+#bkPanel #pClose:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a;
+}
+
+/* Pagination */
+#bkPager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  width: 100%;
+}
+
+#bkPager .page-btns,
+#bookingsPaginationButtons,
+#bookingsPageNumbers {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#bkPager .page-btn,
+.page-btn,
+.page-btn.page-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#bkPager .page-btn.active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+#bkPager .page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#bkPager .page-arrow {
+  color: #0f172a;
+  opacity: 1;
+}
+
+#bkPager .page-arrow svg {
+  display: block;
+}
+
+/* Stat icons & status pills */
+.stat-icon {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.stat-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.stat-icon.blue {
+  background: #eaf2ff;
+  color: #3974d6;
+}
+
+.stat-icon.amber {
+  background: #fff5dc;
+  color: #d9a52e;
+}
+
+.stat-icon.green {
+  background: #e5f7ef;
+  color: #39a77a;
+}
+
+.pill-done,
+.status-pill.is-completed,
+.bk-status--completed,
+#bkPanelStatus.pill-done {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+/* Split table + panel layout */
+#bkSplit.is-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 420px);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  #bkSplit.is-open {
+    grid-template-columns: 1fr;
+  }
+}
+
+#bkSplit > section.card {
+  min-width: 0;
+}
+
+#bkSplit .scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+#bkSplit #bkTable {
+  min-width: 920px;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+/* Standardized amber Cancellation Policy Notice */
+#printDetailsCard .notice,
+.notice {
+  background: #fef9e7 !important;
+  border: 1px solid #f3dfb0 !important;
+  border-left: 4px solid #d97706 !important;
+  border-radius: 12px !important;
+  padding: 14px 16px !important;
+  margin: 14px 0 !important;
+  color: #5c4012 !important;
+  font-family: "DM Sans", sans-serif !important;
+  font-size: 13.5px !important;
+  line-height: 1.5 !important;
+}
+
+#printDetailsCard .notice b,
+.notice b {
+  color: #92400e !important;
+  font-weight: 700 !important;
+}
+
+#printDetailsCard .notice::before,
+#printDetailsCard .notice::after,
+.notice::before,
+.notice::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* Booking details action buttons + Pay Now link */
+.bk-panel-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.bk-panel-actions .btn.wide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.bk-panel-actions .btn.is-paid {
+  background: #e2e8f0;
+  color: #475569;
+  pointer-events: none;
+}
+
+@media print {
+  #printDetailsCard .bk-panel-actions {
+    display: none !important;
+  }
+}
+
+/* Header ikon + garis pemisah Booking Details Panel */
+#printDetailsCard .card-h {
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+}
+
+#printDetailsCard .bd-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#printDetailsCard .bd-head-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #eef4ff;
+  color: #1668dc;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* Hover color merah untuk butang Request Cancellation */
+#printDetailsCard #cancel.btn.danger {
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+#printDetailsCard #cancel.btn.danger:hover:not(:disabled) {
+  background: #fef2f2 !important;
+  border-color: #ef4444 !important;
+  color: #b91c1c !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+}
+
+#printDetailsCard #cancel.btn.danger:active:not(:disabled) {
+  background: #fee2e2 !important;
+  border-color: #dc2626 !important;
+}
+
+#printDetailsCard #cancel.btn.danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #94a3b8 !important;
+  box-shadow: none;
+}
+
+/* Notice kuning lembut sekata (buang border-left tebal/biru) */
+#printDetailsCard .notice {
+  background: #fef9e7 !important;
+  border: 1px solid #f3dfb0 !important;
+  border-left: 1px solid #f3dfb0 !important;
+  border-radius: 12px !important;
+  padding: 14px 16px !important;
+  margin: 12px 0 14px !important;
+  color: #475569 !important;
+  font-family: "DM Sans", sans-serif !important;
+  font-size: 13.5px !important;
+  line-height: 1.5 !important;
+  box-shadow: none !important;
+}
+
+#printDetailsCard .notice::before,
+#printDetailsCard .notice::after {
+  content: none !important;
+  display: none !important;
+}
+
+#printDetailsCard .notice b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #92400e !important;
+  font-weight: 700 !important;
+}
+
+/* Butang tindakan + Pay Now link */
+.bk-panel-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.bk-panel-actions .btn.wide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.bk-panel-actions .btn.is-paid {
+  background: #e2e8f0;
+  color: #475569;
+  pointer-events: none;
+}
+
+@media print {
+  #printDetailsCard .bd-head-icon {
+    border: 1px solid #dbe3ef;
+  }
+
+  #printDetailsCard .bk-panel-actions {
+    display: none !important;
+  }
+}
+
+/* for pagnation */
+.bk-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid #e5e7eb;
+  flex-wrap: wrap;
+}
+
+.bk-pager-info {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.bk-pager-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bk-page-btn {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.bk-page-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.bk-page-btn.is-active {
+  background: #1668dc;
+  border-color: #1668dc;
+  color: #ffffff;
+}
+
+.bk-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

@@ -9,9 +9,9 @@ if ($tutorId <= 0) {
     exit;
 }
 
-$tutorName   = 'Tutor';
-$tutorMatric = (string)$tutorId;
-$avatarUrl   = null;
+$tutorName = 'Tutor';
+$tutorMatric = (string) $tutorId;
+$avatarUrl = null;
 
 $profileCols = $conn->query("SHOW COLUMNS FROM user_profiles");
 $availableCols = [];
@@ -35,13 +35,13 @@ if ($nameStmt) {
     $nameStmt->execute();
     $nameRes = $nameStmt->get_result();
     if ($nameRow = $nameRes->fetch_assoc()) {
-        $tutorName = trim((string)($nameRow['full_name'] ?? 'Tutor')) ?: 'Tutor';
+        $tutorName = trim((string) ($nameRow['full_name'] ?? 'Tutor')) ?: 'Tutor';
         if (!empty($nameRow['matric_no'])) {
-            $tutorMatric = trim((string)$nameRow['matric_no']);
+            $tutorMatric = trim((string) $nameRow['matric_no']);
         }
         foreach (['avatar_url', 'profile_photo', 'photo', 'avatar'] as $photoCol) {
             if (!empty($nameRow[$photoCol])) {
-                $avatarUrl = trim((string)$nameRow[$photoCol]);
+                $avatarUrl = trim((string) $nameRow[$photoCol]);
                 break;
             }
         }
@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax_action'] ?? '') !== '
     header('Content-Type: application/json; charset=utf-8');
 
     $bookingId = (int) ($_POST['booking_id'] ?? 0);
-    $action    = strtolower(trim((string) ($_POST['ajax_action'] ?? '')));
+    $action = strtolower(trim((string) ($_POST['ajax_action'] ?? '')));
 
     if ($bookingId <= 0 || !in_array($action, ['confirm', 'reject', 'approve_cancel', 'reject_cancel'], true)) {
         http_response_code(400);
@@ -116,8 +116,8 @@ if (isset($conn) && $conn instanceof mysqli) {
     ");
     if ($subjRes) {
         while ($sub = $subjRes->fetch_assoc()) {
-            $code = trim((string)($sub['subject_code'] ?? ''));
-            $name = trim((string)($sub['subject_name'] ?? ''));
+            $code = trim((string) ($sub['subject_code'] ?? ''));
+            $name = trim((string) ($sub['subject_name'] ?? ''));
             if ($code === '' && $name === '') {
                 continue;
             }
@@ -144,7 +144,8 @@ if (isset($conn) && $conn instanceof mysqli) {
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/student.css">
-    <link rel="stylesheet" href="../assets/css/tutor-profile.css?v=<?= filemtime(__DIR__ . '/../assets/css/tutor-profile.css') ?>">
+    <link rel="stylesheet"
+        href="../assets/css/tutor-profile.css?v=<?= filemtime(__DIR__ . '/../assets/css/tutor-profile.css') ?>">
     <style>
         .stu-cell {
             display: flex;
@@ -484,7 +485,7 @@ if (isset($conn) && $conn instanceof mysqli) {
                         </b><br>
                         <small>
                             <?php
-                            $rawId = trim((string)($tutorMatric ?? ''));
+                            $rawId = trim((string) ($tutorMatric ?? ''));
                             $cleanId = preg_replace('/^ID\s*#?\s*/i', '', $rawId);
                             $idText = $cleanId !== '' ? 'ID # ' . $cleanId : 'ID # 2';
                             ?>
@@ -510,14 +511,19 @@ if (isset($conn) && $conn instanceof mysqli) {
                 $dbTutorId = trim((string) ($tutorId ?? ($tutorRow['tutor_id'] ?? ($user['tutor_id'] ?? '2'))));
                 $formattedTutorId = $dbTutorId !== '' ? 'ID#' . $dbTutorId : '';
                 ?>
-                <span class="tag green">&bull; <?= htmlspecialchars($shortName !== '' ? $shortName : 'Tutor', ENT_QUOTES, 'UTF-8') ?><?php if ($formattedTutorId !== ''): ?> &nbsp; <?= htmlspecialchars($formattedTutorId, ENT_QUOTES, 'UTF-8') ?><?php endif; ?></span>
+                <span class="tag green">&bull;
+                    <?= htmlspecialchars($shortName !== '' ? $shortName : 'Tutor', ENT_QUOTES, 'UTF-8') ?>
+                    <?php if ($formattedTutorId !== ''): ?> &nbsp;
+                        <?= htmlspecialchars($formattedTutorId, ENT_QUOTES, 'UTF-8') ?>
+                    <?php endif; ?>
+                </span>
             </div>
 
             <div class="grid c4">
                 <div class="card stat">
                     <span class="stat-icon blue">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3" y="5" width="18" height="16" rx="2" />
                             <path d="M7 3v4M17 3v4M3 10h18" />
                             <path d="M8 14h2M8 17h2M14 14h2" />
@@ -534,8 +540,8 @@ if (isset($conn) && $conn instanceof mysqli) {
 
                 <div class="card stat">
                     <span class="stat-icon amber">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" stroke-linejoin="round">
                             <path d="M20 7v5h-5" />
                             <path d="M20 12a8 8 0 1 1-2.3-5.7L20 9" />
                             <path d="M12 7v5l3 2" />
@@ -550,8 +556,8 @@ if (isset($conn) && $conn instanceof mysqli) {
 
                 <div class="card stat">
                     <span class="stat-icon green">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" stroke-linejoin="round">
                             <rect x="4" y="3" width="15" height="18" rx="2" />
                             <path d="M8 8h7M8 12h4" />
                             <path d="m12 17 2 2 5-5" />
@@ -566,8 +572,8 @@ if (isset($conn) && $conn instanceof mysqli) {
 
                 <div class="card stat">
                     <span class="stat-icon blue">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" stroke-linejoin="round">
                             <rect x="4" y="4" width="16" height="18" rx="2" />
                             <rect x="9" y="2" width="6" height="4" rx="1" />
                             <path d="m8 11 1.5 1.5L12 10M14 12h3" />
@@ -691,20 +697,30 @@ if (isset($conn) && $conn instanceof mysqli) {
                         $bkTotalPages = max(1, (int) ceil($bkTotal / $bkPerPage));
                         $bkCurrentPage = 1;
                         ?>
-                        <span id="bookingsPageIndicator">Page <?= $bkCurrentPage ?> of <?= $bkTotalPages ?></span>
+                        <span id="bookingsPageIndicator">Page
+                            <?= $bkCurrentPage ?> of
+                            <?= $bkTotalPages ?>
+                        </span>
                         <div class="page-btns" id="bookingsPaginationButtons">
-                            <button type="button" class="page-btn page-arrow" id="bookingsPrevBtn" aria-label="Previous page" <?= $bkCurrentPage <= 1 ? 'disabled' : '' ?>>
-                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <button type="button" class="page-btn page-arrow" id="bookingsPrevBtn"
+                                aria-label="Previous page" <?= $bkCurrentPage <= 1 ? 'disabled' : '' ?>>
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M15 18l-6-6 6-6" />
                                 </svg>
                             </button>
                             <span id="bookingsPageNumbers">
                                 <?php for ($p = 1; $p <= $bkTotalPages; $p++): ?>
-                                    <button type="button" class="page-btn<?= $p === $bkCurrentPage ? ' active' : '' ?>" data-page="<?= $p ?>"><?= $p ?></button>
+                                    <button type="button" class="page-btn<?= $p === $bkCurrentPage ? ' active' : '' ?>"
+                                        data-page="<?= $p ?>">
+                                        <?= $p ?>
+                                    </button>
                                 <?php endfor; ?>
                             </span>
-                            <button type="button" class="page-btn page-arrow" id="bookingsNextBtn" aria-label="Next page" <?= $bkCurrentPage >= $bkTotalPages ? 'disabled' : '' ?>>
-                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <button type="button" class="page-btn page-arrow" id="bookingsNextBtn"
+                                aria-label="Next page" <?= $bkCurrentPage >= $bkTotalPages ? 'disabled' : '' ?>>
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M9 18l6-6-6-6" />
                                 </svg>
                             </button>
@@ -800,7 +816,10 @@ if (isset($conn) && $conn instanceof mysqli) {
                     <small>Booking confirmations, rejections, rescheduling, and cancellation approvals must follow UMPSA
                         PeerLearn academic support and attendance regulations.</small>
                 </div>
-                <small>Actions are recorded under <?= htmlspecialchars((string)($tutorName ?? 'Tutor'), ENT_QUOTES, 'UTF-8') ?> &bull; <?= htmlspecialchars((string)(!empty($tutorCode) ? $tutorCode : ('T-' . ($tutorId ?? 0))), ENT_QUOTES, 'UTF-8') ?></small>
+                <small>Actions are recorded under
+                    <?= htmlspecialchars((string) ($tutorName ?? 'Tutor'), ENT_QUOTES, 'UTF-8') ?> &bull;
+                    <?= htmlspecialchars((string) (!empty($tutorCode) ? $tutorCode : ('T-' . ($tutorId ?? 0))), ENT_QUOTES, 'UTF-8') ?>
+                </small>
             </section>
 
             <div class="modal" id="reschedModal" hidden>
@@ -840,95 +859,95 @@ if (isset($conn) && $conn instanceof mysqli) {
     <script>
         const pad2 = (n) => String(Math.max(0, Number(n) || 0)).padStart(2, '0');
         let bookings = <?= json_encode(array_map(function ($b) {
-                            $id          = (int) ($b['booking_id'] ?? 0);
-                            $name        = trim((string) ($b['student_name'] ?? 'Student'));
-                            $parts       = preg_split('/\s+/', $name) ?: ['S'];
-                            $ini         = strtoupper(substr($parts[0], 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : ''));
-                            $rawStatus = strtoupper(trim((string) ($b['booking_status'] ?? 'PENDING')));
-                            $attStatus = strtoupper(trim((string) ($b['attendance_status'] ?? '')));
+            $id = (int) ($b['booking_id'] ?? 0);
+            $name = trim((string) ($b['student_name'] ?? 'Student'));
+            $parts = preg_split('/\s+/', $name) ?: ['S'];
+            $ini = strtoupper(substr($parts[0], 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : ''));
+            $rawStatus = strtoupper(trim((string) ($b['booking_status'] ?? 'PENDING')));
+            $attStatus = strtoupper(trim((string) ($b['attendance_status'] ?? '')));
 
-                            if ($attStatus === 'VERIFIED') {
-                                $rawStatus = 'COMPLETED';
-                            }
+            if ($attStatus === 'VERIFIED') {
+                $rawStatus = 'COMPLETED';
+            }
 
-                            $statusMap = [
-                                'PENDING'          => ['Pending', 'Pending', 'amber'],
-                                'CONFIRMED'        => ['Confirmed', 'Confirmed', 'blue'],
-                                'COMPLETED'        => ['Completed', 'Completed', 'green'],
-                                'CANCELLED'        => ['Cancelled', 'Cancelled', 'red'],
-                                'CANCEL_REQUESTED' => ['Cancel Requested', 'Cancel Requested', 'amber'],
-                            ];
-                            [$grp, $label, $color] = $statusMap[$rawStatus] ?? ['Pending', ucfirst(strtolower($rawStatus)), 'amber'];
+            $statusMap = [
+                'PENDING' => ['Pending', 'Pending', 'amber'],
+                'CONFIRMED' => ['Confirmed', 'Confirmed', 'blue'],
+                'COMPLETED' => ['Completed', 'Completed', 'green'],
+                'CANCELLED' => ['Cancelled', 'Cancelled', 'red'],
+                'CANCEL_REQUESTED' => ['Cancel Requested', 'Cancel Requested', 'amber'],
+            ];
+            [$grp, $label, $color] = $statusMap[$rawStatus] ?? ['Pending', ucfirst(strtolower($rawStatus)), 'amber'];
 
-                            $dateStr  = !empty($b['session_date']) ? date('d M Y', strtotime($b['session_date'])) : '-';
-                            $startStr = !empty($b['start_time']) ? date('g:i A', strtotime($b['start_time'])) : '';
-                            $endStr   = !empty($b['end_time']) ? date('g:i A', strtotime($b['end_time'])) : '';
-                            $timeStr  = ($startStr && $endStr) ? ($startStr . ' - ' . $endStr) : $startStr;
-                            $ts       = !empty($b['session_date']) ? strtotime($b['session_date'] . ' ' . ($b['start_time'] ?? '00:00:00')) : 0;
+            $dateStr = !empty($b['session_date']) ? date('d M Y', strtotime($b['session_date'])) : '-';
+            $startStr = !empty($b['start_time']) ? date('g:i A', strtotime($b['start_time'])) : '';
+            $endStr = !empty($b['end_time']) ? date('g:i A', strtotime($b['end_time'])) : '';
+            $timeStr = ($startStr && $endStr) ? ($startStr . ' - ' . $endStr) : $startStr;
+            $ts = !empty($b['session_date']) ? strtotime($b['session_date'] . ' ' . ($b['start_time'] ?? '00:00:00')) : 0;
 
-                            $rate = (float) ($b['hourly_rate'] ?? 0);
-                            $startTs = !empty($b['start_time']) ? strtotime((string) $b['start_time']) : false;
-                            $endTs   = !empty($b['end_time'])   ? strtotime((string) $b['end_time'])   : false;
-                            if ($startTs && $endTs) {
-                                if ($endTs <= $startTs) {
-                                    $endTs += 86400; // wrap 12:00 AM / overnight to next day
-                                }
-                                $min = max(30, (int) round(($endTs - $startTs) / 60));
-                            } else {
-                                $min = 60;
-                            }
-                            $total = round($rate * ($min / 60), 2);
+            $rate = (float) ($b['hourly_rate'] ?? 0);
+            $startTs = !empty($b['start_time']) ? strtotime((string) $b['start_time']) : false;
+            $endTs = !empty($b['end_time']) ? strtotime((string) $b['end_time']) : false;
+            if ($startTs && $endTs) {
+                if ($endTs <= $startTs) {
+                    $endTs += 86400; // wrap 12:00 AM / overnight to next day
+                }
+                $min = max(30, (int) round(($endTs - $startTs) / 60));
+            } else {
+                $min = 60;
+            }
+            $total = round($rate * ($min / 60), 2);
 
-                            return [
-                                'id'         => $id,
-                                'code'       => 'BK-' . date('Y') . '-' . str_pad((string) $id, 3, '0', STR_PAD_LEFT),
-                                'grp'        => $grp,
-                                'label'      => $label,
-                                'color'      => $color,
-                                'st'         => $rawStatus,
-                                'name'       => $name,
-                                'ini'        => $ini,
-                                'matric'     => trim((string) ($b['student_matric'] ?? '-')),
-                                'faculty'    => '',
-                                'subject_id' => (int) ($b['subject_id'] ?? 0),
-                                'scode'      => (string) ($b['subject_code'] ?? ''),
-                                'sname'      => (string) ($b['subject_name'] ?? ''),
-                                'date'       => $dateStr,
-                                'time'       => $timeStr,
-                                'ts'         => $ts,
-                                'venue'      => (string) ($b['venue'] ?? '-'),
-                                'rate'       => $rate,
-                                'min'        => $min,
-                                'total'      => $total,
-                                'notes'      => (string) ($b['agenda'] ?? ''),
-                                'req'        => $dateStr,
-                            ];
-                        }, $bookingsDb), JSON_UNESCAPED_UNICODE) ?>;
+            return [
+                'id' => $id,
+                'code' => 'BK-' . date('Y') . '-' . str_pad((string) $id, 3, '0', STR_PAD_LEFT),
+                'grp' => $grp,
+                'label' => $label,
+                'color' => $color,
+                'st' => $rawStatus,
+                'name' => $name,
+                'ini' => $ini,
+                'matric' => trim((string) ($b['student_matric'] ?? '-')),
+                'faculty' => '',
+                'subject_id' => (int) ($b['subject_id'] ?? 0),
+                'scode' => (string) ($b['subject_code'] ?? ''),
+                'sname' => (string) ($b['subject_name'] ?? ''),
+                'date' => $dateStr,
+                'time' => $timeStr,
+                'ts' => $ts,
+                'venue' => (string) ($b['venue'] ?? '-'),
+                'rate' => $rate,
+                'min' => $min,
+                'total' => $total,
+                'notes' => (string) ($b['agenda'] ?? ''),
+                'req' => $dateStr,
+            ];
+        }, $bookingsDb), JSON_UNESCAPED_UNICODE) ?>;
 
         const freeSlots = [{
-                slot_id: 101,
-                subject_id: 1,
-                label: 'BUM1113 · 14 Dec 2026 · 10:00 AM – 11:30 AM · UMPSA Library Discussion Room 1',
-                date: '14 Dec 2026',
-                time: '10:00 AM – 11:30 AM',
-                venue: 'UMPSA Library Discussion Room 1'
-            },
-            {
-                slot_id: 102,
-                subject_id: 2,
-                label: 'BUM1223 · 15 Dec 2026 · 2:00 PM – 3:00 PM · UMPSA Library Discussion Room 2',
-                date: '15 Dec 2026',
-                time: '2:00 PM – 3:00 PM',
-                venue: 'UMPSA Library Discussion Room 2'
-            },
-            {
-                slot_id: 103,
-                subject_id: 3,
-                label: 'BSP1123 · 16 Dec 2026 · 4:00 PM – 5:00 PM · UMPSA Library Discussion Room 1',
-                date: '16 Dec 2026',
-                time: '4:00 PM – 5:00 PM',
-                venue: 'UMPSA Library Discussion Room 1'
-            }
+            slot_id: 101,
+            subject_id: 1,
+            label: 'BUM1113 · 14 Dec 2026 · 10:00 AM – 11:30 AM · UMPSA Library Discussion Room 1',
+            date: '14 Dec 2026',
+            time: '10:00 AM – 11:30 AM',
+            venue: 'UMPSA Library Discussion Room 1'
+        },
+        {
+            slot_id: 102,
+            subject_id: 2,
+            label: 'BUM1223 · 15 Dec 2026 · 2:00 PM – 3:00 PM · UMPSA Library Discussion Room 2',
+            date: '15 Dec 2026',
+            time: '2:00 PM – 3:00 PM',
+            venue: 'UMPSA Library Discussion Room 2'
+        },
+        {
+            slot_id: 103,
+            subject_id: 3,
+            label: 'BSP1123 · 16 Dec 2026 · 4:00 PM – 5:00 PM · UMPSA Library Discussion Room 1',
+            date: '16 Dec 2026',
+            time: '4:00 PM – 5:00 PM',
+            venue: 'UMPSA Library Discussion Room 1'
+        }
         ];
 
         let currentTab = 'All';
@@ -1058,21 +1077,21 @@ if (isset($conn) && $conn instanceof mysqli) {
                             <div class="tbl-actions">
                                 <button type="button" class="btn ghost sm view-bk-btn" data-id="${b.id}">View Details</button>
                                ${b.st === 'PENDING'
-                                    ? `<button type="button" class="btn ok sm quick-confirm-btn" data-id="${b.id}">Confirm</button>`
-                                    : (b.st === 'CONFIRMED' ? `<span class="status-active"> • Active</span>` : '')}
+                    ? `<button type="button" class="btn ok sm quick-confirm-btn" data-id="${b.id}">Confirm</button>`
+                    : (b.st === 'CONFIRMED' ? `<span class="status-active"> • Active</span>` : '')}
                             </div>
                         </td>
                     </tr>
                 `).join('');
 
             tbody.querySelectorAll('.view-bk-btn').forEach((btn) => {
-                btn.addEventListener('click', function() {
+                btn.addEventListener('click', function () {
                     openPanel(Number(this.dataset.id));
                 });
             });
 
             tbody.querySelectorAll('.quick-confirm-btn').forEach((btn) => {
-                btn.addEventListener('click', function() {
+                btn.addEventListener('click', function () {
                     confirmBooking(Number(this.dataset.id));
                 });
             });
@@ -1106,7 +1125,7 @@ if (isset($conn) && $conn instanceof mysqli) {
                 `).join('');
 
             cancelReqBody.querySelectorAll('.app-cancel-btn').forEach((btn) => {
-                btn.addEventListener('click', async function() {
+                btn.addEventListener('click', async function () {
                     if (!confirm('Approve this cancellation? The slot becomes available again.')) return;
                     const id = Number(this.dataset.id);
                     const item = bookings.find((b) => b.id === id);
@@ -1136,7 +1155,7 @@ if (isset($conn) && $conn instanceof mysqli) {
             });
 
             cancelReqBody.querySelectorAll('.rej-cancel-btn').forEach((btn) => {
-                btn.addEventListener('click', async function() {
+                btn.addEventListener('click', async function () {
                     const id = Number(this.dataset.id);
                     const item = bookings.find((b) => b.id === id);
                     if (!item) return;
@@ -1197,7 +1216,7 @@ if (isset($conn) && $conn instanceof mysqli) {
         }
 
         document.querySelectorAll('#bkTabs button').forEach((btn) => {
-            btn.addEventListener('click', function() {
+            btn.addEventListener('click', function () {
                 currentTab = this.dataset.tab || 'All';
                 document.querySelectorAll('#bkTabs button').forEach((b) => b.classList.toggle('on', b === this));
                 renderTable();
@@ -1235,7 +1254,7 @@ if (isset($conn) && $conn instanceof mysqli) {
             reschedModal.hidden = false;
         });
 
-        reschedForm?.addEventListener('submit', function(e) {
+        reschedForm?.addEventListener('submit', function (e) {
             e.preventDefault();
             const item = bookings.find((b) => b.id === Number(rId.value));
             const slot = freeSlots.find((s) => s.slot_id === Number(rSlot.value));
@@ -1257,7 +1276,7 @@ if (isset($conn) && $conn instanceof mysqli) {
 
         refreshAll();
 
-        (function() {
+        (function () {
             const PER_PAGE = 5;
             let page = 1;
 

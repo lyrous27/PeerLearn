@@ -313,6 +313,27 @@ if ($stmt) {
                 grid-template-columns: 1fr;
             }
         }
+
+        .bk-panel-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .bk-panel-actions .btn.wide {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            box-sizing: border-box;
+        }
+
+        .bk-panel-actions .btn.is-paid {
+            background: #e2e8f0;
+            color: #475569;
+            pointer-events: none;
+        }
     </style>
 </head>
 
@@ -359,14 +380,16 @@ if ($stmt) {
 
                 <span class="chip">Semester
                     <?= htmlspecialchars($studentSem !== '' ? $studentSem : '-', ENT_QUOTES, 'UTF-8') ?> ·
-                    2026/2027</span>
+                    2026/2027
+                </span>
             </div>
 
             <section class="card">
                 <div class="card-h">
                     <div>
                         <small class="eyebrow">STUDENT INFORMATION</small>
-                        <h2><?= htmlspecialchars($studentName !== '' ? $studentName : 'Student', ENT_QUOTES, 'UTF-8') ?>
+                        <h2>
+                            <?= htmlspecialchars($studentName !== '' ? $studentName : 'Student', ENT_QUOTES, 'UTF-8') ?>
                         </h2>
                     </div>
                 </div>
@@ -566,6 +589,8 @@ if ($stmt) {
                                         $statusUpper = strtoupper($statusRaw);
                                         $statusLabel = ucfirst(strtolower($statusRaw));
 
+                                        $payStatusRaw = strtoupper(trim((string) ($b['payment_status'] ?? 'UNPAID')));
+
                                         $tagClass = 'amber';
                                         if ($statusUpper === 'CONFIRMED') {
                                             $tagClass = 'green';
@@ -586,6 +611,7 @@ if ($stmt) {
                                             data-date="<?= htmlspecialchars($dataDate, ENT_QUOTES, 'UTF-8') ?>"
                                             data-time="<?= htmlspecialchars($dataTime, ENT_QUOTES, 'UTF-8') ?>"
                                             data-status="<?= htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-payment-status="<?= htmlspecialchars($payStatusRaw, ENT_QUOTES, 'UTF-8') ?>"
                                             data-tutor="<?= htmlspecialchars(trim((string) ($b['tutor_name'] ?? 'Assigned Tutor')), ENT_QUOTES, 'UTF-8') ?>"
                                             data-venue="<?= htmlspecialchars(trim((string) ($b['venue'] ?? '-')), ENT_QUOTES, 'UTF-8') ?>"
                                             data-rate="<?= htmlspecialchars(trim((string) ($b['tutor_rate'] ?? '')), ENT_QUOTES, 'UTF-8') ?>"
@@ -619,17 +645,28 @@ if ($stmt) {
                         </table>
                     </div>
 
-                    <div class="bk-footer">
-                        <span id="pagerInfo">Showing 0-0 of 0</span>
-                        <div class="bk-pagination" id="pagerBtns"></div>
+                    <div class="bk-table-footer" id="bookingsPager">
+                        <span class="bk-pager-info" id="bookingsPagerInfo">Showing 1–1 of 1</span>
+                        <div class="bk-pager-btns" id="bookingsPagerBtns"></div>
                     </div>
                 </section>
 
                 <section class="card" id="printDetailsCard">
                     <div class="card-h">
-                        <div>
-                            <small class="eyebrow">SELECTED RECORD</small>
-                            <h2>Booking Details Panel</h2>
+                        <div class="bd-head-left">
+                            <div class="bd-head-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" width="19" height="19">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                    <polyline points="14 2 14 8 20 8" />
+                                    <line x1="8" y1="13" x2="16" y2="13" />
+                                    <line x1="8" y1="17" x2="13" y2="17" />
+                                </svg>
+                            </div>
+                            <div>
+                                <small class="eyebrow">SELECTED RECORD</small>
+                                <h2>Booking Details Panel</h2>
+                            </div>
                         </div>
 
                         <span class="tag" id="dStatus">-</span>
@@ -666,13 +703,6 @@ if ($stmt) {
                         </li>
                     </ul>
 
-                    <div class="steps" id="life">
-                        <span>Request submitted</span>
-                        <span>Tutor review</span>
-                        <span>Booking confirmed</span>
-                        <span>Session completed</span>
-                    </div>
-
                     <div class="notice">
                         <b>🕒 Cancellation Policy Notice</b><br>
                         Cancellation requests must be submitted at least 2 days before the session and are subject to
@@ -683,14 +713,20 @@ if ($stmt) {
                         ✕ Request Cancellation
                     </button>
 
-                    <div class="grid c2">
-                        <button type="button" class="btn ghost" id="downloadSlipBtn">
-                            Download Slip
-                        </button>
+                    <div class="bk-panel-actions">
+                        <a href="payment.php" class="btn primary wide" id="payNowLink">
+                            Pay Now
+                        </a>
 
-                        <button type="button" class="btn ghost" onclick="window.print()">
-                            Print Details
-                        </button>
+                        <div class="grid c2">
+                            <button type="button" class="btn ghost" id="downloadSlipBtn">
+                                Download Slip
+                            </button>
+
+                            <button type="button" class="btn ghost" onclick="window.print()">
+                                Print Details
+                            </button>
+                        </div>
                     </div>
                 </section>
             </div>
@@ -736,6 +772,7 @@ if ($stmt) {
 
             /* Keep action buttons hidden when printing */
             #printDetailsCard #cancel,
+            #printDetailsCard .bk-panel-actions,
             #printDetailsCard .grid.c2,
             #printDetailsCard button {
                 display: none !important;
@@ -826,6 +863,7 @@ if ($stmt) {
             const dTutor = document.getElementById("dTutor");
             const dVen = document.getElementById("dVen");
             const dRate = document.getElementById("dRate");
+            const payNowLink = document.getElementById("payNowLink");
 
             const rows = tbody ? Array.from(tbody.querySelectorAll("tr[data-id]")) : [];
             const emptyRow = tbody ? tbody.querySelector("tr.empty-row") : null;
@@ -893,6 +931,38 @@ if ($stmt) {
                     cancelBtn.disabled = locked;
                     cancelBtn.dataset.bookingId = String(bookingId);
                     cancelBtn.textContent = rawStatus === "CANCEL_REQUESTED" ? "Cancellation Pending" : "✕ Request Cancellation";
+                }
+
+                // Sync Pay Now link with draft booking params (works even before payment.php DB wiring)
+                const payStatus = (row.dataset.paymentStatus || "UNPAID").toUpperCase();
+                const isPaid = payStatus === "PAID";
+                const isCancelled = rawStatus === "CANCELLED";
+
+                if (payNowLink) {
+                    const params = new URLSearchParams({
+                        booking_id: String(bookingId),
+                        ref: (row.dataset.id || "").trim(),
+                        code: (row.dataset.code || "").trim(),
+                        course: (row.dataset.course || "").trim(),
+                        tutor: (row.dataset.tutor || "").trim(),
+                        date: (row.dataset.date || "").trim(),
+                        time: (row.dataset.time || "").trim(),
+                        venue: (row.dataset.venue || "").trim(),
+                        amount: mins > 0 && validRate > 0 ? total.toFixed(2) : "0.00"
+                    });
+
+                    payNowLink.href = `payment.php?${params.toString()}`;
+                    if (isPaid) {
+                        payNowLink.textContent = "Paid";
+                    } else if (isCancelled) {
+                        payNowLink.textContent = "Booking Cancelled";
+                    } else {
+                        payNowLink.textContent = mins > 0 && validRate > 0 ? `Pay Now · RM ${total.toFixed(2)}` : "Pay Now";
+                    }
+
+                    const disabledState = isPaid || isCancelled;
+                    payNowLink.classList.toggle("is-paid", disabledState);
+                    payNowLink.setAttribute("aria-disabled", disabledState ? "true" : "false");
                 }
             }
 
