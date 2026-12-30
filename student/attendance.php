@@ -106,17 +106,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_action'])) {
         exit;
     }
 
-    $nextStatus = $action === 'check_in' ? 'CHECKED_IN' : 'CHECKED_OUT';
-    $stmt = $conn->prepare(
-        "UPDATE booking_attendance
-         SET attendance_status = ?
-         WHERE booking_id = ? AND student_id = ?"
-    );
+    $isCheckIn  = ($action === 'check_in');
+    $nextStatus = $isCheckIn ? 'CHECKED_IN' : 'CHECKED_OUT';
+
+    $sql = $isCheckIn
+        ? "UPDATE booking_attendance
+       SET attendance_status = ?,
+           checked_in_at = COALESCE(checked_in_at, NOW())
+       WHERE booking_id = ? AND student_id = ?"
+        : "UPDATE booking_attendance
+       SET attendance_status = ?,
+           checked_in_at = COALESCE(checked_in_at, NOW()),
+           checked_out_at = COALESCE(checked_out_at, NOW())
+       WHERE booking_id = ? AND student_id = ?";
+
+    $stmt = $conn->prepare($sql);
     if (!$stmt) {
         http_response_code(500);
         echo json_encode(['ok' => false, 'error' => 'Database prepare failed.']);
         exit;
     }
+
     $stmt->bind_param('sii', $nextStatus, $bookingId, $studentId);
     $ok = $stmt->execute();
     $stmt->close();
@@ -999,7 +1009,7 @@ if ($stmt = $conn->prepare($histSql)) {
                                         $startRaw = (string) ($row['time'] ?? $row['start_time'] ?? '00:00:00');
                                         $sessionTs = $dateRaw !== '' ? strtotime(trim("$dateRaw $startRaw")) : false;
                                         $isPastDue = $sessionTs && (time() > ($sessionTs + 1800)); // 30-min grace after start
-                                
+
                                         if ($statusUpper === 'CHECKED_OUT' || $statusUpper === 'VERIFIED' || $statusUpper === 'PRESENT') {
                                             $badgeClass = 'tag green';
                                             $badgeText = 'Checked Out · Verified';
@@ -1325,7 +1335,7 @@ if ($stmt = $conn->prepare($histSql)) {
 
     <script src="../assets/js/student.js"></script>
     <script>
-        (function () {
+        (function() {
             document.querySelectorAll('.modal-backdrop, .backdrop').forEach((el) => {
                 if (!el.classList.contains('is-open')) {
                     el.style.pointerEvents = 'none';
