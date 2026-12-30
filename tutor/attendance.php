@@ -83,6 +83,11 @@ foreach (['ATTENDANCE', 'SESSION_ATTENDANCE', 'BOOKING_ATTENDANCE'] as $tbl) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $attendanceTable !== null) {
     $recordId = (int) ($_POST['record_id'] ?? 0);
     $verifyAction = (string) ($_POST['verify_action'] ?? '');
+    $recordId = (int) ($_POST['record_id'] ?? $_POST['record_id'] ?? 0);
+    $verifyAction = (string) ($_POST['verify_action'] ?? '');
+    if ($verifyAction === '' && !empty($_POST['apply_verification'])) {
+        $verifyAction = 'complete_session';
+    }
 
     // Batch save from the "Save Attendance by Date" modal
     if (isset($_POST['save_attendance']) && !empty($_POST['attendance']) && is_array($_POST['attendance'])) {
@@ -144,7 +149,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $attendanceTable !== null) {
                        INNER JOIN subject_timeslots s ON s.slot_id = ba.slot_id
                        SET ba.attendance_status = 'VERIFIED',
                            ba.booking_status = 'COMPLETED',
-                           ba.checked_in_at = COALESCE(ba.checked_in_at, TIMESTAMP(s.date, s.time)),
+                           ba.checked_in_at = COALESCE(ba.checked_in_at, NOW()),
                            ba.checked_out_at = COALESCE(ba.checked_out_at, NOW())
                        WHERE ba.booking_id = ? AND s.tutor_id = ?";
             if ($updStmt = $conn->prepare($sqlUpd)) {
@@ -288,6 +293,36 @@ if ($conn instanceof mysqli) {
         }
         $stmt->close();
     }
+
+    $paymentsByBooking = [];
+    $paymentTableExists = false;
+    $pCheck = $conn->query("SHOW TABLES LIKE 'payments'");
+    if ($pCheck && $pCheck->num_rows > 0) {
+        $paymentTableExists = true;
+        $pCheck->free();
+    }
+
+    if ($paymentTableExists) {
+        $pRes = $conn->query("
+        SELECT booking_id, student_id, payment_code, amount, status, method, receipt_path, created_at
+        FROM payments
+        WHERE booking_id > 0
+        ORDER BY payment_id ASC
+    ");
+        if ($pRes) {
+            while ($pRow = $pRes->fetch_assoc()) {
+                $paymentsByBooking[(int)$pRow['booking_id']] = [
+                    'receipt_no'     => $pRow['payment_code'],
+                    'amount'         => $pRow['amount'],
+                    'payment_status' => $pRow['status'],
+                    'method'         => $pRow['method'],
+                    'receipt_path'   => $pRow['receipt_path'],
+                    'paid_at'        => $pRow['created_at'],
+                ];
+            }
+            $pRes->free();
+        }
+    }
 }
 
 $totalSessions   = count($records);
@@ -296,6 +331,17 @@ $checkedOutCount = count(array_filter($records, static fn($r) => ($r['status'] ?
 $incompleteCount = count(array_filter($records, static fn($r) => ($r['status'] ?? '') === 'Incomplete'));
 
 $selectedId = isset($_GET['id']) ? (int) $_GET['id'] : (int) ($records[0]['id'] ?? 0);
+foreach ($records as &$rec) {
+    $pay = $paymentsByBooking[(int)$rec['id']] ?? null;
+    $rec['payment_status']  = strtoupper(trim((string)($pay['payment_status'] ?? 'UNPAID'))) ?: 'UNPAID';
+    $rec['receipt_no']      = trim((string)($pay['receipt_no'] ?? ''));
+    $rec['amount_paid']     = isset($pay['amount']) ? number_format((float)$pay['amount'], 2, '.', '') : '0.00';
+    $rec['paid_at']         = $pay['paid_at'] ?? null;
+    $rec['payment_method']  = trim((string)($pay['method'] ?? ''));
+    $rec['transaction_ref'] = trim((string)($pay['receipt_no'] ?? ''));
+    $rec['receipt_path'] = trim((string)($pay['receipt_path'] ?? ''));
+}
+unset($rec);
 $selectedRecord = $records[0] ?? [
     'id'             => 0,
     'student_name'   => 'No session selected',
@@ -1258,8 +1304,8 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                                             <b><?= htmlspecialchars($rec['date_label']) ?></b><br>
                                             <small><?= htmlspecialchars($rec['time_label']) ?></small>
                                         </td>
-                                        <td><?= htmlspecialchars($rec['check_in']) ?></td>
-                                        <td><?= htmlspecialchars($rec['check_out']) ?></td>
+                                        <td><?= htmlspecialchars(!empty($rec['check_in']) ? $rec['check_in'] : '-') ?></td>
+                                        <td><?= htmlspecialchars(!empty($rec['check_out']) ? $rec['check_out'] : '-') ?></td>
                                         <td>
                                             <?php
                                             $attStatus = strtolower(trim((string) ($rec['status'] ?? '')));
@@ -1587,6 +1633,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             const recordsById = {};
             recordsData.forEach((item) => {
                 recordsById[Number(item.id)] = item;
+                window.recordsById = recordsById;
             });
 
             const modal = document.getElementById('saveAttendanceModal');
@@ -1934,23 +1981,37 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                     document.getElementById('verifyRecordId')?.value ||
                     0;
                 const rec = (typeof recordsById !== 'undefined' && recordsById[Number(currentId)]) || {};
-                const amountRaw = rec.amount ?? rec.fee ?? rec.payment_amount ?? null;
-                const amountText = amountRaw !== null && amountRaw !== '' ?
-                    `RM ${Number(amountRaw).toFixed(2)}` :
-                    'RM 0.00';
-                const receiptNo = rec.receipt_no || rec.transaction_ref || `RCPT-${String(rec.id || currentId || 0).padStart(5, '0')}`;
-                const statusText = rec.payment_status || (rec.tutor_verified ? 'Paid' : 'Pending / Unverified');
 
-                document.getElementById('rcptSumStatus').textContent = statusText;
-                document.getElementById('rcptSumNumber').textContent = receiptNo;
-                document.getElementById('rcptSumAmount').textContent = amountText;
+                const amountRaw = rec.amount_paid ?? rec.amount ?? rec.fee ?? rec.payment_amount ?? null;
+                const numericAmount = (amountRaw !== null && amountRaw !== '') ? Number(amountRaw) : 0;
+                const amountText = Number.isFinite(numericAmount) ? `RM ${numericAmount.toFixed(2)}` : 'RM 0.00';
 
-                document.getElementById('rcptNumber').textContent = receiptNo;
-                document.getElementById('rcptStudent').textContent = `${rec.student_name || '-'} (${rec.matric_no || '-'})`;
-                document.getElementById('rcptSession').textContent = `${rec.subject_code || ''} · ${rec.date_label || rec.session_date || ''}`.trim();
-                document.getElementById('rcptMethod').textContent = rec.payment_method || rec.payment_channel || 'Online Banking / FPX';
-                document.getElementById('rcptStatus').textContent = statusText;
-                document.getElementById('rcptAmount').textContent = amountText;
+                const hasReceipt = Boolean(rec.receipt_no || rec.transaction_ref || rec.payment_code);
+                const receiptNo = hasReceipt ?
+                    (rec.receipt_no || rec.transaction_ref || rec.payment_code) :
+                    'No receipt recorded';
+
+                const payStatusUpper = String(rec.payment_status || rec.status || '').trim().toUpperCase();
+                const isPaid = payStatusUpper === 'PAID' || payStatusUpper === 'VERIFIED' || Boolean(rec.tutor_verified);
+                const statusText = isPaid ?
+                    'Paid / Verified' :
+                    (payStatusUpper ? payStatusUpper : 'Pending / Unverified');
+
+                const setText = (id, text) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = text;
+                };
+
+                setText('rcptSumStatus', statusText);
+                setText('rcptSumNumber', receiptNo);
+                setText('rcptSumAmount', amountText);
+
+                setText('rcptNumber', receiptNo);
+                setText('rcptStudent', `${rec.student_name || '-'} (${rec.matric_no || '-'})`);
+                setText('rcptSession', `${rec.subject_code || ''} · ${rec.date_label || rec.session_date || ''}`.trim());
+                setText('rcptMethod', rec.payment_method || rec.payment_channel || (hasReceipt ? 'DuitNow QR' : '-'));
+                setText('rcptStatus', isPaid ? 'Paid' : statusText);
+                setText('rcptAmount', amountText);
             }
 
             function showSummaryStep() {
@@ -1983,7 +2044,28 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             closeReceiptBtn?.addEventListener('click', closeReceiptModal);
             doneReceiptSummaryBtn?.addEventListener('click', closeReceiptModal);
             doneReceiptBtn?.addEventListener('click', closeReceiptModal);
-            printReceiptBtn?.addEventListener('click', () => window.print());
+            printReceiptBtn?.addEventListener('click', () => {
+                const currentId =
+                    (typeof activeRecordId !== 'undefined' && activeRecordId) ||
+                    document.getElementById('verifyRecordId')?.value ||
+                    0;
+                const rec = (window.recordsById && window.recordsById[Number(currentId)]) || {};
+                const path = (rec.receipt_path || '').trim();
+
+                if (!path) {
+                    alert('No uploaded receipt file found for this booking.');
+                    return;
+                }
+
+                const fileUrl = `../${path.replace(/^\/+/, '')}`;
+                const win = window.open(fileUrl, '_blank');
+                if (win) {
+                    win.addEventListener('load', () => {
+                        win.focus();
+                        win.print();
+                    });
+                }
+            });
 
             receiptModal?.addEventListener('click', (e) => {
                 if (e.target === receiptModal) closeReceiptModal();
