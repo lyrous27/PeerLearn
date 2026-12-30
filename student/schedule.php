@@ -170,6 +170,74 @@ foreach ($daysOrder as $dayLabel) {
     <link rel="stylesheet"
         href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
 
+    <style>
+        .subj-slider-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .subj-slider-track {
+            display: flex;
+            gap: 16px;
+            overflow-x: auto;
+            scroll-behavior: smooth;
+            scroll-snap-type: x mandatory;
+            scroll-padding-left: 4px;
+            flex: 1 1 auto;
+            min-width: 0;
+            padding: 4px;
+            scrollbar-width: none;
+            /* Firefox */
+        }
+
+        .subj-slider-track::-webkit-scrollbar {
+            display: none;
+            /* Chrome / Edge / Safari */
+        }
+
+        /* Exactly 3 cards visible per view */
+        .subj-slider-track .pick {
+            flex: 0 0 calc((100% - 32px) / 3);
+            min-width: 0;
+            scroll-snap-align: start;
+            box-sizing: border-box;
+        }
+
+        @media (max-width: 900px) {
+            .subj-slider-track .pick {
+                flex: 0 0 100%;
+            }
+        }
+
+        .subj-arrow {
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            border-radius: 10px;
+            border: 1px solid #d8dee9;
+            background: #fff;
+            color: #1e293b;
+            font-size: 20px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+            transition: background 0.15s ease, opacity 0.15s ease;
+        }
+
+        .subj-arrow:hover:not(:disabled) {
+            background: #f1f5f9;
+        }
+
+        .subj-arrow:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+    </style>
 </head>
 
 <body>
@@ -233,30 +301,36 @@ foreach ($daysOrder as $dayLabel) {
                     </div>
                 </div>
 
-                <div class="grid c3">
-                    <?php if (empty($allSubjects)): ?>
-                        <p>No subjects have available slots right now.</p>
-                    <?php else: ?>
-                        <?php $firstSubj = true; ?>
-                        <?php foreach ($allSubjects as $subj): ?>
-                            <?php
-                            $radioVal = trim(($subj['subject_code'] ?? '') . '.' . ($subj['subject_name'] ?? ''));
-                            $descText = (string) ($subj['description'] ?? '');
-                            ?>
-                            <label class="pick">
-                                <input type="radio" name="subject" data-subject-id="<?= (int) $subj['subject_id'] ?>"
-                                    value="<?= htmlspecialchars($radioVal) ?>" <?= $firstSubj ? 'checked' : '' ?>>
-                                <span>
-                                    <small><?= htmlspecialchars(($subj['subject_code'] ?? '') !== '' ? $subj['subject_code'] : 'SUBJECT') ?></small>
-                                    <b><?= htmlspecialchars($subj['subject_name']) ?></b>
-                                    <?php if ($descText !== ''): ?>
-                                        <small class="subj-desc"><?= htmlspecialchars($descText) ?></small>
-                                    <?php endif; ?>
-                                </span>
-                            </label>
-                            <?php $firstSubj = false; ?>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
+                <div class="subj-slider-wrap">
+                    <button type="button" class="subj-arrow" id="subjPrevBtn" aria-label="Previous subjects">‹</button>
+
+                    <div class="subj-slider-track" id="subjSliderTrack">
+                        <?php if (empty($allSubjects)): ?>
+                            <p>No subjects have available slots right now.</p>
+                        <?php else: ?>
+                            <?php $firstSubj = true; ?>
+                            <?php foreach ($allSubjects as $subj): ?>
+                                <?php
+                                $radioVal = trim(($subj['subject_code'] ?? '') . ' - ' . ($subj['subject_name'] ?? ''));
+                                $descText = (string) ($subj['description'] ?? '');
+                                ?>
+                                <label class="pick">
+                                    <input type="radio" name="subject" data-subject-id="<?= (int) $subj['subject_id'] ?>"
+                                        value="<?= htmlspecialchars($radioVal) ?>" <?= $firstSubj ? 'checked' : '' ?>>
+                                    <span>
+                                        <small><?= htmlspecialchars(($subj['subject_code'] ?? '') !== '' ? $subj['subject_code'] : 'SUBJECT') ?></small>
+                                        <b><?= htmlspecialchars($subj['subject_name']) ?></b>
+                                        <?php if ($descText !== ''): ?>
+                                            <small class="subj-desc"><?= htmlspecialchars($descText) ?></small>
+                                        <?php endif; ?>
+                                    </span>
+                                </label>
+                                <?php $firstSubj = false; ?>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+
+                    <button type="button" class="subj-arrow" id="subjNextBtn" aria-label="Next subjects">›</button>
                 </div>
             </section>
 
@@ -703,6 +777,33 @@ foreach ($daysOrder as $dayLabel) {
 
             document.getElementById('budget')?.addEventListener('input', stUpdateSummary);
             document.getElementById('agree')?.addEventListener('change', stUpdateSummary);
+
+            (function() {
+                const track = document.getElementById('subjSliderTrack');
+                const prevBtn = document.getElementById('subjPrevBtn');
+                const nextBtn = document.getElementById('subjNextBtn');
+                if (!track || !prevBtn || !nextBtn) return;
+
+                function updateArrows() {
+                    prevBtn.disabled = track.scrollLeft <= 2;
+                    nextBtn.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+                }
+
+                function slideByCard(dir) {
+                    const card = track.querySelector('.pick');
+                    const step = card ? card.offsetWidth + 16 : 280;
+                    track.scrollBy({
+                        left: dir * step,
+                        behavior: 'smooth'
+                    });
+                }
+
+                prevBtn.addEventListener('click', () => slideByCard(-1));
+                nextBtn.addEventListener('click', () => slideByCard(1));
+                track.addEventListener('scroll', updateArrows);
+                window.addEventListener('resize', updateArrows);
+                updateArrows();
+            })();
         })();
     </script>
 </body>
