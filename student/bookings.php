@@ -334,6 +334,21 @@ if ($stmt) {
             color: #475569;
             pointer-events: none;
         }
+
+        .bk-table-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 18px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        #bookingsPagerBtns {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
     </style>
 </head>
 
@@ -843,7 +858,8 @@ if ($stmt) {
 
     <script src="../assets/js/student.js?v=2"></script>
 
-    <script>(function () {
+    <script>
+        (function() {
             const bookingsTable = document.getElementById("bookings");
             if (!bookingsTable) return;
 
@@ -937,6 +953,7 @@ if ($stmt) {
                 const payStatus = (row.dataset.paymentStatus || "UNPAID").toUpperCase();
                 const isPaid = payStatus === "PAID";
                 const isCancelled = rawStatus === "CANCELLED";
+                const amountStr = mins > 0 && validRate > 0 ? total.toFixed(2) : "0.00";
 
                 if (payNowLink) {
                     const params = new URLSearchParams({
@@ -948,7 +965,8 @@ if ($stmt) {
                         date: (row.dataset.date || "").trim(),
                         time: (row.dataset.time || "").trim(),
                         venue: (row.dataset.venue || "").trim(),
-                        amount: mins > 0 && validRate > 0 ? total.toFixed(2) : "0.00"
+                        amount: amountStr,
+                        status: payStatus
                     });
 
                     payNowLink.href = `payment.php?${params.toString()}`;
@@ -957,7 +975,7 @@ if ($stmt) {
                     } else if (isCancelled) {
                         payNowLink.textContent = "Booking Cancelled";
                     } else {
-                        payNowLink.textContent = mins > 0 && validRate > 0 ? `Pay Now · RM ${total.toFixed(2)}` : "Pay Now";
+                        payNowLink.textContent = mins > 0 && validRate > 0 ? `Pay Now · RM ${amountStr}` : "Pay Now";
                     }
 
                     const disabledState = isPaid || isCancelled;
@@ -970,7 +988,7 @@ if ($stmt) {
                 const q = searchInput ? searchInput.value.trim().toLowerCase() : "";
                 const subRaw = subjectFilter ? subjectFilter.value.trim().toLowerCase() : "";
 
-                return rows.filter(function (row) {
+                return rows.filter(function(row) {
                     const rowId = (row.dataset.id || "").toLowerCase();
                     const rowCode = (row.dataset.code || "").trim().toLowerCase();
                     const rowCourse = (row.dataset.course || "").trim().toLowerCase();
@@ -988,13 +1006,15 @@ if ($stmt) {
             const cancelBtn = document.getElementById("cancel");
 
             if (cancelBtn) {
-                cancelBtn.addEventListener("click", function () {
+                cancelBtn.addEventListener("click", function() {
                     if (cancelBtn.disabled) return;
                     const id = Number(cancelBtn.dataset.bookingId || 0);
                     if (!id || typeof window.requestBookingCancellation !== "function") return;
                     window.requestBookingCancellation(id);
                 });
             }
+
+            const pagerBtnsEl = document.getElementById("bookingsPagerBtns") || (typeof pagerBtns !== "undefined" ? pagerBtns : null);
 
             function renderPagination(total, totalPages) {
                 const footer = pagerInfo ? pagerInfo.closest(".bk-footer, .pay-footer") : null;
@@ -1019,15 +1039,15 @@ if ($stmt) {
 
                 if (!pagerBtns) return;
                 pagerBtns.innerHTML = "";
-                if (total === 0 || totalPages <= 1) return;
+                if (total === 0) return;
 
                 const prevBtn = document.createElement("button");
                 prevBtn.type = "button";
                 prevBtn.className = "bk-page-btn";
                 prevBtn.setAttribute("aria-label", "Previous page");
                 prevBtn.disabled = currentPage <= 1;
-                prevBtn.innerHTML = prevSvg;
-                prevBtn.addEventListener("click", function () {
+                prevBtn.innerHTML = "&lsaquo;";
+                prevBtn.addEventListener("click", function() {
                     if (currentPage > 1) {
                         currentPage--;
                         renderTable();
@@ -1040,7 +1060,7 @@ if ($stmt) {
                     btn.type = "button";
                     btn.className = "bk-page-btn" + (i === currentPage ? " active" : "");
                     btn.textContent = String(i);
-                    btn.addEventListener("click", function () {
+                    btn.addEventListener("click", function() {
                         currentPage = i;
                         renderTable();
                     });
@@ -1052,8 +1072,8 @@ if ($stmt) {
                 nextBtn.className = "bk-page-btn";
                 nextBtn.setAttribute("aria-label", "Next page");
                 nextBtn.disabled = currentPage >= totalPages;
-                nextBtn.innerHTML = nextSvg;
-                nextBtn.addEventListener("click", function () {
+                nextBtn.innerHTML = "&rsaquo;";
+                nextBtn.addEventListener("click", function() {
                     if (currentPage < totalPages) {
                         currentPage++;
                         renderTable();
@@ -1068,7 +1088,7 @@ if ($stmt) {
                 const totalPages = Math.max(1, Math.ceil(total / perPage));
                 if (currentPage > totalPages) currentPage = totalPages;
 
-                rows.forEach(function (row) {
+                rows.forEach(function(row) {
                     row.style.display = "none";
                 });
 
@@ -1078,17 +1098,25 @@ if ($stmt) {
 
                 const startIdx = (currentPage - 1) * perPage;
 
-                matched.slice(startIdx, startIdx + perPage).forEach(function (row) {
+                matched.slice(startIdx, startIdx + perPage).forEach(function(row) {
                     row.style.display = "";
                 });
 
+                const pagerInfo = document.getElementById("bookingsPagerInfo");
+                const endIdx = Math.min(startIdx + perPage, total);
+
+                if (pagerInfo) {
+                    pagerInfo.textContent = total === 0 ?
+                        "Showing 0–0 of 0 records" :
+                        `Showing ${startIdx + 1}–${endIdx} of ${total} records`;
+                }
                 renderPagination(total, totalPages);
             }
 
             // Status pills (uses .on class and data-s attribute from bookings.php)
-            pills.forEach(function (pill) {
-                pill.addEventListener("click", function () {
-                    pills.forEach(function (p) {
+            pills.forEach(function(pill) {
+                pill.addEventListener("click", function() {
+                    pills.forEach(function(p) {
                         p.classList.remove("on");
                     });
                     pill.classList.add("on");
@@ -1100,14 +1128,14 @@ if ($stmt) {
 
             // Search & subject dropdown
             if (searchInput) {
-                searchInput.addEventListener("input", function () {
+                searchInput.addEventListener("input", function() {
                     currentPage = 1;
                     renderTable();
                 });
             }
 
             if (subjectFilter) {
-                subjectFilter.addEventListener("change", function () {
+                subjectFilter.addEventListener("change", function() {
                     currentPage = 1;
                     renderTable();
                 });
@@ -1115,7 +1143,7 @@ if ($stmt) {
 
             // Click "View details" button on any row
             if (tbody) {
-                tbody.addEventListener("click", function (e) {
+                tbody.addEventListener("click", function(e) {
                     const btn = e.target.closest(".view");
                     if (!btn) return;
                     showDetails(btn.closest("tr[data-id]"));
@@ -1126,7 +1154,7 @@ if ($stmt) {
             renderTable();
             if (rows.length > 0) showDetails(rows[0]);
 
-            document.addEventListener("click", function (e) {
+            document.addEventListener("click", function(e) {
                 const slipBtn = e.target.closest("#downloadSlipBtn, button");
                 if (!slipBtn) return;
 
