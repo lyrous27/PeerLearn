@@ -341,10 +341,10 @@ $activeSql = "
     INNER JOIN subject_timeslots s ON s.slot_id = ba.slot_id
     LEFT JOIN subject sub ON sub.subject_id = s.subject_id
     LEFT JOIN user_profiles up ON up.user_id = s.tutor_id
-    WHERE ba.student_id = ?
+   WHERE ba.student_id = ?
       AND (
-        s.date = CURDATE()
-        OR ba.booking_status IN ('CONFIRMED', 'CANCEL_REQUESTED')
+        (s.date = CURDATE() AND COALESCE(ba.attendance_status, '') NOT IN ('CHECKED_OUT', 'VERIFIED', 'COMPLETED'))
+        OR (s.date > CURDATE() AND ba.booking_status IN ('CONFIRMED', 'CANCEL_REQUESTED'))
       )
     ORDER BY
       CASE
@@ -384,6 +384,7 @@ if (!empty($studentId) && ($stmtSem = $conn->prepare("SELECT semester FROM user_
 $historyRows = [];
 $histSql = "
     SELECT ba.booking_id, ba.attendance_status,
+           ba.checked_in_at, ba.checked_out_at,
            s.date, s.time, s.end_time,
            sub.subject_code, sub.subject_name
     FROM booking_attendance ba
@@ -1008,6 +1009,8 @@ if ($stmt = $conn->prepare($histSql)) {
                                         $dateRaw = (string) ($row['date'] ?? $row['slot_date'] ?? $row['session_date'] ?? '');
                                         $startRaw = (string) ($row['time'] ?? $row['start_time'] ?? '00:00:00');
                                         $sessionTs = $dateRaw !== '' ? strtotime(trim("$dateRaw $startRaw")) : false;
+                                        $dateTs = $dateRaw !== '' ? strtotime($dateRaw) : false;
+                                        $dateText = $dateTs !== false ? date('d M Y', $dateTs) : '-';
                                         $isPastDue = $sessionTs && (time() > ($sessionTs + 1800)); // 30-min grace after start
 
                                         if ($statusUpper === 'CHECKED_OUT' || $statusUpper === 'VERIFIED' || $statusUpper === 'PRESENT') {
@@ -1023,12 +1026,20 @@ if ($stmt = $conn->prepare($histSql)) {
                                             $badgeClass = 'tag';
                                             $badgeText = 'PENDING';
                                         }
+                                        $inRaw  = (string) ($row['checked_in_at'] ?? $row['check_in_at'] ?? '');
+                                        $outRaw = (string) ($row['checked_out_at'] ?? $row['check_out_at'] ?? '');
 
-                                        $dateText = $dateRaw !== '' ? date('d M Y', strtotime($dateRaw)) : '-';
-                                        $checkInText = (in_array($statusUpper, ['CHECKED_IN', 'CHECKED_OUT', 'VERIFIED', 'PRESENT'], true) && !empty($row['time']))
-                                            ? date('g:i A', strtotime((string) $row['time'])) : '-';
-                                        $checkOutText = (in_array($statusUpper, ['CHECKED_OUT', 'VERIFIED'], true) && !empty($row['end_time']))
-                                            ? date('g:i A', strtotime((string) $row['end_time'])) : '-';
+                                        $checkInText = $inRaw !== ''
+                                            ? date('g:i A', strtotime($inRaw))
+                                            : ((in_array($statusUpper, ['CHECKED_IN', 'CHECKED_OUT', 'VERIFIED', 'PRESENT'], true) && !empty($row['time']))
+                                                ? date('g:i A', strtotime((string) $row['time']))
+                                                : '-');
+
+                                        $checkOutText = $outRaw !== ''
+                                            ? date('g:i A', strtotime($outRaw))
+                                            : ((in_array($statusUpper, ['CHECKED_OUT', 'VERIFIED'], true) && !empty($row['end_time']))
+                                                ? date('g:i A', strtotime((string) $row['end_time']))
+                                                : '-');
                                         ?>
                                         <tr>
                                             <td><?= htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8') ?></td>
