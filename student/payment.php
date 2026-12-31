@@ -65,6 +65,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_submit_payment']
     $paymentCode = 'PAY-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
     $status      = 'Paid';
 
+    if ($receiptPath === null) {
+        $uploadDir = __DIR__ . '/../uploads/receipts';
+        if (is_dir($uploadDir) || mkdir($uploadDir, 0775, true)) {
+            $fileName = 'rcpt_' . $userId . '_' . time() . '_' . bin2hex(random_bytes(3)) . '.html';
+            $content = '<!doctype html><html><body>'
+                . '<h2>PeerLearn Payment Receipt</h2>'
+                . '<p>Code: ' . htmlspecialchars($paymentCode) . '</p>'
+                . '<p>Booking ID: ' . (int)$bookingId . '</p>'
+                . '<p>Amount: RM ' . number_format($amount, 2) . '</p>'
+                . '<p>Method: ' . htmlspecialchars($method) . '</p>'
+                . '<p>Status: ' . htmlspecialchars($status) . '</p>'
+                . '</body></html>';
+            if (file_put_contents($uploadDir . '/' . $fileName, $content) !== false) {
+                $receiptPath = 'uploads/receipts/' . $fileName;
+            }
+        }
+    }
+
     $hasReceiptCol = false;
     $colChk = $conn->query("SHOW COLUMNS FROM `payments` LIKE 'receipt_path'");
     if ($colChk && $colChk->num_rows > 0) {
@@ -102,10 +120,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_submit_payment']
     $stmt->close();
 
     if ($bookingId > 0) {
-        if ($updBa = $conn->prepare("UPDATE booking_attendance SET payment_status = 'PAID' WHERE booking_id = ? AND student_id = ?")) {
-            $updBa->bind_param('ii', $bookingId, $userId);
-            $updBa->execute();
-            $updBa->close();
+        $updAtt = $conn->prepare(
+            "UPDATE booking_attendance SET payment_status = 'PAID' WHERE booking_id = ?"
+        );
+        if ($updAtt) {
+            $updAtt->bind_param('i', $bookingId);
+            $updAtt->execute();
+            $updAtt->close();
         }
     }
 
@@ -796,20 +817,18 @@ if ($pendingRow !== null) {
                                 <small class="eyebrow"><?= htmlspecialchars($bCode) ?></small>
                             </div>
                             <h2><?= htmlspecialchars($subjText) ?></h2>
-                            <p><?= htmlspecialchars($dateLabel) ?>   <b>·</b>   Tutor: <?= htmlspecialchars($tutor) ?></p>
+                            <p>◷ &nbsp; <?= htmlspecialchars($dateLabel) ?> &nbsp;&nbsp; ♙ &nbsp; Tutor: <?= htmlspecialchars($tutor) ?>
+                            </p>
                         </div>
                     </div>
                     <div class="pay-pending-right">
                         <div>
                             <small>Amount due</small>
-                            <strong><?= htmlspecialchars($amtFmt) ?></strong>
+                            <strong> <?= htmlspecialchars($amtFmt) ?></strong>
                         </div>
-                        <button type="button" class="btn open-pay-modal"
-                            data-pay-id="<?= htmlspecialchars($pCode) ?>"
-                            data-booking="<?= htmlspecialchars($bCode) ?>"
-                            data-subject="<?= htmlspecialchars($subjText) ?>"
-                            data-tutor="<?= htmlspecialchars($tutor) ?>"
-                            data-amount="<?= htmlspecialchars($amtFmt) ?>">Pay Now ›</button>
+                        <button type="button" class="btn open-pay-modal" data-pay-id="<?= htmlspecialchars($pCode) ?>" data-booking="<?= htmlspecialchars($pCode) ?>"
+                            data-subject="<?= htmlspecialchars($subjText) ?>" data-tutor=<?= htmlspecialchars($tutor) ?>
+                            data-amount=" <?= htmlspecialchars($amtFmt) ?>">Pay Now &nbsp; ›</button>
                     </div>
                 </section>
             <?php endif; ?>
@@ -846,62 +865,63 @@ if ($pendingRow !== null) {
                         <tbody id="paymentTableBody">
                             <?php foreach ($historyRows as $r): ?>
                                 <?php
-                                $statusLower = strtolower((string) ($r['status'] ?? 'pending'));
-                                $isPaid      = $statusLower === 'paid';
-                                $pCode       = (string) ($r['payment_code'] ?? '');
-                                $bCode       = (string) ($r['booking_code'] ?? '');
+                                $statusLower = strtolower(trim((string)($r['status'] ?? 'pending')));
+                                $isPaid      = ($statusLower === 'paid');
+                                $pCode       = (string)($r['payment_code'] ?? '');
+                                $bCode       = (string)($r['booking_code'] ?? '');
                                 if ($bCode === '' && !empty($r['booking_id'])) {
-                                    $bCode = 'BK-' . (int) $r['booking_id'];
-                                }
-                                $subjCode    = trim((string) ($r['subject_code'] ?? ''));
-                                $subjName    = trim((string) ($r['subject_name'] ?? ''));
-                                $subjText    = trim($subjCode . ($subjCode !== '' && $subjName !== '' ? ' - ' : '') . $subjName);
-                                if ($subjText === '') {
-                                    $subjText = '—';
+                                    $bCode = 'BK-' . (int)$r['booking_id'];
                                 }
 
-                                $rawDate = trim((string) ($r['session_date'] ?? ''));
-                                $ts      = $rawDate !== '' ? strtotime($rawDate) : false;
-                                $dateText = $ts !== false ? date('d M Y', $ts) : '—';
-                                $timeShort = substr((string) ($r['start_time'] ?? ''), 0, 5);
-                                if ($dateText !== '—' && $timeShort !== '') {
+                                $subjCode = trim((string)($r['subject_code'] ?? ''));
+                                $subjName = trim((string)($r['subject_name'] ?? ''));
+                                $subjText = trim($subjCode . ($subjCode !== '' && $subjName !== '' ? ' - ' : '') . $subjName);
+                                if ($subjText === '') {
+                                    $subjText = '-';
+                                }
+
+                                $rawDate    = trim((string)($r['session_date'] ?? ''));
+                                $ts         = ($rawDate !== '') ? strtotime($rawDate) : false;
+                                $dateText   = ($ts !== false) ? date('d M Y', $ts) : '-';
+                                $timeShort  = substr((string)($r['start_time'] ?? ''), 0, 5);
+                                if ($dateText !== '-' && $timeShort !== '') {
                                     $dateText .= ' · ' . $timeShort;
                                 }
 
-                                $amtFmt      = 'RM ' . number_format((float) ($r['amount'] ?? 0), 2);
-                                $methodText  = (string) ($r['method'] ?? '');
-                                $tutorText   = (string) ($r['tutor_name'] ?? '');
-                                $receiptPath = (string) ($r['receipt_path'] ?? '');
+                                $amtFmt      = 'RM ' . number_format((float)($r['amount'] ?? 0), 2);
+                                $methodText  = trim((string)($r['method'] ?? ''));
+                                $tutorText   = trim((string)($r['tutor_name'] ?? ''));
+                                $receiptPath = trim((string)($r['receipt_path'] ?? ''));
                                 ?>
-                                <tr data-status="<?= htmlspecialchars($statusLower) ?>" data-pay-id="<?= htmlspecialchars($pCode) ?>">
-                                    <td><b><?= htmlspecialchars($pCode) ?></b></td>
-                                    <td><?= htmlspecialchars($bCode !== '' ? $bCode : '—') ?></td>
-                                    <td><?= htmlspecialchars($subjText) ?></td>
-                                    <td><?= htmlspecialchars($dateText) ?></td>
-                                    <td><?= htmlspecialchars($amtFmt) ?></td>
-                                    <td class="col-method"><?= htmlspecialchars($methodText !== '' ? $methodText : '—') ?></td>
+                                <tr data-status="<?= htmlspecialchars($statusLower, ENT_QUOTES, 'UTF-8') ?>" data-pay-id="<?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?>">
+                                    <td><b><?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?></b></td>
+                                    <td><?= htmlspecialchars($bCode !== '' ? $bCode : '-', ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><?= htmlspecialchars($subjText, ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><?= htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><?= htmlspecialchars($amtFmt, ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td class="col-method"><?= htmlspecialchars($methodText !== '' ? $methodText : '-', ENT_QUOTES, 'UTF-8') ?></td>
                                     <td class="col-status">
                                         <?php if ($isPaid): ?>
-                                            <span class="tag green">Paid</span>
+                                            <span class="tag green">● Paid</span>
                                         <?php else: ?>
-                                            <span class="tag amber">Pending</span>
+                                            <span class="tag amber">● Pending</span>
                                         <?php endif; ?>
                                     </td>
                                     <td class="col-action">
                                         <?php if ($isPaid): ?>
                                             <button type="button" class="btn ghost open-receipt-modal"
-                                                data-pay-id="<?= htmlspecialchars($pCode) ?>"
-                                                data-booking="<?= htmlspecialchars($bCode) ?>"
-                                                data-method="<?= htmlspecialchars($methodText) ?>"
-                                                data-amount="<?= htmlspecialchars($amtFmt) ?>"
-                                                data-receipt="<?= htmlspecialchars($receiptPath) ?>">Receipt</button>
+                                                data-pay-id="<?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?>"
+                                                data-booking="<?= htmlspecialchars($bCode, ENT_QUOTES, 'UTF-8') ?>"
+                                                data-method="<?= htmlspecialchars($methodText, ENT_QUOTES, 'UTF-8') ?>"
+                                                data-amount="<?= htmlspecialchars($amtFmt, ENT_QUOTES, 'UTF-8') ?>"
+                                                data-receipt="<?= htmlspecialchars($receiptPath, ENT_QUOTES, 'UTF-8') ?>">Receipt</button>
                                         <?php else: ?>
                                             <button type="button" class="btn ghost open-pay-modal"
-                                                data-pay-id="<?= htmlspecialchars($pCode) ?>"
-                                                data-booking="<?= htmlspecialchars($bCode) ?>"
-                                                data-subject="<?= htmlspecialchars($subjText) ?>"
-                                                data-tutor="<?= htmlspecialchars($tutorText) ?>"
-                                                data-amount="<?= htmlspecialchars($amtFmt) ?>">Pay Now</button>
+                                                data-pay-id="<?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?>"
+                                                data-booking="<?= htmlspecialchars($bCode, ENT_QUOTES, 'UTF-8') ?>"
+                                                data-subject="<?= htmlspecialchars($subjText, ENT_QUOTES, 'UTF-8') ?>"
+                                                data-tutor="<?= htmlspecialchars($tutorText, ENT_QUOTES, 'UTF-8') ?>"
+                                                data-amount="<?= htmlspecialchars($amtFmt, ENT_QUOTES, 'UTF-8') ?>">Pay Now</button>
                                         <?php endif; ?>
                                     </td>
                                 </tr>
@@ -926,46 +946,50 @@ if ($pendingRow !== null) {
         </main>
     </div>
 
-    <!-- Modal Upload Receipt -->
+    <!-- Modal Direct Payment & Auto Receipt -->
     <div id="payModal" class="pay-backdrop" aria-hidden="true">
         <div class="pay-modal" role="dialog" aria-modal="true" aria-labelledby="payModalTitle">
             <div class="pay-modal-h">
                 <div>
-                    <small class="eyebrow" id="payModalMeta">PAY-2026-015 · BK-1048</small>
-                    <h2 id="payModalTitle">Submit Payment Receipt</h2>
+                    <small class="eyebrow" id="payModalMeta"></small>
+                    <h2 id="payModalTitle">Pay &amp; Send Receipt</h2>
                 </div>
                 <button type="button" class="pay-x" id="closePayModal" aria-label="Close">&times;</button>
             </div>
-            <form id="payProofForm" class="pay-modal-b" onsubmit="return false;">
-                <div class="pay-box">
-                    <div><span>Subject</span><strong id="mSubject">—</strong></div>
-                    <div><span>Assigned Tutor</span><strong id="mTutor">—</strong></div>
-                    <div><span>Amount Due</span><strong id="mAmount">—</strong></div>
-                </div>
-                <label>Payment Method
-                    <select id="mMethod" required>
-                        <option value="FPX Online">FPX Online</option>
-                        <option value="DuitNow QR">DuitNow QR</option>
-                        <option value="Bank Transfer">Bank Transfer</option>
-                    </select>
-                </label>
-                <div class="pay-step-row" id="downloadStepBox">
-                    <div>
-                        <b>Step 1: Download Payment Receipt / Slip</b><br>
-                        <small id="downloadHint">Download the receipt first to unlock upload.</small>
+
+            <form id="payReceiptForm" method="POST" action="pay_submit.php">
+                <input type="hidden" name="payment_id" id="payIdInput" value="">
+                <input type="hidden" name="booking_id" id="bookingIdInput" value="">
+                <input type="hidden" name="auto_receipt" value="1">
+
+                <div class="pay-modal-b">
+                    <div class="pay-box">
+                        <div><span>Subject</span><strong id="paySubject">—</strong></div>
+                        <div><span>Assigned Tutor</span><strong id="payTutor">—</strong></div>
+                        <div><span>Amount Due</span><strong id="payAmount">—</strong></div>
                     </div>
-                    <button type="button" class="btn ghost" id="downloadReceiptBtn">Download Receipt</button>
+
+                    <label for="mMethod">Payment Method
+                        <select id="mMethod" name="payment_method" required>
+                            <option value="FPX Online">FPX Online</option>
+                            <option value="DuitNow QR">DuitNow QR</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                        </select>
+                    </label>
+
+                    <div class="pay-auto-box" id="autoReceiptBox">
+                        <b>Automatic Payment &amp; Receipt Delivery</b><br>
+                        <small id="autoReceiptHint">
+                            Once payment succeeds, your receipt will be generated automatically and sent to your tutor
+                            for
+                            verification.
+                        </small>
+                    </div>
                 </div>
-                <label class="drop pay-drop-locked" id="uploadDropLabel" for="mReceiptFile">
-                    <b>Step 2: Upload Receipt File</b><br>
-                    <small>PDF, JPG, or PNG (max 5 MB)</small>
-                    <span class="pay-picked" id="mReceiptFileName">Locked — download receipt first</span>
-                    <input type="file" id="mReceiptFile" accept=".pdf,.jpg,.jpeg,.png" hidden required disabled>
-                </label>
-                <small>Receipt will be sent to your tutor for verification</small>
+
                 <div class="pay-modal-f">
                     <button type="button" class="btn ghost" id="cancelPayModal">Cancel</button>
-                    <button type="submit" class="btn" id="sendReceiptBtn" disabled>Pay &amp; Send Receipt</button>
+                    <button type="submit" class="btn" id="sendReceiptBtn">Pay &amp; Send Receipt</button>
                 </div>
             </form>
         </div>
@@ -976,21 +1000,24 @@ if ($pendingRow !== null) {
         <div class="pay-modal" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle">
             <div class="pay-modal-h">
                 <div>
-                    <small class="eyebrow" id="rMeta">PAY-2026-014 · BK-1042</small>
+                    <small class="eyebrow" id="rMeta"></small>
                     <h2 id="receiptModalTitle">Payment Receipt</h2>
                 </div>
                 <button type="button" class="pay-x" id="closeReceiptModal" aria-label="Close">&times;</button>
             </div>
+
             <div class="pay-modal-b">
                 <div class="pay-box">
+                    <div><span>Receipt No.</span><strong id="rNo">—</strong></div>
                     <div><span>Payment Method</span><strong id="rMethod">—</strong></div>
                     <div><span>Amount Paid</span><strong id="rAmount">—</strong></div>
-                    <div><span>Status</span><strong>Verified / Paid</strong></div>
+                    <div><span>Status</span><strong id="rStatus">Sent to Tutor · Pending Verification</strong></div>
                 </div>
-                <small>Preview resit statik untuk fasa HTML sebelum sambung ke backend.</small>
-                <div class="pay-modal-f">
-                    <button type="button" class="btn" id="doneReceiptModal">Close</button>
-                </div>
+                <small id="rNote">Receipt generated automatically after payment and sent to your tutor.</small>
+            </div>
+
+            <div class="pay-modal-f">
+                <button type="button" class="btn" id="doneReceiptModal">Close</button>
             </div>
         </div>
     </div>
@@ -1005,34 +1032,27 @@ if ($pendingRow !== null) {
         const menuButton = document.querySelector('.menu');
         const sidebar = document.querySelector('.side');
         menuButton?.addEventListener('click', () => {
-            const open = sidebar.classList.toggle('open');
-            menuButton.setAttribute('aria-expanded', String(open));
+            const open = sidebar?.classList.toggle('open');
+            menuButton.setAttribute('aria-expanded', String(Boolean(open)));
         });
 
         const payModal = document.getElementById('payModal');
         const receiptModal = document.getElementById('receiptModal');
-        const payForm = document.getElementById('payProofForm');
-        const fileInput = document.getElementById('mReceiptFile');
-        const fileNameEl = document.getElementById('mReceiptFileName');
-        const downloadBtn = document.getElementById('downloadReceiptBtn');
-        const downloadStepBox = document.getElementById('downloadStepBox');
-        const downloadHint = document.getElementById('downloadHint');
-        const uploadDropLabel = document.getElementById('uploadDropLabel');
+        const payForm = document.getElementById('payReceiptForm');
         const sendReceiptBtn = document.getElementById('sendReceiptBtn');
         const payToast = document.getElementById('payToast');
         const payToastMsg = document.getElementById('payToastMsg');
 
-        let activePayId = '',
-            activeBooking = '',
-            activeAmount = '',
-            activeSubject = '',
-            activeTutor = '';
-        let receiptDownloaded = false;
+        let activePayId = '';
+        let activeBooking = '';
+        let activeAmount = '';
+        let activeSubject = '';
+        let activeTutor = '';
         let toastTimer = null;
 
         function showToast(message = 'Payment successfully.') {
-            if (!payToast || !payToastMsg) return;
-            payToastMsg.textContent = message;
+            if (!payToast) return;
+            if (payToastMsg) payToastMsg.textContent = message;
             payToast.classList.add('show');
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => payToast.classList.remove('show'), 4000);
@@ -1041,25 +1061,6 @@ if ($pendingRow !== null) {
         document.getElementById('closePayToast')?.addEventListener('click', () => {
             payToast?.classList.remove('show');
         });
-
-        function setUploadUnlocked(unlocked) {
-            receiptDownloaded = unlocked;
-            if (fileInput) fileInput.disabled = !unlocked;
-            if (sendReceiptBtn) sendReceiptBtn.disabled = !unlocked;
-            if (uploadDropLabel) {
-                uploadDropLabel.classList.toggle('pay-drop-locked', !unlocked);
-                uploadDropLabel.style.cursor = unlocked ? 'pointer' : 'not-allowed';
-            }
-            if (downloadStepBox) downloadStepBox.classList.toggle('done', unlocked);
-            if (downloadHint) {
-                downloadHint.textContent = unlocked ?
-                    'Receipt downloaded. You can now upload your receipt file.' :
-                    'Download the receipt first to unlock upload.';
-            }
-            if (fileNameEl && !unlocked) {
-                fileNameEl.textContent = 'Locked — download receipt first';
-            }
-        }
 
         function openModal(modal) {
             if (!modal) return;
@@ -1075,23 +1076,86 @@ if ($pendingRow !== null) {
             });
         }
 
+        function fillReceiptModal({
+            payId,
+            booking,
+            receiptNo,
+            method,
+            amount,
+            status,
+            receiptPath
+        }) {
+            const rMeta = document.getElementById('rMeta');
+            const rNo = document.getElementById('rNo');
+            const rMethod = document.getElementById('rMethod');
+            const rAmount = document.getElementById('rAmount');
+            const rStatus = document.getElementById('rStatus');
+            const rImg = document.getElementById('rReceiptImg');
+
+            if (rMeta) rMeta.textContent = `${payId || ''} · ${booking || ''}`;
+            if (rNo) rNo.textContent = receiptNo || `RCP-${Date.now().toString().slice(-6)}`;
+            if (rMethod) rMethod.textContent = method || '-';
+            if (rAmount) rAmount.textContent = amount || '-';
+            if (rStatus) rStatus.textContent = status || 'Sent to Tutor · Pending Verification';
+
+            if (rImg) {
+                const cleanPath = (receiptPath || '').trim().replace(/^\/+/, '');
+                rImg.src = cleanPath ? `../${cleanPath}` : '';
+                rImg.style.display = cleanPath ? 'block' : 'none';
+            }
+        }
+
+        function parseAmount(text) {
+            const num = parseFloat(String(text || '').replace(/[^0-9.]/g, ''));
+            return Number.isFinite(num) ? num : 0;
+        }
+
+        function syncTotalsAndBanner() {
+            const rows = Array.from(document.querySelectorAll('#paymentTableBody tr'));
+            const paidRows = rows.filter((r) => r.dataset.status === 'paid');
+            const pendingRows = rows.filter((r) => r.dataset.status === 'pending');
+
+            const paidTotal = paidRows.reduce((sum, r) => sum + parseAmount(r.children[4]?.textContent), 0);
+            const pendingTotal = pendingRows.reduce((sum, r) => sum + parseAmount(r.children[4]?.textContent), 0);
+
+            const kpiTotalPaid = document.getElementById('kpiTotalPaid');
+            const kpiPaidCount = document.getElementById('kpiPaidCount');
+            const kpiPendingAmt = document.getElementById('kpiPendingAmt');
+            const kpiPendingCount = document.getElementById('kpiPendingCount');
+
+            if (kpiTotalPaid) kpiTotalPaid.textContent = `RM ${paidTotal.toFixed(2)}`;
+            if (kpiPaidCount) kpiPaidCount.textContent = `${paidRows.length} paid payments`;
+            if (kpiPendingAmt) kpiPendingAmt.textContent = `RM ${pendingTotal.toFixed(2)}`;
+            if (kpiPendingCount) kpiPendingCount.textContent = `${pendingRows.length} awaiting payment`;
+
+            const banner = document.getElementById('pendingPaymentBanner');
+            if (banner) banner.style.display = pendingRows.length === 0 ? 'none' : '';
+        }
+
         document.addEventListener('click', (e) => {
             const openPay = e.target.closest('.open-pay-modal');
             if (openPay) {
                 e.preventDefault();
                 activePayId = openPay.dataset.payId || '';
                 activeBooking = openPay.dataset.booking || '';
-                activeAmount = openPay.dataset.amount || '';
+                activeAmount = openPay.dataset.amount || '—';
                 activeSubject = openPay.dataset.subject || '—';
                 activeTutor = openPay.dataset.tutor || '—';
 
-                document.getElementById('payModalMeta').textContent = `${activePayId} · ${activeBooking}`;
-                document.getElementById('mSubject').textContent = activeSubject;
-                document.getElementById('mTutor').textContent = activeTutor;
-                document.getElementById('mAmount').textContent = activeAmount || '—';
+                const metaEl = document.getElementById('payModalMeta');
+                const subjEl = document.getElementById('paySubject');
+                const tutorEl = document.getElementById('payTutor');
+                const amtEl = document.getElementById('payAmount');
+                const payIdInput = document.getElementById('payIdInput');
+                const bookingIdInput = document.getElementById('bookingIdInput');
 
-                if (fileInput) fileInput.value = '';
-                setUploadUnlocked(false);
+                if (metaEl) metaEl.textContent = `${activePayId} · ${activeBooking}`;
+                if (subjEl) subjEl.textContent = activeSubject;
+                if (tutorEl) tutorEl.textContent = activeTutor;
+                if (amtEl) amtEl.textContent = activeAmount;
+                if (payIdInput) payIdInput.value = activePayId;
+                if (bookingIdInput) bookingIdInput.value = activeBooking;
+
                 openModal(payModal);
                 return;
             }
@@ -1099,39 +1163,17 @@ if ($pendingRow !== null) {
             const openRcpt = e.target.closest('.open-receipt-modal');
             if (openRcpt) {
                 e.preventDefault();
-                document.getElementById('rMeta').textContent = `${openRcpt.dataset.payId || ''} · ${openRcpt.dataset.booking || ''}`;
-                document.getElementById('rMethod').textContent = openRcpt.dataset.method || '—';
-                document.getElementById('rAmount').textContent = openRcpt.dataset.amount || '—';
+                fillReceiptModal({
+                    payId: openRcpt.dataset.payId || '',
+                    booking: openRcpt.dataset.booking || '',
+                    receiptNo: openRcpt.dataset.receiptNo || openRcpt.dataset.receipt || `RCP-${openRcpt.dataset.payId || ''}`,
+                    method: openRcpt.dataset.method || '-',
+                    amount: openRcpt.dataset.amount || '-',
+                    status: 'Paid · Receipt Sent to Tutor',
+                    receiptPath: openRcpt.dataset.receipt || ''
+                });
                 openModal(receiptModal);
             }
-        });
-
-        downloadBtn?.addEventListener('click', () => {
-            const method = document.getElementById('mMethod')?.value || 'FPX Online';
-            const content = [
-                'PeerLearn | UMPSA - Payment Slip',
-                `Payment ID : ${activePayId}`,
-                `Booking Ref: ${activeBooking}`,
-                `Subject    : ${activeSubject}`,
-                `Tutor      : ${activeTutor}`,
-                `Amount Due : ${activeAmount}`,
-                `Method     : ${method}`
-            ].join('\n');
-
-            const blob = new Blob([content], {
-                type: 'text/plain;charset=utf-8'
-            });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `Receipt-${activePayId || 'payment'}.txt`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            URL.revokeObjectURL(url);
-
-            setUploadUnlocked(true);
-            if (fileNameEl) fileNameEl.textContent = 'No file selected';
         });
 
         document.getElementById('closePayModal')?.addEventListener('click', closeModals);
@@ -1153,56 +1195,83 @@ if ($pendingRow !== null) {
             }
         });
 
-        fileInput?.addEventListener('change', () => {
-            fileNameEl.textContent = fileInput.files?.[0]?.name || 'No file selected';
-        });
-
         payForm?.addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (!receiptDownloaded) {
-                showToast('Please download the receipt first before uploading.');
-                return;
-            }
-            if (!fileInput?.files?.length) {
-                showToast('Please select a receipt file to upload.');
-                return;
-            }
+            if (!sendReceiptBtn) return;
 
             const method = document.getElementById('mMethod')?.value || 'FPX Online';
-            const fd = new FormData();
-            fd.append('ajax_submit_payment', '1');
-            fd.append('payment_code', activePayId);
-            fd.append('booking_code', activeBooking);
-            fd.append('booking_id', new URLSearchParams(window.location.search).get('booking_id') || '0');
-            const urlAmount = new URLSearchParams(window.location.search).get('amount') || '';
-            const modalAmountText = document.getElementById('mAmount')?.textContent || payModal?.textContent || '';
-            const parsedModalAmount = (modalAmountText.match(/RM\s*([0-9]+(?:\.[0-9]{1,2})?)/i) || [])[1] || '';
-            const submitAmount = (typeof activeAmount !== 'undefined' && Number(activeAmount) > 0) ?
-                String(activeAmount) :
-                (urlAmount || parsedModalAmount);
-            fd.append('amount', submitAmount);
-            fd.append('method', method);
-            fd.append('receipt', fileInput.files[0]);
+            const oldText = sendReceiptBtn.textContent;
+            sendReceiptBtn.disabled = true;
+            sendReceiptBtn.textContent = 'Processing...';
 
-            if (sendReceiptBtn) sendReceiptBtn.disabled = true;
+            let receiptNo = `RCP-${Date.now().toString().slice(-6)}`;
+            let statusText = 'Sent to Tutor · Pending Verification';
+
+            let paidOk = false;
+
             try {
-                const res = await fetch(window.location.href, {
+                const fd = new FormData(payForm);
+                fd.set('ajax_submit_payment', '1');
+                fd.set('booking_id', String(bookingIdInput?.value || activeBooking || '').replace(/\D+/g, ''));
+                fd.set('amount', String(parseAmount(activeAmount || document.getElementById('payAmount')?.textContent || '0')));
+                fd.set('method', method);
+
+                const res = await fetch('payment.php', {
                     method: 'POST',
-                    body: fd
+                    body: fd,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
                 });
-                const data = await res.json();
-                if (!res.ok || !data.ok) {
-                    showToast(data.message || 'Failed to submit payment.');
-                    if (sendReceiptBtn) sendReceiptBtn.disabled = false;
-                    return;
+
+                const contentType = res.headers.get('content-type') || '';
+                const data = contentType.includes('application/json') ? await res.json() : {};
+                if (!res.ok || data.ok === false) {
+                    throw new Error(data.message || data.error || 'Payment failed.');
                 }
-                closeModals();
-                showToast('Payment submitted.');
-                window.location.reload();
+
+                if (data.receipt_no) receiptNo = data.receipt_no;
+                if (data.status) statusText = data.status;
+                paidOk = true;
             } catch (err) {
-                showToast('Network error while submitting payment.');
-                if (sendReceiptBtn) sendReceiptBtn.disabled = false;
+                console.error('Payment submit failed:', err);
+                showToast(err.message || 'Payment failed to save.');
+                return;
+            } finally {
+                sendReceiptBtn.disabled = false;
+                sendReceiptBtn.textContent = oldText;
             }
+
+            if (!paidOk) return;
+
+            const row = document.querySelector(`#paymentTableBody tr[data-pay-id="${CSS.escape(activePayId)}"]`);
+            if (row) {
+                row.dataset.status = 'paid';
+                const methodCell = row.querySelector('.col-method') || row.children[5];
+                const statusCell = row.querySelector('.col-status') || row.children[6];
+                const actionCell = row.querySelector('.col-action') || row.children[7];
+
+                if (methodCell) methodCell.textContent = method;
+                if (statusCell) statusCell.innerHTML = '<span class="tag green">● Pending Verify</span>';
+                if (actionCell) {
+                    actionCell.innerHTML = `<button type="button" class="btn ghost open-receipt-modal" data-pay-id="${activePayId}" data-booking="${activeBooking}" data-receipt-no="${receiptNo}" data-method="${method}" data-amount="${activeAmount}">Receipt</button>`;
+                }
+            }
+
+            syncTotalsAndBanner();
+            closeModals();
+            applyFilters();
+            showToast('Payment completed. Receipt sent automatically to your tutor.');
+
+            fillReceiptModal({
+                payId: activePayId,
+                booking: activeBooking,
+                receiptNo,
+                method,
+                amount: activeAmount,
+                status: statusText
+            });
+            openModal(receiptModal);
         });
 
         let currentFilter = 'all';
