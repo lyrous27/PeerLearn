@@ -1024,6 +1024,61 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             gap: 12px;
             height: 100%;
         }
+
+        @media print {
+            @page {
+                margin: 12mm;
+            }
+
+            .sidebar,
+            aside,
+            nav,
+            header,
+            .topbar,
+            .toast,
+            #paymentReceiptModal button {
+                display: none !important;
+            }
+
+            body * {
+                visibility: hidden;
+            }
+
+            #paymentReceiptModal,
+            #paymentReceiptModal * {
+                visibility: visible;
+            }
+
+            html,
+            body {
+                height: auto !important;
+                min-height: 0 !important;
+                overflow: visible !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #fff !important;
+            }
+
+            #paymentReceiptModal {
+                position: absolute !important;
+                top: 0 !important;
+                left: 0 !important;
+                width: 100% !important;
+                display: block !important;
+                background: #fff !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+            }
+
+            #paymentReceiptModal>div {
+                max-width: 100% !important;
+                width: 100% !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+        }
     </style>
 </head>
 
@@ -1752,6 +1807,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                 const rec = recordsById[Number(id)];
                 if (!rec) return;
                 activeRecordId = Number(rec.id);
+                window.currentReceiptPath = rec.receipt_path || '';
 
                 rows.forEach((tr) => {
                     tr.classList.toggle('row-selected', Number(tr.dataset.id) === activeRecordId);
@@ -2009,7 +2065,10 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                 setText('rcptNumber', receiptNo);
                 setText('rcptStudent', `${rec.student_name || '-'} (${rec.matric_no || '-'})`);
                 setText('rcptSession', `${rec.subject_code || ''} · ${rec.date_label || rec.session_date || ''}`.trim());
-                setText('rcptMethod', rec.payment_method || rec.payment_channel || (hasReceipt ? 'DuitNow QR' : '-'));
+                setText(
+                    'rcptMethod',
+                    rec.payment_method || rec.payment_channel || rec.method || rec.paymentMethod || '-'
+                );
                 setText('rcptStatus', isPaid ? 'Paid' : statusText);
                 setText('rcptAmount', amountText);
             }
@@ -2044,26 +2103,75 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             closeReceiptBtn?.addEventListener('click', closeReceiptModal);
             doneReceiptSummaryBtn?.addEventListener('click', closeReceiptModal);
             doneReceiptBtn?.addEventListener('click', closeReceiptModal);
-            printReceiptBtn?.addEventListener('click', () => {
-                const currentId =
-                    (typeof activeRecordId !== 'undefined' && activeRecordId) ||
-                    document.getElementById('verifyRecordId')?.value ||
-                    0;
-                const rec = (window.recordsById && window.recordsById[Number(currentId)]) || {};
-                const path = (rec.receipt_path || '').trim();
 
-                if (!path) {
-                    alert('No uploaded receipt file found for this booking.');
+            function printViaIframe(bodyHtml, title = 'Payment Receipt') {
+                const oldFrame = document.getElementById('receiptPrintFrame');
+                if (oldFrame) oldFrame.remove();
+
+                const iframe = document.createElement('iframe');
+                iframe.id = 'receiptPrintFrame';
+                iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+                iframe.setAttribute('aria-hidden', 'true');
+                document.body.appendChild(iframe);
+
+                const doc = iframe.contentWindow.document;
+                doc.open();
+                doc.write(`<!doctype html><html><head><title>${title}</title><style>@page{margin:12mm;}body{font-family:Arial,sans-serif;margin:0;padding:16px;color:#0f172a;background:#fff;}img{max-width:100%;height:auto;display:block;margin:0 auto;}</style></head><body>${bodyHtml}</body></html>`);
+                doc.close();
+
+                iframe.contentWindow.focus();
+                setTimeout(() => {
+                    iframe.contentWindow.print();
+                    setTimeout(() => iframe.remove(), 1000);
+                }, 250);
+            }
+
+            printReceiptBtn?.addEventListener('click', async () => {
+                const activeId = (typeof activeRecordId !== 'undefined' && activeRecordId) ?
+                    activeRecordId :
+                    (window.selectedAttendanceId || window.currentReceiptBookingId);
+                const rec = (typeof recordsById !== 'undefined' && activeId) ?
+                    recordsById[Number(activeId)] || recordsById[String(activeId)] :
+                    null;
+
+                const rawPath = (rec && rec.receipt_path) || window.currentReceiptPath || '';
+                const clean = String(rawPath).replace(/^\/+/, '');
+                const validUrl = /^uploads\/receipts\/[A-Za-z0-9._-]+$/.test(clean) ?
+                    '../' + clean :
+                    '';
+
+                if (!validUrl) {
+                    window.print();
                     return;
                 }
 
-                const fileUrl = `../${path.replace(/^\/+/, '')}`;
-                const win = window.open(fileUrl, '_blank');
-                if (win) {
-                    win.addEventListener('load', () => {
-                        win.focus();
-                        win.print();
+                const lower = validUrl.toLowerCase();
+                if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.webp')) {
+                    printViaIframe(`<img src="${validUrl}" alt="Receipt">`);
+                    return;
+                }
+
+                if (lower.endsWith('.pdf')) {
+                    const pdfWin = window.open(validUrl, '_blank');
+                    if (pdfWin) {
+                        pdfWin.addEventListener('load', () => pdfWin.print(), {
+                            once: true
+                        });
+                    } else {
+                        window.print();
+                    }
+                    return;
+                }
+
+                try {
+                    const res = await fetch(validUrl, {
+                        cache: 'no-store'
                     });
+                    if (!res.ok) throw new Error('Receipt fetch failed');
+                    const html = await res.text();
+                    printViaIframe(html);
+                } catch (err) {
+                    window.print();
                 }
             });
 
