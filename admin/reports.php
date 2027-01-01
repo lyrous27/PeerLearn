@@ -86,6 +86,40 @@ if ($stmt = $conn->prepare($sqlAtt)) {
 
 $verifyBase = max($completedCount, $verifiedCount);
 $verificationRate = $pct($verifiedCount, $verifyBase);
+// 3b. Payment overview analytics
+$totalPayments = 0;
+$totalRevenue = 0.0;
+$paidPayments = 0;
+$receiptsCount = 0;
+$paymentMethods = [
+    'FPX Online' => 0,
+    'DuitNow QR' => 0,
+    'Bank Transfer' => 0,
+];
+
+$sqlPay = "
+    SELECT
+        COUNT(*) AS total_payments,
+        COALESCE(SUM(amount), 0) AS total_revenue,
+        SUM(CASE WHEN UPPER(TRIM(status)) = 'PAID' THEN 1 ELSE 0 END) AS paid_cnt,
+        SUM(CASE WHEN receipt_path IS NOT NULL AND TRIM(receipt_path) <> '' THEN 1 ELSE 0 END) AS receipt_cnt,
+        SUM(CASE WHEN method = 'FPX Online' THEN 1 ELSE 0 END) AS fpx_cnt,
+        SUM(CASE WHEN method = 'DuitNow QR' THEN 1 ELSE 0 END) AS duitnow_cnt,
+        SUM(CASE WHEN method = 'Bank Transfer' THEN 1 ELSE 0 END) AS bank_cnt
+    FROM payments
+";
+if ($resPay = $conn->query($sqlPay)) {
+    if ($rowPay = $resPay->fetch_assoc()) {
+        $totalPayments = (int)($rowPay['total_payments'] ?? 0);
+        $totalRevenue = (float)($rowPay['total_revenue'] ?? 0);
+        $paidPayments = (int)($rowPay['paid_cnt'] ?? 0);
+        $receiptsCount = (int)($rowPay['receipt_cnt'] ?? 0);
+        $paymentMethods['FPX Online'] = (int)($rowPay['fpx_cnt'] ?? 0);
+        $paymentMethods['DuitNow QR'] = (int)($rowPay['duitnow_cnt'] ?? 0);
+        $paymentMethods['Bank Transfer'] = (int)($rowPay['bank_cnt'] ?? 0);
+    }
+    $resPay->free();
+}
 
 // 4. Subject statistics (Module Performance)
 $mod_stats = [];
@@ -347,61 +381,57 @@ $maxWeek = max(1, max($weekCounts));
                             <span class="rep-sec-ico" aria-hidden="true">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                     stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
-                                    <circle cx="12" cy="12" r="9" />
-                                    <polyline points="8.5 12.2 10.8 14.5 15.5 9.5" />
+                                    <rect x="2" y="5" width="20" height="14" rx="2" />
+                                    <line x1="2" y1="10" x2="22" y2="10" />
                                 </svg>
                             </span>
                             <div>
-                                <small class="eyebrow">ATTENDANCE ANALYTICS</small>
-                                <h2>Check-in &amp; Verification</h2>
+                                <small class="eyebrow">PAYMENT ANALYTICS</small>
+                                <h2>Payment Overview</h2>
                             </div>
                         </div>
                     </div>
 
-                    <div class="rep-att-section">
-                        <div class="grid c3">
-                            <div class="box"><small>Check-ins</small>
-                                <h2>
-                                    <?= sprintf('%02d', (int) $checkInsCount) ?>
-                                </h2>
+                    <div class="rep-att-section" style="display:flex;flex-direction:column;gap:18px;">
+                        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;">
+                            <div>
+                                <small style="display:block;color:#64748b;margin-bottom:4px;">Total Payments</small>
+                                <h2 style="margin:0;font-size:28px;line-height:1.15;"><?= htmlspecialchars(sprintf('%02d', $totalPayments), ENT_QUOTES, 'UTF-8') ?></h2>
                             </div>
-                            <div class="box"><small>Completed</small>
-                                <h2 style="color:#12845a;">
-                                    <?= sprintf('%02d', (int) $verifiedCount) ?>
-                                </h2>
+                            <div>
+                                <small style="display:block;color:#64748b;margin-bottom:4px;">Total Revenue</small>
+                                <h2 style="margin:0;font-size:28px;line-height:1.15;">RM<?= htmlspecialchars((fmod($totalRevenue, 1.0) === 0.0) ? (string)(int)$totalRevenue : number_format($totalRevenue, 2, '.', ''), ENT_QUOTES, 'UTF-8') ?></h2>
                             </div>
-                            <div class="box"><small>Incomplete</small>
-                                <h2 style="color:#a56a00;">
-                                    <?= sprintf('%02d', (int) $incompleteAttCount) ?>
-                                </h2>
+                            <div>
+                                <small style="display:block;color:#64748b;margin-bottom:4px;">Paid</small>
+                                <h2 style="margin:0;font-size:28px;line-height:1.15;color:#12845a;"><?= htmlspecialchars(sprintf('%02d', $paidPayments), ENT_QUOTES, 'UTF-8') ?></h2>
+                            </div>
+                            <div>
+                                <small style="display:block;color:#64748b;margin-bottom:4px;">Receipts</small>
+                                <h2 style="margin:0;font-size:28px;line-height:1.15;"><?= htmlspecialchars(sprintf('%02d', $receiptsCount), ENT_QUOTES, 'UTF-8') ?></h2>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="rep-att-section">
-                        <div style="display:flex; justify-content:space-between; align-items:baseline; margin:0 0 6px;">
-                            <strong style="font-size:24px; color:#12845a;">
-                                <?= htmlspecialchars((string) $verificationRate, ENT_QUOTES, 'UTF-8') ?>%
-                            </strong>
-                            <small>Verification Rate (
-                                <?= (int) $verifiedCount ?> of
-                                <?= (int) $verifyBase ?>
-                                verified)
-                            </small>
+                        <div style="border-top:1px solid #e2e8f0;padding-top:16px;display:flex;flex-direction:column;gap:12px;">
+                            <div style="font-weight:600;font-size:15px;">Payment Methods</div>
+                            <?php foreach ($paymentMethods as $methodName => $methodCnt): ?>
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                                    <span><?= htmlspecialchars($methodName, ENT_QUOTES, 'UTF-8') ?></span>
+                                    <strong><?= htmlspecialchars(sprintf('%02d', (int)$methodCnt), ENT_QUOTES, 'UTF-8') ?></strong>
+                                </div>
+                            <?php endforeach; ?>
                         </div>
-                        <div class="prog-track" style="width:100%; height:9px; margin-bottom:12px;">
-                            <div class="prog-fill"
-                                style="width:<?= htmlspecialchars((string) $verificationRate, ENT_QUOTES, 'UTF-8') ?>%;">
-                            </div>
-                        </div>
-                    </div>
 
-                    <div class="rep-att-section rep-att-notes">
-                        <ul class="list rep-audit-list">
-                            <li><small>Two incomplete records require administrator review.</small></li>
-                            <li><small>Attendance check-in timestamp verifications are aligned.</small></li>
-                            <li><small>Single-tutor attendance is 100% compliant.</small></li>
-                        </ul>
+                        <div style="border-top:1px solid #e2e8f0;padding-top:14px;display:flex;align-items:center;gap:8px;color:#12845a;font-size:14px;font-weight:500;">
+                            <span aria-hidden="true">&#10003;</span>
+                            <span>
+                                <?php if ($totalPayments > 0 && $paidPayments === $totalPayments): ?>
+                                    All payments successful
+                                <?php else: ?>
+                                    <?= (int)$paidPayments ?> of <?= (int)$totalPayments ?> payments successful
+                                <?php endif; ?>
+                            </span>
+                        </div>
                     </div>
                 </section>
             </div>
@@ -539,7 +569,7 @@ $maxWeek = max(1, max($weekCounts));
                             Report Category
                             <select name="category" id="reportCategory">
                                 <option value="Complete performance report" <?= $category === 'Complete performance report' ? 'selected' : '' ?>>Complete performance report</option>
-                                <option value="Attendance & Check-in audit" <?= $category === 'Attendance & Check-in audit' ? 'selected' : '' ?>>Attendance & Check-in audit</option>
+                                <option value="Payments & receipts audit" <?= $category === 'Payments & receipts audit' ? 'selected' : '' ?>>Payments & receipts audit</option>
                                 <option value="Subject booking summary" <?= $category === 'Subject booking summary' ? 'selected' : '' ?>>Subject booking summary</option>
                             </select>
                         </label>
@@ -559,7 +589,7 @@ $maxWeek = max(1, max($weekCounts));
                         </div>
 
                         <div class="grid c2 rep-gen-actions">
-                            <button type="button" class="btn rep-btn-ico" onclick="window.print()">
+                            <button type="button" class="btn rep-btn-ico" onclick="generateReport()">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                     stroke-linecap="round" stroke-linejoin="round" width="15" height="15"
                                     aria-hidden="true">
@@ -590,16 +620,16 @@ $maxWeek = max(1, max($weekCounts));
     <script>
         function exportCSV() {
             const rows = <?= json_encode(
-                array_merge(
-                    [['Subject Code', 'Subject Name', 'Total Bookings', 'Completed Sessions', 'Completion Rate (%)']],
-                    array_map(
-                        static fn(array $m): array => [$m['code'], $m['name'], $m['total'], $m['done'], $m['rate']],
-                        $mod_stats
-                    ),
-                    [['TOTAL', 'Aggregate Total', $aggTotal, $aggDone, $aggRate]]
-                ),
-                JSON_THROW_ON_ERROR
-            ) ?>;
+                                array_merge(
+                                    [['Subject Code', 'Subject Name', 'Total Bookings', 'Completed Sessions', 'Completion Rate (%)']],
+                                    array_map(
+                                        static fn(array $m): array => [$m['code'], $m['name'], $m['total'], $m['done'], $m['rate']],
+                                        $mod_stats
+                                    ),
+                                    [['TOTAL', 'Aggregate Total', $aggTotal, $aggDone, $aggRate]]
+                                ),
+                                JSON_THROW_ON_ERROR
+                            ) ?>;
             const csv = rows
                 .map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","))
                 .join("\n");
@@ -617,10 +647,91 @@ $maxWeek = max(1, max($weekCounts));
         }
     </script>
     <script>
-    window.DB_USER_METRICS = {
-        students: <?= (int) $totalStudents ?>
-    };
-</script>
+        function printIsolatedHtml(title, bodyHtml, extraCss = '') {
+            const oldFrame = document.getElementById('reportPrintFrame');
+            if (oldFrame) oldFrame.remove();
+
+            const iframe = document.createElement('iframe');
+            iframe.id = 'reportPrintFrame';
+            iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+            iframe.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(iframe);
+
+            const headLinks = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+                .map(el => el.outerHTML)
+                .join('\n');
+
+            const doc = iframe.contentWindow.document;
+            doc.open();
+            doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>${headLinks}<style>
+        @page { margin: 12mm; }
+        body { background: #fff !important; margin: 0; padding: 12px; }
+        .sidebar, .topbar, .rep-gen-card, footer { display: none !important; }
+        ${extraCss}
+    </style></head><body>${bodyHtml}</body></html>`);
+            doc.close();
+
+            const triggerPrint = () => {
+                iframe.contentWindow.focus();
+                setTimeout(() => {
+                    iframe.contentWindow.print();
+                    setTimeout(() => iframe.remove(), 1200);
+                }, 250);
+            };
+
+            if (iframe.contentWindow.document.readyState === 'complete') {
+                triggerPrint();
+            } else {
+                iframe.addEventListener('load', triggerPrint, {
+                    once: true
+                });
+            }
+        }
+
+        function generateReport() {
+            const category = document.getElementById('reportCategory')?.value || 'Complete performance report';
+            const startDate = document.getElementById('reportStartDate')?.value || '';
+            const endDate = document.getElementById('reportEndDate')?.value || '';
+
+            const paymentCard = document.querySelector('.rep-att-section')?.closest('section.card');
+            const subjectCard = document.querySelector('section.rep-mod-card');
+            const mainEl = document.querySelector('main');
+
+            if (category === 'Payments & receipts audit' && paymentCard) {
+                const clone = paymentCard.cloneNode(true);
+                clone.style.maxWidth = '760px';
+                clone.style.margin = '0 auto';
+                printIsolatedHtml('Payment Overview', clone.outerHTML);
+                return;
+            }
+
+            if (category === 'Subject booking summary' && subjectCard) {
+                const clone = subjectCard.cloneNode(true);
+                clone.style.maxWidth = '980px';
+                clone.style.margin = '0 auto';
+                printIsolatedHtml('Subject Statistics', clone.outerHTML);
+                return;
+            }
+
+            if (mainEl) {
+                const clone = mainEl.cloneNode(true);
+                clone.querySelectorAll('.rep-gen-card').forEach(el => el.remove());
+                printIsolatedHtml(
+                    `Reports & Analytics (${startDate} - ${endDate})`,
+                    clone.outerHTML,
+                    'main { width: 100%; max-width: none; padding: 0; }'
+                );
+                return;
+            }
+
+            window.print();
+        }
+    </script>
+    <script>
+        window.DB_USER_METRICS = {
+            students: <?= (int) $totalStudents ?>
+        };
+    </script>
 
     <script src="../assets/js/admin.js"></script>
 </body>
