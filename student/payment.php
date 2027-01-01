@@ -1,4 +1,5 @@
 <?php
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -14,9 +15,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_submit_payment']
     header('Content-Type: application/json; charset=utf-8');
 
     $bookingId = isset($_POST['booking_id']) ? (int) $_POST['booking_id'] : 0;
-    $ref       = trim((string) ($_POST['ref'] ?? $_POST['booking_code'] ?? ''));
-    $amount    = isset($_POST['amount']) ? (float) $_POST['amount'] : 0.0;
-    $method    = trim((string) ($_POST['method'] ?? 'FPX Online'));
+    $ref = trim((string) ($_POST['ref'] ?? $_POST['booking_code'] ?? ''));
+    $amount = isset($_POST['amount']) ? (float) $_POST['amount'] : 0.0;
+    $method = trim((string) ($_POST['method'] ?? 'FPX Online'));
 
     if ($amount <= 0) {
         http_response_code(400);
@@ -63,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_submit_payment']
     }
 
     $paymentCode = 'PAY-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
-    $status      = 'Paid';
+    $status = 'Paid';
 
     if ($receiptPath === null) {
         $uploadDir = __DIR__ . '/../uploads/receipts';
@@ -72,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_submit_payment']
             $content = '<!doctype html><html><body>'
                 . '<h2>PeerLearn Payment Receipt</h2>'
                 . '<p>Code: ' . htmlspecialchars($paymentCode) . '</p>'
-                . '<p>Booking ID: ' . (int)$bookingId . '</p>'
+                . '<p>Booking ID: ' . (int) $bookingId . '</p>'
                 . '<p>Amount: RM ' . number_format($amount, 2) . '</p>'
                 . '<p>Method: ' . htmlspecialchars($method) . '</p>'
                 . '<p>Status: ' . htmlspecialchars($status) . '</p>'
@@ -131,22 +132,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_submit_payment']
     }
 
     echo json_encode([
-        'ok'           => true,
-        'message'      => 'Payment submitted successfully.',
+        'ok' => true,
+        'message' => 'Payment submitted successfully.',
         'payment_code' => $paymentCode,
-        'booking_id'   => $bookingId,
-        'ref'          => $ref,
-        'amount'       => number_format($amount, 2, '.', ''),
-        'method'       => $method,
-        'status'       => $status,
+        'booking_id' => $bookingId,
+        'ref' => $ref,
+        'amount' => number_format($amount, 2, '.', ''),
+        'method' => $method,
+        'status' => $status,
         'receipt_path' => $receiptPath,
     ]);
     exit;
 }
 
 $focusBookingId = isset($_GET['booking_id']) ? (int) $_GET['booking_id'] : 0;
-$focusRef       = trim((string) ($_GET['ref'] ?? ''));
-$focusAmount    = (float) ($_GET['amount'] ?? 0);
+$focusRef = trim((string) ($_GET['ref'] ?? ''));
+$focusAmount = (float) ($_GET['amount'] ?? 0);
 
 $studentName = 'Student';
 $studentMatric = '';
@@ -167,7 +168,7 @@ if ($profileTable !== null) {
         $stmt->bind_param('i', $userId);
         $stmt->execute();
         if ($row = $stmt->get_result()->fetch_assoc()) {
-            $studentName   = $row['full_name'] ?: $studentName;
+            $studentName = $row['full_name'] ?: $studentName;
             $studentMatric = $row['matric_no'] ?? '';
         }
         $stmt->close();
@@ -226,7 +227,7 @@ $pendingRow = null;
 
 foreach ($paymentRows as $r) {
     $amt = (float) ($r['amount'] ?? 0);
-    $st  = strtolower((string) ($r['status'] ?? ''));
+    $st = strtolower((string) ($r['status'] ?? ''));
     if ($st === 'paid') {
         $totalPaid += $amt;
         $paidCount++;
@@ -242,30 +243,34 @@ foreach ($paymentRows as $r) {
             $pendingRow = $r;
         }
     }
-    $paidBookingIds = [];
-    foreach ($paymentRows as $payRow) {
-        $bid = (int) ($payRow['booking_id'] ?? 0);
-        if ($bid > 0 && (
-            strtolower((string) ($payRow['status'] ?? '')) === 'paid' ||
-            strtoupper((string) ($payRow['attendance_payment_status'] ?? '')) === 'PAID'
-        )) {
-            $paidBookingIds[$bid] = true;
-        }
-    }
+}
 
-    if ($focusBookingId > 0 && !isset($paidBookingIds[$focusBookingId])) {
-        if ($chkBa = $conn->prepare("SELECT payment_status FROM booking_attendance WHERE booking_id = ? AND student_id = ? LIMIT 1")) {
-            $chkBa->bind_param('ii', $focusBookingId, $userId);
-            $chkBa->execute();
-            if ($baRow = $chkBa->get_result()->fetch_assoc()) {
-                if (strtoupper((string) ($baRow['payment_status'] ?? '')) === 'PAID') {
-                    $paidBookingIds[$focusBookingId] = true;
-                }
-            }
-            $chkBa->close();
-        }
+$paidBookingIds = [];
+foreach ($paymentRows as $payRow) {
+    $bid = (int) ($payRow['booking_id'] ?? 0);
+    if (
+        $bid > 0 && (
+            strtolower((string) ($payRow['status'] ?? '')) === 'paid' ||
+                strtoupper((string) ($payRow['attendance_payment_status'] ?? '')) === 'PAID'
+        )
+    ) {
+        $paidBookingIds[$bid] = true;
     }
 }
+
+if ($focusBookingId > 0 && !isset($paidBookingIds[$focusBookingId])) {
+    if ($chkBa = $conn->prepare("SELECT payment_status FROM booking_attendance WHERE booking_id = ? AND student_id = ? LIMIT 1")) {
+        $chkBa->bind_param('ii', $focusBookingId, $userId);
+        $chkBa->execute();
+        if ($baRow = $chkBa->get_result()->fetch_assoc()) {
+            if (strtoupper((string) ($baRow['payment_status'] ?? '')) === 'PAID') {
+                $paidBookingIds[$focusBookingId] = true;
+            }
+        }
+        $chkBa->close();
+    }
+}
+
 /*
 if ($pendingRow === null && $focusBookingId > 0) {
     $bSql = "
@@ -303,18 +308,18 @@ if (!$isAlreadyPaid && $pendingRow === null && ($focusBookingId > 0 || $focusRef
     $pendingAmount = (float) ($_GET['amount'] ?? 0);
     $pendingRow = [
         'payment_code' => 'PENDING-' . ($focusBookingId > 0 ? $focusBookingId : 'NEW'),
-        'booking_id'   => $focusBookingId,
+        'booking_id' => $focusBookingId,
         'booking_code' => $focusRef !== '' ? $focusRef : (string) ($_GET['code'] ?? ''),
         'subject_code' => (string) ($_GET['code'] ?? ''),
         'subject_name' => (string) ($_GET['course'] ?? 'Tutoring Session'),
-        'tutor_name'   => (string) ($_GET['tutor'] ?? ''),
+        'tutor_name' => (string) ($_GET['tutor'] ?? ''),
         'session_date' => (string) ($_GET['date'] ?? ''),
-        'start_time'   => (string) ($_GET['time'] ?? ''),
-        'end_time'     => '',
-        'venue'        => (string) ($_GET['venue'] ?? ''),
-        'amount'       => $pendingAmount,
-        'method'       => '',
-        'status'       => 'Pending',
+        'start_time' => (string) ($_GET['time'] ?? ''),
+        'end_time' => '',
+        'venue' => (string) ($_GET['venue'] ?? ''),
+        'amount' => $pendingAmount,
+        'method' => '',
+        'status' => 'Pending',
     ];
     $pendingTotal += $pendingAmount;
     $pendingCount++;
@@ -373,11 +378,17 @@ $historyRows = $paymentRows;
 
 if ($pendingRow !== null) {
     $pendingBid = (int) ($pendingRow['booking_id'] ?? 0);
-    $alreadyInHistory = isset($paidBookingIds[$pendingBid]);
+    $pendingCode = (string) ($pendingRow['payment_code'] ?? '');
+    $alreadyInHistory = ($pendingBid > 0 && isset($paidBookingIds[$pendingBid]));
 
     if (!$alreadyInHistory) {
         foreach ($historyRows as $hRow) {
-            if ($pendingBid > 0 && (int) ($hRow['booking_id'] ?? 0) === $pendingBid) {
+            $hBid = (int) ($hRow['booking_id'] ?? 0);
+            if ($pendingBid > 0 && $hBid === $pendingBid) {
+                $alreadyInHistory = true;
+                break;
+            }
+            if ($pendingBid === 0 && $pendingCode !== '' && (string) ($hRow['payment_code'] ?? '') === $pendingCode) {
                 $alreadyInHistory = true;
                 break;
             }
@@ -740,7 +751,8 @@ if ($pendingRow !== null) {
             <button type="button" class="menu" aria-label="Toggle navigation" aria-expanded="false">☰</button>
             <div class="me">
                 <span class="av"><?= htmlspecialchars($studentInitials) ?></span>
-                <div><b><?= htmlspecialchars($studentName) ?></b><br><small>Student · <?= htmlspecialchars($studentMatric) ?></small></div>
+                <div><b><?= htmlspecialchars($studentName) ?></b><br><small>Student ·
+                    <?= htmlspecialchars($studentMatric) ?></small></div>
             </div>
         </header>
 
@@ -787,11 +799,12 @@ if ($pendingRow !== null) {
             <h2 class="pay-section-title">Pending Payment</h2>
             <?php if ($pendingRow): ?>
                 <?php
-                $pCode     = (string) ($pendingRow['payment_code'] ?? '');
-                $bCode     = (string) ($pendingRow['booking_code'] ?? '');
-                $subjText  = trim(($pendingRow['subject_code'] ?? '') . ' · ' . ($pendingRow['subject_name'] ?? ''), ' ·');
-                $tutor     = (string) ($pendingRow['tutor_name'] ?? 'Assigned Tutor');
-                $amtFmt    = 'RM ' . number_format((float) ($pendingRow['amount'] ?? 0), 2);
+
+                $pCode = (string) ($pendingRow['payment_code'] ?? '');
+                $bCode = (string) ($pendingRow['booking_code'] ?? '');
+                $subjText = trim(($pendingRow['subject_code'] ?? '') . ' · ' . ($pendingRow['subject_name'] ?? ''), ' ·');
+                $tutor = (string) ($pendingRow['tutor_name'] ?? 'Assigned Tutor');
+                $amtFmt = 'RM ' . number_format((float) ($pendingRow['amount'] ?? 0), 2);
                 $timeRange = substr((string) ($pendingRow['start_time'] ?? ''), 0, 5)
                     . (!empty($pendingRow['end_time']) ? ' – ' . substr((string) $pendingRow['end_time'], 0, 5) : '');
                 $rawDate = trim((string) ($pendingRow['session_date'] ?? ''));
@@ -817,7 +830,8 @@ if ($pendingRow !== null) {
                                 <small class="eyebrow"><?= htmlspecialchars($bCode) ?></small>
                             </div>
                             <h2><?= htmlspecialchars($subjText) ?></h2>
-                            <p>◷ &nbsp; <?= htmlspecialchars($dateLabel) ?> &nbsp;&nbsp; ♙ &nbsp; Tutor: <?= htmlspecialchars($tutor) ?>
+                            <p>◷ &nbsp; <?= htmlspecialchars($dateLabel) ?> &nbsp;&nbsp; ♙ &nbsp; Tutor:
+                <?= htmlspecialchars($tutor) ?>
                             </p>
                         </div>
                     </div>
@@ -826,9 +840,10 @@ if ($pendingRow !== null) {
                             <small>Amount due</small>
                             <strong> <?= htmlspecialchars($amtFmt) ?></strong>
                         </div>
-                        <button type="button" class="btn open-pay-modal" data-pay-id="<?= htmlspecialchars($pCode) ?>" data-booking="<?= htmlspecialchars($pCode) ?>"
-                            data-subject="<?= htmlspecialchars($subjText) ?>" data-tutor=<?= htmlspecialchars($tutor) ?>
-                            data-amount=" <?= htmlspecialchars($amtFmt) ?>">Pay Now &nbsp; ›</button>
+                        <button type="button" class="btn open-pay-modal" data-pay-id="<?= htmlspecialchars($pCode) ?>"
+                            data-booking="<?= htmlspecialchars($pCode) ?>" data-subject="<?= htmlspecialchars($subjText) ?>"
+                            data-tutor=<?= htmlspecialchars($tutor) ?>
+                                        data-amount=" <?= htmlspecialchars($amtFmt) ?>">Pay Now &nbsp; ›</button>
                     </div>
                 </section>
             <?php endif; ?>
@@ -837,7 +852,8 @@ if ($pendingRow !== null) {
                 <div class="pay-toolbar">
                     <div>
                         <h2>Payment History</h2>
-                        <small id="paymentCountText"><?= count($historyRows) ?> of <?= count($historyRows) ?> payment records</small>
+                        <small id="paymentCountText"><?= count($historyRows) ?> of <?= count($historyRows) ?> payment
+                            records</small>
                     </div>
                     <div class="pay-filters">
                         <input type="search" id="paySearch" class="pay-search"
@@ -865,12 +881,13 @@ if ($pendingRow !== null) {
                         <tbody id="paymentTableBody">
                             <?php foreach ($historyRows as $r): ?>
                                 <?php
+
                                 $statusLower = strtolower(trim((string)($r['status'] ?? 'pending')));
-                                $isPaid      = ($statusLower === 'paid');
-                                $pCode       = (string)($r['payment_code'] ?? '');
-                                $bCode       = (string)($r['booking_code'] ?? '');
+                                $isPaid = ($statusLower === 'paid');
+                                $pCode = (string)($r['payment_code'] ?? '');
+                                $bCode = (string)($r['booking_code'] ?? '');
                                 if ($bCode === '' && !empty($r['booking_id'])) {
-                                    $bCode = 'BK-' . (int)$r['booking_id'];
+                                    $bCode = 'BK-' . (int) $r['booking_id'];
                                 }
 
                                 $subjCode = trim((string)($r['subject_code'] ?? ''));
@@ -880,49 +897,52 @@ if ($pendingRow !== null) {
                                     $subjText = '-';
                                 }
 
-                                $rawDate    = trim((string)($r['session_date'] ?? ''));
-                                $ts         = ($rawDate !== '') ? strtotime($rawDate) : false;
-                                $dateText   = ($ts !== false) ? date('d M Y', $ts) : '-';
-                                $timeShort  = substr((string)($r['start_time'] ?? ''), 0, 5);
+                                $rawDate = trim((string)($r['session_date'] ?? ''));
+                                $ts = ($rawDate !== '') ? strtotime($rawDate) : false;
+                                $dateText = ($ts !== false) ? date('d M Y', $ts) : '-';
+                                $timeShort = substr((string)($r['start_time'] ?? ''), 0, 5);
                                 if ($dateText !== '-' && $timeShort !== '') {
                                     $dateText .= ' · ' . $timeShort;
                                 }
 
-                                $amtFmt      = 'RM ' . number_format((float)($r['amount'] ?? 0), 2);
-                                $methodText  = trim((string)($r['method'] ?? ''));
-                                $tutorText   = trim((string)($r['tutor_name'] ?? ''));
+                                $amtFmt = 'RM ' . number_format((float)($r['amount'] ?? 0), 2);
+                                $methodText = trim((string)($r['method'] ?? ''));
+                                $tutorText = trim((string)($r['tutor_name'] ?? ''));
                                 $receiptPath = trim((string)($r['receipt_path'] ?? ''));
                                 ?>
-                                <tr data-status="<?= htmlspecialchars($statusLower, ENT_QUOTES, 'UTF-8') ?>" data-pay-id="<?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?>">
+                                <tr data-status="<?= htmlspecialchars($statusLower, ENT_QUOTES, 'UTF-8') ?>"
+                                    data-pay-id="<?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?>">
                                     <td><b><?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?></b></td>
                                     <td><?= htmlspecialchars($bCode !== '' ? $bCode : '-', ENT_QUOTES, 'UTF-8') ?></td>
                                     <td><?= htmlspecialchars($subjText, ENT_QUOTES, 'UTF-8') ?></td>
                                     <td><?= htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8') ?></td>
                                     <td><?= htmlspecialchars($amtFmt, ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td class="col-method"><?= htmlspecialchars($methodText !== '' ? $methodText : '-', ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td
+                                        class="col-method"><?= htmlspecialchars($methodText !== '' ? $methodText : '-', ENT_QUOTES, 'UTF-8') ?></td>
                                     <td class="col-status">
-                                        <?php if ($isPaid): ?>
-                                            <span class="tag green">● Paid</span>
-                                        <?php else: ?>
-                                            <span class="tag amber">● Pending</span>
-                                        <?php endif; ?>
+                                <?php if ($isPaid): ?>
+                                    <span class="tag green">● Paid</span>
+                                <?php else: ?>
+                                    <span class="tag amber">● Pending</span>
+                                <?php endif; ?>
                                     </td>
                                     <td class="col-action">
-                                        <?php if ($isPaid): ?>
-                                            <button type="button" class="btn ghost open-receipt-modal"
-                                                data-pay-id="<?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?>"
-                                                data-booking="<?= htmlspecialchars($bCode, ENT_QUOTES, 'UTF-8') ?>"
-                                                data-method="<?= htmlspecialchars($methodText, ENT_QUOTES, 'UTF-8') ?>"
-                                                data-amount="<?= htmlspecialchars($amtFmt, ENT_QUOTES, 'UTF-8') ?>"
-                                                data-receipt="<?= htmlspecialchars($receiptPath, ENT_QUOTES, 'UTF-8') ?>">Receipt</button>
-                                        <?php else: ?>
-                                            <button type="button" class="btn ghost open-pay-modal"
-                                                data-pay-id="<?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?>"
-                                                data-booking="<?= htmlspecialchars($bCode, ENT_QUOTES, 'UTF-8') ?>"
-                                                data-subject="<?= htmlspecialchars($subjText, ENT_QUOTES, 'UTF-8') ?>"
-                                                data-tutor="<?= htmlspecialchars($tutorText, ENT_QUOTES, 'UTF-8') ?>"
-                                                data-amount="<?= htmlspecialchars($amtFmt, ENT_QUOTES, 'UTF-8') ?>">Pay Now</button>
-                                        <?php endif; ?>
+                                <?php if ($isPaid): ?>
+                                    <button type="button" class="btn ghost open-receipt-modal"
+                                        data-pay-id="<?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-booking="<?= htmlspecialchars($bCode, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-method="<?= htmlspecialchars($methodText, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-amount="<?= htmlspecialchars($amtFmt, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-receipt="<?= htmlspecialchars($receiptPath, ENT_QUOTES, 'UTF-8') ?>">Receipt</button>
+                                <?php else: ?>
+                                    <button type="button" class="btn ghost open-pay-modal"
+                                        data-pay-id="<?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-booking="<?= htmlspecialchars($bCode, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-subject="<?= htmlspecialchars($subjText, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-tutor="<?= htmlspecialchars($tutorText, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-amount="<?= htmlspecialchars($amtFmt, ENT_QUOTES, 'UTF-8') ?>">Pay
+                                        Now</button>
+                                <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
