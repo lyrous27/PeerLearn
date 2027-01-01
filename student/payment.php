@@ -243,32 +243,34 @@ foreach ($paymentRows as $r) {
             $pendingRow = $r;
         }
     }
-    $paidBookingIds = [];
-    foreach ($paymentRows as $payRow) {
-        $bid = (int) ($payRow['booking_id'] ?? 0);
-        if (
-            $bid > 0 && (
-                strtolower((string) ($payRow['status'] ?? '')) === 'paid' ||
-                    strtoupper((string) ($payRow['attendance_payment_status'] ?? '')) === 'PAID'
-            )
-        ) {
-            $paidBookingIds[$bid] = true;
-        }
-    }
+}
 
-    if ($focusBookingId > 0 && !isset($paidBookingIds[$focusBookingId])) {
-        if ($chkBa = $conn->prepare("SELECT payment_status FROM booking_attendance WHERE booking_id = ? AND student_id = ? LIMIT 1")) {
-            $chkBa->bind_param('ii', $focusBookingId, $userId);
-            $chkBa->execute();
-            if ($baRow = $chkBa->get_result()->fetch_assoc()) {
-                if (strtoupper((string) ($baRow['payment_status'] ?? '')) === 'PAID') {
-                    $paidBookingIds[$focusBookingId] = true;
-                }
-            }
-            $chkBa->close();
-        }
+$paidBookingIds = [];
+foreach ($paymentRows as $payRow) {
+    $bid = (int) ($payRow['booking_id'] ?? 0);
+    if (
+        $bid > 0 && (
+            strtolower((string) ($payRow['status'] ?? '')) === 'paid' ||
+                strtoupper((string) ($payRow['attendance_payment_status'] ?? '')) === 'PAID'
+        )
+    ) {
+        $paidBookingIds[$bid] = true;
     }
 }
+
+if ($focusBookingId > 0 && !isset($paidBookingIds[$focusBookingId])) {
+    if ($chkBa = $conn->prepare("SELECT payment_status FROM booking_attendance WHERE booking_id = ? AND student_id = ? LIMIT 1")) {
+        $chkBa->bind_param('ii', $focusBookingId, $userId);
+        $chkBa->execute();
+        if ($baRow = $chkBa->get_result()->fetch_assoc()) {
+            if (strtoupper((string) ($baRow['payment_status'] ?? '')) === 'PAID') {
+                $paidBookingIds[$focusBookingId] = true;
+            }
+        }
+        $chkBa->close();
+    }
+}
+
 /*
 if ($pendingRow === null && $focusBookingId > 0) {
     $bSql = "
@@ -376,11 +378,17 @@ $historyRows = $paymentRows;
 
 if ($pendingRow !== null) {
     $pendingBid = (int) ($pendingRow['booking_id'] ?? 0);
-    $alreadyInHistory = isset($paidBookingIds[$pendingBid]);
+    $pendingCode = (string) ($pendingRow['payment_code'] ?? '');
+    $alreadyInHistory = ($pendingBid > 0 && isset($paidBookingIds[$pendingBid]));
 
     if (!$alreadyInHistory) {
         foreach ($historyRows as $hRow) {
-            if ($pendingBid > 0 && (int) ($hRow['booking_id'] ?? 0) === $pendingBid) {
+            $hBid = (int) ($hRow['booking_id'] ?? 0);
+            if ($pendingBid > 0 && $hBid === $pendingBid) {
+                $alreadyInHistory = true;
+                break;
+            }
+            if ($pendingBid === 0 && $pendingCode !== '' && (string) ($hRow['payment_code'] ?? '') === $pendingCode) {
                 $alreadyInHistory = true;
                 break;
             }
@@ -835,7 +843,7 @@ if ($pendingRow !== null) {
                         <button type="button" class="btn open-pay-modal" data-pay-id="<?= htmlspecialchars($pCode) ?>"
                             data-booking="<?= htmlspecialchars($pCode) ?>" data-subject="<?= htmlspecialchars($subjText) ?>"
                             data-tutor=<?= htmlspecialchars($tutor) ?>
-                                    data-amount=" <?= htmlspecialchars($amtFmt) ?>">Pay Now &nbsp; ›</button>
+                                        data-amount=" <?= htmlspecialchars($amtFmt) ?>">Pay Now &nbsp; ›</button>
                     </div>
                 </section>
             <?php endif; ?>
