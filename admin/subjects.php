@@ -114,6 +114,7 @@ $inactivePillClass = $inactiveCount > 0 ? 'amber' : 'muted';
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin.css">
+    <link rel="stylesheet" href="../assets/css/dark-mode.css">
     <style>
         .modal.open,
         #subModal.open {
@@ -790,6 +791,9 @@ $inactivePillClass = $inactiveCount > 0 ? 'amber' : 'muted';
         });
     </script>
     <script src="../assets/js/admin.js"></script>
+    <script src="../assets/js/darkmode.js"></script>
+
+
 </body>
 
 </html>

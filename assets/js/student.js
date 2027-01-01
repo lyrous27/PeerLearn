@@ -308,3 +308,4 @@ window.requestBookingCancellation = function requestBookingCancellation(bookingI
     initAttendance();
   }
 })();
+

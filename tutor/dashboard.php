@@ -192,6 +192,7 @@ if ($stmtUpcomingList) {
     rel="stylesheet">
   <link rel="stylesheet" href="../assets/css/student.css">
   <link rel="stylesheet" href="../assets/css/tutor_dashboard.css?v=2">
+  <link rel="stylesheet" href="../assets/css/dark-mode.css">
   <style>
     html body .wrap header.top .top-right-tools button#notifBell,
     html body .wrap header.top .top-right-tools .notif-bell {
@@ -324,10 +325,17 @@ if ($stmtUpcomingList) {
       <a href="materials.php"><i>📄</i>Learning Materials</a>
     </nav>
 
-    <div class="help-box">
-      <b>Need help?</b><br>
-      Visit student support
-    </div>
+     <button type="button" class="help-box dark-mode-toggle" id="darkModeToggle" aria-label="Toggle dark mode">
+  <span class="dark-mode-icon" id="darkModeIcon">🌙</span>
+  <span class="dark-mode-text">
+    <span class="dark-mode-title" id="darkModeTitle">Dark Mode</span>
+    <span class="dark-mode-sub" id="darkModeSub">Switch to dark theme</span>
+  </span>
+  <span class="dark-mode-switch">
+    <span class="dark-mode-knob"></span>
+  </span>
+</button>
+
 
     <a class="logout" href="../logout.php">⇥ Log out</a>
   </aside>
@@ -866,6 +874,7 @@ if ($stmtUpcomingList) {
       });
     })();
   </script>
+  <script src="../assets/js/darkmode.js"></script>
 </body>
 
 </html>

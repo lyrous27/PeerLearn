@@ -48,10 +48,17 @@
         </a>
     </nav>
 
-    <div class="help-box">
-        <b>Need help?</b><br>
-        System administrator centre
-    </div>
+    <button type="button" class="help-box dark-mode-toggle" id="darkModeToggle" aria-label="Toggle dark mode">
+  <span class="dark-mode-icon" id="darkModeIcon">🌙</span>
+  <span class="dark-mode-text">
+    <span class="dark-mode-title" id="darkModeTitle">Dark Mode</span>
+    <span class="dark-mode-sub" id="darkModeSub">Switch to dark theme</span>
+  </span>
+  <span class="dark-mode-switch">
+    <span class="dark-mode-knob"></span>
+  </span>
+</button>
+
 
     <a class="logout" href="../login.php">
         <i aria-hidden="true">

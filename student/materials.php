@@ -154,8 +154,10 @@ function status_tag($s)
     <link
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
+
     <link rel="stylesheet"
         href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
+<link rel="stylesheet" href="../assets/css/dark-mode.css">
 
     <style>
         .notice.ok {
@@ -202,10 +204,18 @@ function status_tag($s)
             <a href="profile.php"><i>☺</i>My Profile</a>
         </nav>
 
-        <div class="help-box">
-            <b>Need help?</b><br>
-            Visit student support
-        </div>
+         <button type="button" class="help-box dark-mode-toggle" id="darkModeToggle" aria-label="Toggle dark mode">
+  <span class="dark-mode-icon" id="darkModeIcon">🌙</span>
+  <span class="dark-mode-text">
+    <span class="dark-mode-title" id="darkModeTitle">Dark Mode</span>
+    <span class="dark-mode-sub" id="darkModeSub">Switch to dark theme</span>
+  </span>
+  <span class="dark-mode-switch">
+    <span class="dark-mode-knob"></span>
+  </span>
+</button>
+
+
 
         <a class="logout" href="../login.php">⇥ Log out</a>
     </aside>
@@ -307,5 +317,6 @@ function status_tag($s)
         </main>
     </div>
 </body>
+<script src="../assets/js/darkmode.js"></script>
 
 </html>

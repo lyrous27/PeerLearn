@@ -1,0 +1,1344 @@
+html.dark-mode,
+body.dark-mode {
+    --dm-bg: #0b1120;          /* Main page background */
+    --dm-surface: #131c31;     /* Cards, sidebar, topbar */
+    --dm-surface-2: #1a2640;   /* Secondary background, table headers, inputs */
+    --dm-border: #263452;      /* Borders and dividers */
+    --dm-text: #f1f5f9;        /* Primary text */
+    --dm-muted: #94a3b8;       /* Secondary text / small */
+    --dm-accent: #3b82f6;      /* Accent blue */
+
+    background-color: var(--dm-bg) !important;
+    color: var(--dm-text) !important;
+    color-scheme: dark;
+}
+
+/* 1. Overall layout: sidebar, topbar, main content area */
+.dark-mode .wrap,
+.dark-mode main {
+    background: var(--dm-bg) !important;
+    color: var(--dm-text) !important;
+}
+
+.dark-mode .side {
+    background: var(--dm-surface) !important;
+    border-right: 1px solid var(--dm-border) !important;
+}
+
+.dark-mode header.top {
+    background: rgba(19, 28, 49, 0.92) !important;
+    border-bottom: 1px solid var(--dm-border) !important;
+}
+
+.dark-mode .side nav a {
+    color: var(--dm-muted) !important;
+}
+.dark-mode .side nav a:hover,
+.dark-mode .side nav a.active {
+    background: rgba(59, 130, 246, 0.16) !important;
+    color: #93c5fd !important;
+}
+
+/* 2. Sidebar Dark Mode toggle button styling */
+.dark-mode-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 12px;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+.dark-mode .dark-mode-toggle {
+    background: var(--dm-surface-2) !important;
+    border: 1px solid var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+.dark-mode-switch {
+    margin-left: auto;
+    width: 38px;
+    height: 22px;
+    border-radius: 999px;
+    background: #cbd5e1;
+    position: relative;
+    flex-shrink: 0;
+    transition: background 0.2s ease;
+}
+.dark-mode-knob {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    transition: transform 0.2s ease;
+}
+.dark-mode .dark-mode-switch {
+    background: var(--dm-accent);
+}
+.dark-mode .dark-mode-knob {
+    transform: translateX(16px);
+}
+
+/* 3. Cards, stat boxes, modals */
+.dark-mode .card,
+.dark-mode .subj-stat-card,
+.dark-mode .modal-card,
+.dark-mode dialog.dashboard-inspect,
+.dark-mode .notif-menu,
+.dark-mode .subj-pager-bar {
+    background: var(--dm-surface) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35) !important;
+}
+
+.dark-mode .box,
+.dark-mode .status-cell,
+.dark-mode .rep-gen-note,
+.dark-mode .audit-item,
+.dark-mode .subj-tutor-pill {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+
+/* 4. Notification button (overrides inline style in admin_header.php) */
+.dark-mode .notif-btn {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+.dark-mode .notif-head {
+    border-bottom: 1px solid var(--dm-border) !important;
+}
+.dark-mode .notif-list li {
+    border-bottom: 1px solid var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+
+/* 5. Unified text colors */
+.dark-mode h1,
+.dark-mode h2,
+.dark-mode h3,
+.dark-mode strong,
+.dark-mode b {
+    color: var(--dm-text) !important;
+}
+.dark-mode p,
+.dark-mode small,
+.dark-mode label,
+.dark-mode .subj-desc-cell,
+.dark-mode .subj-pager-info,
+.dark-mode .users-pager-info,
+.dark-mode footer {
+    color: var(--dm-muted) !important;
+}
+
+/* 6. Tables (overrides dashboard, reports, subjects, users, attendance) */
+.dark-mode table {
+    color: var(--dm-text) !important;
+}
+.dark-mode table thead th,
+.dark-mode .subj-table thead th {
+    background: var(--dm-surface-2) !important;
+    color: var(--dm-muted) !important;
+    border-color: var(--dm-border) !important;
+}
+.dark-mode table tbody td,
+.dark-mode .subj-table tbody td {
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+.dark-mode table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.03) !important;
+}
+.dark-mode table tbody tr.sel {
+    background: rgba(59, 130, 246, 0.14) !important;
+}
+
+/* 7. Inputs, dropdowns, search bars */
+.dark-mode input,
+.dark-mode select,
+.dark-mode textarea,
+.dark-mode .subj-search-wrap input {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+.dark-mode input::placeholder,
+.dark-mode textarea::placeholder {
+    color: #64748b !important;
+}
+
+/* 8. Buttons and pagination */
+.dark-mode .btn.ghost,
+.dark-mode .pager-btn,
+.dark-mode .subj-page-btn {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+.dark-mode .pager-btn.on,
+.dark-mode .subj-page-btn.active {
+    background: var(--dm-accent) !important;
+    border-color: var(--dm-accent) !important;
+    color: #ffffff !important;
+}
+
+/* 9. Pills Rail and Notice Bar on Subjects page (overrides inline light colors) */
+.dark-mode .subj-dir-head,
+.dark-mode .rep-booking-head {
+    border-color: var(--dm-border) !important;
+}
+.dark-mode .pills.subj-pills-rail {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+}
+.dark-mode .subj-pills-rail .btn.pill {
+    color: #93c5fd !important;
+}
+.dark-mode .pill-cnt {
+    background: rgba(59, 130, 246, 0.25) !important;
+    color: #bfdbfe !important;
+}
+.dark-mode .notice.subj-notice-bar {
+    background: rgba(37, 99, 235, 0.15) !important;
+    border-color: rgba(59, 130, 246, 0.35) !important;
+    color: #dbeafe !important;
+}
+.dark-mode .notice.subj-notice-bar b {
+    color: #93c5fd !important;
+}
+
+/* 10. Modal overlays */
+.dark-mode .modal,
+.dark-mode #userModal,
+.dark-mode #editUserModal.modal-backdrop {
+    background: rgba(2, 6, 23, 0.72) !important;
+}
+
+/* 11. Softened status tags (dark background, bright text, less harsh) */
+.dark-mode .tag.green,
+.dark-mode .stat-pill.green,
+.dark-mode .rep-mini-pill.green {
+    background: rgba(16, 185, 129, 0.18) !important;
+    color: #6ee7b7 !important;
+}
+.dark-mode .tag.blue,
+.dark-mode .stat-pill,
+.dark-mode .rep-mini-pill.slate {
+    background: rgba(59, 130, 246, 0.18) !important;
+    color: #93c5fd !important;
+}
+.dark-mode .tag.amber,
+.dark-mode .stat-pill.amber,
+.dark-mode .rep-mini-pill.amber {
+    background: rgba(245, 158, 11, 0.18) !important;
+    color: #fcd34d !important;
+}
+.dark-mode .tag.red,
+.dark-mode .stat-pill.red {
+    background: rgba(239, 68, 68, 0.18) !important;
+    color: #fca5a5 !important;
+}
+.dark-mode .tag.purple {
+    background: rgba(168, 85, 247, 0.18) !important;
+    color: #d8b4fe !important;
+}
+
+/* =========================================================
+   Fix 7 Dark Mode visual bugs from screenshots
+   ========================================================= */
+
+/* 1. Fix top Header staying white, making Administrator and avatar in top-right invisible */
+.dark-mode header.top,
+.dark-mode .top {
+    background: #131c31 !important;
+    border-bottom: 1px solid #263452 !important;
+}
+.dark-mode .top .me b,
+.dark-mode .top .me small,
+.dark-mode .top .menu {
+    color: #f1f5f9 !important;
+}
+.dark-mode .top .me .av {
+    background: #1e293b !important;
+    color: #93c5fd !important;
+    border: 1px solid #334155 !important;
+}
+
+/* 2. Fix glaring pure-white Logo card in top-left sidebar & invisible "Peer" text */
+.dark-mode .side .brand {
+    background: #1e293b !important;
+    border: 1px solid #334155 !important;
+}
+.dark-mode .side .brand b {
+    color: #f1f5f9 !important;
+}
+.dark-mode .side .brand span {
+    color: #38bdf8 !important;
+}
+
+/* 3. Fix white-on-white "Last 6 weeks" and "4 in W6" in top-right of Dashboard chart */
+.dark-mode .tag,
+.dark-mode .chart-card-h .tag,
+.dark-mode .chart-summary .tag {
+    background: #1e293b !important;
+    color: #cbd5e1 !important;
+    border: 1px solid #334155 !important;
+}
+
+/* 4. Fix "Reports & Analytics" main heading blending into dark background on Reports page */
+.dark-mode .title h1,
+.dark-mode .title p {
+    color: #f1f5f9 !important;
+}
+.dark-mode .title p {
+    color: #94a3b8 !important;
+}
+
+/* 5. Fix white background bar & invisible heading for "Weekly Volume" on Reports page */
+.dark-mode .rep-weekly-wrap {
+    background: #1a2640 !important;
+    border-top: 1px solid #263452 !important;
+}
+.dark-mode .rep-weekly-meta strong,
+.dark-mode .rep-weekly-val {
+    color: #f1f5f9 !important;
+}
+.dark-mode .rep-weekly-meta small,
+.dark-mode .rep-weekly-lbl {
+    color: #94a3b8 !important;
+}
+.dark-mode .rep-weekly-track {
+    background: rgba(255, 255, 255, 0.06) !important;
+}
+
+/* 6. Fix white icon squares & overly bright progress bar track on Reports page */
+.dark-mode .card .stat i,
+.dark-mode .chart-head-ico,
+.dark-mode .audit-head-ico,
+.dark-mode .audit-ico,
+.dark-mode .rep-sec-ico,
+.dark-mode .rep-mod-ico {
+    background: #1e293b !important;
+    border: 1px solid #334155 !important;
+}
+.dark-mode .prog-track {
+    background: #263452 !important;
+}
+
+/* 7. Fix overlapping/crowded text and knob on bottom-left Dark Mode switch (shared Light/Dark) */
+.dark-mode-toggle {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    padding: 10px 12px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    text-align: left !important;
+}
+.dark-mode-text {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    line-height: 1.25 !important;
+}
+.dark-mode-title {
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+}
+.dark-mode-sub {
+    font-size: 11px !important;
+    opacity: 0.75 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+.dark-mode-switch {
+    position: relative !important;
+    flex: 0 0 36px !important;
+    width: 36px !important;
+    height: 20px !important;
+    border-radius: 999px !important;
+    background: #475569 !important;
+    display: inline-block !important;
+    margin-left: 6px !important;
+}
+.dark-mode-knob {
+    position: absolute !important;
+    top: 2px !important;
+    left: 2px !important;
+    width: 16px !important;
+    height: 16px !important;
+    border-radius: 50% !important;
+    background: #ffffff !important;
+    transition: transform 0.2s ease !important;
+}
+.dark-mode .dark-mode-switch {
+    background: #3b82f6 !important;
+}
+.dark-mode .dark-mode-knob {
+    transform: translateX(16px) !important;
+}
+
+/* Fix top Header staying white on Dashboard page (increase specificity to override admin-dashboard) */
+html.dark-mode body.admin-dashboard header.top,
+html.dark-mode body.admin-dashboard .top,
+html.dark-mode header.top,
+html.dark-mode .top {
+    background: #131c31 !important;
+    background-color: #131c31 !important;
+    border-bottom: 1px solid #263452 !important;
+}
+
+/* Ensure Administrator and avatar text in top-right of Dashboard are clear */
+html.dark-mode body.admin-dashboard .top .me b,
+html.dark-mode .top .me b {
+    color: #f1f5f9 !important;
+}
+html.dark-mode body.admin-dashboard .top .me small,
+html.dark-mode .top .me small {
+    color: #94a3b8 !important;
+}
+html.dark-mode body.admin-dashboard .top .me .av,
+html.dark-mode .top .me .av {
+    background: #1e293b !important;
+    color: #93c5fd !important;
+    border: 1px solid #334155 !important;
+}
+
+/* =========================================================
+   PEERLEARN DARK MODE FIXES (STUDENT / ADMIN / TUTOR)
+   Fixes: glaring white blocks, white topbar, poor contrast, truncated switch text, leftover icons
+   ========================================================= */
+
+/* 1. Uniformly darken topbar (Header / Topbar) to fix large white bar on Dashboard and My Payment */
+html.dark-mode header,
+html.dark-mode header.top,
+html.dark-mode .topbar,
+html.dark-mode .top-bar,
+html.dark-mode .page-header,
+html.dark-mode .header-bar,
+body.dark-mode header,
+body.dark-mode header.top,
+body.dark-mode .topbar,
+body.dark-mode .top-bar,
+body.dark-mode .page-header,
+body.dark-mode .header-bar {
+  background: #0f172a !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: #f1f5f9 !important;
+}
+
+/* User info in top-right of topbar (prevent light text on white background) */
+html.dark-mode header .user-name,
+html.dark-mode header .profile-name,
+html.dark-mode .topbar b,
+html.dark-mode .topbar strong,
+body.dark-mode .topbar b,
+body.dark-mode .topbar strong {
+  color: #f8fafc !important;
+}
+
+html.dark-mode header small,
+html.dark-mode .topbar small,
+body.dark-mode .topbar small {
+  color: #94a3b8 !important;
+}
+
+/* 2. Darken all glaring pure-white cards, badges, empty pills, ACADEMIC TERM card */
+html.dark-mode .card,
+html.dark-mode .panel,
+html.dark-mode .box,
+html.dark-mode .term-card,
+html.dark-mode .term-box,
+html.dark-mode .academic-term,
+html.dark-mode .subject-card,
+html.dark-mode .course-card,
+html.dark-mode .tutor-subject-card,
+html.dark-mode .stat-card,
+html.dark-mode .kpi,
+html.dark-mode .upload-zone,
+html.dark-mode .upload-box,
+html.dark-mode .dropzone,
+html.dark-mode .drop-area,
+html.dark-mode .file-drop,
+html.dark-mode .day-card,
+html.dark-mode .week > div,
+html.dark-mode .schedule-day,
+html.dark-mode .calendar-day,
+html.dark-mode .pill,
+html.dark-mode .badge,
+html.dark-mode .tag,
+html.dark-mode .chip,
+body.dark-mode .card,
+body.dark-mode .panel,
+body.dark-mode .box,
+body.dark-mode .term-card,
+body.dark-mode .term-box,
+body.dark-mode .academic-term,
+body.dark-mode .subject-card,
+body.dark-mode .course-card,
+body.dark-mode .tutor-subject-card,
+body.dark-mode .stat-card,
+body.dark-mode .kpi,
+body.dark-mode .upload-zone,
+body.dark-mode .upload-box,
+body.dark-mode .dropzone,
+body.dark-mode .drop-area,
+body.dark-mode .file-drop,
+body.dark-mode .day-card,
+body.dark-mode .week > div,
+body.dark-mode .schedule-day,
+body.dark-mode .calendar-day,
+body.dark-mode .pill,
+body.dark-mode .badge,
+body.dark-mode .tag,
+body.dark-mode .chip {
+  background: #1e293b !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #e2e8f0 !important;
+}
+
+/* 3. Fix pure-white highlight on top two large Attendance tabs and selected Feedback items */
+html.dark-mode .tabs button,
+html.dark-mode .tab-btn,
+html.dark-mode .tab-item,
+html.dark-mode .scale label,
+html.dark-mode .scale button,
+html.dark-mode .rating-option,
+html.dark-mode .option-card,
+body.dark-mode .tabs button,
+body.dark-mode .tab-btn,
+body.dark-mode .tab-item,
+body.dark-mode .scale label,
+body.dark-mode .scale button,
+body.dark-mode .rating-option,
+body.dark-mode .option-card {
+  background: #1e293b !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #cbd5e1 !important;
+}
+
+/* Use soft dark blue for active/selected state instead of harsh pure white */
+html.dark-mode .tabs button.active,
+html.dark-mode .tab-btn.active,
+html.dark-mode .scale input:checked + label,
+html.dark-mode .scale label.active,
+html.dark-mode .subject-card.active,
+html.dark-mode .subject-card.selected,
+html.dark-mode .day-card.active,
+html.dark-mode .day-card.available,
+body.dark-mode .tabs button.active,
+body.dark-mode .tab-btn.active,
+body.dark-mode .scale input:checked + label,
+body.dark-mode .scale label.active,
+body.dark-mode .subject-card.active,
+body.dark-mode .subject-card.selected,
+body.dark-mode .day-card.active,
+body.dark-mode .day-card.available {
+  background: rgba(59, 130, 246, 0.22) !important;
+  border-color: #3b82f6 !important;
+  color: #f8fafc !important;
+}
+
+/* 4. Darken all small white buttons (Edit Profile, Browse Files, filter pills, etc.) */
+html.dark-mode button.btn-light,
+html.dark-mode button.secondary,
+html.dark-mode button.outline,
+html.dark-mode .filter-btn,
+html.dark-mode .status-filter button,
+html.dark-mode .btn-outline,
+html.dark-mode .edit-btn,
+html.dark-mode .upload-btn,
+body.dark-mode button.btn-light,
+body.dark-mode button.secondary,
+body.dark-mode button.outline,
+body.dark-mode .filter-btn,
+body.dark-mode .status-filter button,
+body.dark-mode .btn-outline,
+body.dark-mode .edit-btn,
+body.dark-mode .upload-btn {
+  background: #334155 !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #f1f5f9 !important;
+}
+
+/* 5. Ensure text inside cards is clear and readable (fix light-on-light / dark-on-dark issues) */
+html.dark-mode .card h1,
+html.dark-mode .card h2,
+html.dark-mode .card h3,
+html.dark-mode .card h4,
+html.dark-mode .card b,
+html.dark-mode .card strong,
+body.dark-mode .card h1,
+body.dark-mode .card h2,
+body.dark-mode .card h3,
+body.dark-mode .card h4,
+body.dark-mode .card b,
+body.dark-mode .card strong {
+  color: #f8fafc !important;
+}
+
+html.dark-mode .card p,
+html.dark-mode .card small,
+html.dark-mode .card .muted,
+body.dark-mode .card p,
+body.dark-mode .card small,
+body.dark-mode .card .muted {
+  color: #94a3b8 !important;
+}
+
+/* 6. Fix bottom-left Dark Mode switch: no truncated text, brighter contrast, completely hide old icon */
+.side button.help-box.dark-mode-toggle,
+.side .help-box.dark-mode-toggle {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100% !important;
+  padding: 10px 12px !important;
+  padding-left: 12px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 12px !important;
+  box-sizing: border-box !important;
+}
+
+.side .help-box.dark-mode-toggle::before {
+  content: none !important;
+  display: none !important;
+}
+
+.side .help-box.dark-mode-toggle .dark-mode-text {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+.side .help-box.dark-mode-toggle #darkModeTitle {
+  color: #f8fafc !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+}
+
+.side .help-box.dark-mode-toggle #darkModeSub {
+  color: #cbd5e1 !important;
+  font-size: 10.5px !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+}
+
+.side .help-box.dark-mode-toggle .dark-mode-switch {
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  height: 20px !important;
+}
+
+.side .help-box.dark-mode-toggle .dark-mode-knob {
+  top: 2px !important;
+  left: 2px !important;
+  width: 16px !important;
+  height: 16px !important;
+}
+
+html.dark-mode .side .help-box.dark-mode-toggle .dark-mode-knob,
+body.dark-mode .side .help-box.dark-mode-toggle .dark-mode-knob {
+  transform: translateX(16px) !important;
+}
+
+/* =========================================================
+   1. Bottom-left Dark Mode toggle button styles (Light & Dark shared)
+   ========================================================= */
+.dark-mode-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.dark-mode-toggle:hover {
+  background: #f1f5f9;
+}
+
+.dark-mode-icon {
+  font-size: 18px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.dark-mode-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.dark-mode-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.dark-mode-sub {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.dark-mode-switch {
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.2s ease;
+}
+
+.dark-mode-knob {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  transition: transform 0.2s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+/* =========================================================
+   2. Global dark mode base (active when body has .dark-mode class)
+   ========================================================= */
+body.dark-mode {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode .dark-mode-toggle {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+body.dark-mode .dark-mode-toggle:hover {
+  background: #334155;
+}
+
+body.dark-mode .dark-mode-sub {
+  color: #94a3b8;
+}
+
+body.dark-mode .dark-mode-switch {
+  background: #3b82f6;
+}
+
+body.dark-mode .dark-mode-knob {
+  transform: translateX(16px);
+}
+
+/* Sidebar, topbar, main content area */
+body.dark-mode .side,
+body.dark-mode .top,
+body.dark-mode header.top,
+body.dark-mode footer {
+  background-color: #111827 !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode main,
+body.dark-mode .wrap {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+}
+
+/* General cards, boxes, notice banners */
+body.dark-mode .card,
+body.dark-mode .box,
+body.dark-mode .notice {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode h1,
+body.dark-mode h2,
+body.dark-mode h3,
+body.dark-mode h4 {
+  color: #f8fafc !important;
+}
+
+body.dark-mode p,
+body.dark-mode small {
+  color: #cbd5e1;
+}
+
+body.dark-mode hr {
+  border-color: #334155 !important;
+}
+
+/* Tables and forms */
+body.dark-mode table {
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode th {
+  background-color: #0f172a !important;
+  color: #cbd5e1 !important;
+  border-color: #334155 !important;
+}
+
+body.dark-mode td {
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode input,
+body.dark-mode select,
+body.dark-mode textarea {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #475569 !important;
+}
+
+/* Buttons and tags */
+body.dark-mode .btn.ghost,
+body.dark-mode .btn.pill,
+body.dark-mode .chip,
+body.dark-mode .tag {
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+}
+
+body.dark-mode .toast,
+body.dark-mode .pay-toast {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+
+/* =========================================================
+   3. Override hardcoded light components in inline <style> tags
+   ========================================================= */
+/* Attendance & Materials */
+body.dark-mode .repo-card,
+body.dark-mode .repo-dropzone,
+body.dark-mode .repo-table,
+body.dark-mode .repo-field select,
+body.dark-mode .repo-btn-secondary,
+body.dark-mode .repo-action-btn,
+body.dark-mode .repo-format-pill,
+body.dark-mode .repo-count-pill,
+body.dark-mode .tabs2 .btn.pill {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode #att .phase-banner {
+  background-color: #1e293b !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+
+/* My Bookings */
+body.dark-mode .bk-title { color: #f8fafc !important; }
+body.dark-mode .bk-badge,
+body.dark-mode .bk-icon,
+body.dark-mode .bk-footer,
+body.dark-mode .bk-table-footer,
+body.dark-mode .bk-page-btn {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+/* Feedback & Payment modals and footers */
+body.dark-mode .fb-box,
+body.dark-mode .pay-box,
+body.dark-mode .pay-step-row,
+body.dark-mode .pay-footer,
+body.dark-mode .pay-page-btn {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode .fb-comments h4,
+body.dark-mode .fb-comments p,
+body.dark-mode .fb-close,
+body.dark-mode .pay-x,
+body.dark-mode .pay-section-title {
+  color: #f8fafc !important;
+}
+
+/* Profile, Schedule, Tutor Profile */
+body.dark-mode .sec1-edit-btn,
+body.dark-mode .upload-photo-btn,
+body.dark-mode button.subj-nav-btn,
+body.dark-mode .subj-arrow,
+body.dark-mode .material-card,
+body.dark-mode .carousel-arrow,
+body.dark-mode .gallery-arrow {
+  background-color: #1e293b !important;
+  border-color: #475569 !important;
+  color: #f8fafc !important;
+}
+
+body.dark-mode table tbody tr.is-selected {
+  background-color: #1e3a5f !important;
+}
+
+/* 1. Top-left PeerLearn Logo card */
+body.dark-mode .side .brand,
+body.dark-mode .side .logo,
+body.dark-mode .side .brand-box,
+body.dark-mode .side-header {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+/* 2. Top-right Academic Term card */
+body.dark-mode .term-card,
+body.dark-mode .academic-term,
+body.dark-mode .term-box,
+body.dark-mode .hero-term,
+body.dark-mode .dash-term {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+/* 3. Bottom-right Upload Dropzone + Browse files button inside */
+body.dark-mode .dropzone,
+body.dark-mode .upload-box,
+body.dark-mode .upload-area,
+body.dark-mode .file-drop,
+body.dark-mode .repo-dropzone {
+  background: #0f172a !important;
+  border-color: #475569 !important;
+  color: #cbd5e1 !important;
+}
+
+body.dark-mode .dropzone button,
+body.dark-mode .upload-box button,
+body.dark-mode .upload-area button,
+body.dark-mode .repo-dropzone button,
+body.dark-mode .browse-btn {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #f8fafc !important;
+}
+
+/* Entire upload box (.dash-upload) */
+body.dark-mode .dash-upload {
+  background: #0f172a !important;
+  border-color: #475569 !important;
+  color: #cbd5e1 !important;
+}
+
+/* Heading text inside (Choose a revision pack) */
+body.dark-mode .dash-upload b,
+body.dark-mode #dashFileLabel {
+  color: #f8fafc !important;
+}
+
+/* Subtitle text inside (Upload PDF, notes or images...) */
+body.dark-mode .dash-upload small {
+  color: #94a3b8 !important;
+}
+
+/* Browse files button inside */
+body.dark-mode .dash-browse {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #f8fafc !important;
+}
+
+body.dark-mode .dash-browse:hover {
+  background: #334155 !important;
+}
+body.dark-mode .side .brand::after {
+  color: #f8fafc !important;
+}
+body.dark-mode .side .brand::after {
+  background: linear-gradient(90deg, #ffffff 0%, #ffffff 44%, #38bdf8 44%, #38bdf8 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+}
+
+/* === Tutor page unified dark mode patch === */
+/* 1. Topbar, calendar, white tab bars, upload boxes, and other containers */
+body.dark-mode .topbar,
+body.dark-mode header,
+body.dark-mode .card,
+body.dark-mode .panel,
+body.dark-mode .stat-card,
+body.dark-mode .tabs,
+body.dark-mode .tab-bar,
+body.dark-mode .calendar,
+body.dark-mode .upload-box,
+body.dark-mode .dropzone {
+    background-color: #1a2433 !important;
+    border-color: #2c3b52 !important;
+    color: #e5e7eb !important;
+}
+
+/* 2. Table headers and rows */
+body.dark-mode table thead th,
+body.dark-mode table th {
+    background-color: #223044 !important;
+    color: #cbd5e1 !important;
+    border-color: #2c3b52 !important;
+}
+
+body.dark-mode table td {
+    border-color: #2c3b52 !important;
+    color: #e5e7eb !important;
+}
+
+/* 3. Brighten form labels and secondary text (fix visibility on profile / attendance) */
+body.dark-mode label,
+body.dark-mode .form-label,
+body.dark-mode .field-label {
+    color: #cbd5e1 !important;
+}
+
+/* 4. Unify white/light buttons to dark */
+body.dark-mode .btn-secondary,
+body.dark-mode .btn-light,
+body.dark-mode .btn-outline,
+body.dark-mode .btn-white {
+    background-color: #223044 !important;
+    color: #f1f5f9 !important;
+    border-color: #3b4f6b !important;
+}
+
+/* 5. Left sidebar active nav button */
+body.dark-mode .sidebar .active,
+body.dark-mode .nav-link.active {
+    background-color: #2563eb !important;
+    color: #ffffff !important;
+}
+
+/* =========================================================
+   Tutor pages exact class-name Dark Mode patch
+   ========================================================= */
+
+/* 1. Attendance Management (attendance.php) */
+body.dark-mode .att-kpi,
+body.dark-mode .att-filter-bar select,
+body.dark-mode .att-filter-bar input,
+body.dark-mode .inspect-student,
+body.dark-mode .page-btn,
+body.dark-mode #saveAttendanceModal .modal-card,
+body.dark-mode #paymentReceiptModal .modal-card {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+
+body.dark-mode .att-kpi .k-num,
+body.dark-mode .inspect-row span,
+body.dark-mode .audit-list li b {
+    color: #f8fafc !important;
+}
+
+body.dark-mode .att-kpi small.k-title,
+body.dark-mode .att-kpi small.k-sub,
+body.dark-mode .att-filter-bar label,
+body.dark-mode .inspect-row small,
+body.dark-mode .audit-list li small {
+    color: #94a3b8 !important;
+}
+
+body.dark-mode .inspect-rows,
+body.dark-mode .inspect-row {
+    border-color: #334155 !important;
+}
+
+body.dark-mode .row-selected {
+    background-color: #1e3a5f !important;
+}
+
+body.dark-mode .policy-box {
+    background-color: rgba(59, 130, 246, 0.14) !important;
+    border-color: rgba(59, 130, 246, 0.35) !important;
+    color: #bfdbfe !important;
+}
+
+/* 2. Manage Bookings (bookings.php) */
+body.dark-mode #bkTabs button,
+body.dark-mode #bkPager .page-btn,
+body.dark-mode .page-btn,
+body.dark-mode .page-btn.page-arrow {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+
+body.dark-mode #bkTabs button.on,
+body.dark-mode #bkPager .page-btn.active {
+    background-color: #2563eb !important;
+    border-color: #2563eb !important;
+    color: #ffffff !important;
+}
+
+body.dark-mode .stu-info b,
+body.dark-mode #bkPanel .kv li b {
+    color: #f1f5f9 !important;
+}
+
+body.dark-mode .stu-info small,
+body.dark-mode #bkPanel .kv li span {
+    color: #94a3b8 !important;
+}
+
+body.dark-mode #bkPanel .kv li,
+body.dark-mode #bkPanel .total {
+    border-color: #334155 !important;
+}
+
+/* 3. Dashboard (dashboard.php) */
+body.dark-mode .qa-figma-item,
+body.dark-mode .feed-figma li,
+body.dark-mode #pendingPager .page-btn,
+body.dark-mode #upcomingPager .page-btn {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+
+body.dark-mode #pendingPager,
+body.dark-mode #upcomingPager {
+    border-top-color: #334155 !important;
+}
+
+body.dark-mode #pendingPager .page-btn.active,
+body.dark-mode #upcomingPager .page-btn.active {
+    background-color: #2563eb !important;
+    border-color: #2563eb !important;
+    color: #ffffff !important;
+}
+
+/* 4. Learning Materials (materials.php) */
+body.dark-mode .quota.quota-card,
+body.dark-mode #matTabs button {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+
+body.dark-mode #matTabs button.on {
+    background-color: #2563eb !important;
+    border-color: #2563eb !important;
+    color: #ffffff !important;
+}
+
+body.dark-mode .quota-label,
+body.dark-mode .quota-pct {
+    color: #94a3b8 !important;
+}
+
+body.dark-mode .quota-value {
+    color: #f8fafc !important;
+}
+
+body.dark-mode .quota-track {
+    background-color: #334155 !important;
+}
+
+/* 5. Manage Tutor Profile (profile.php) */
+body.dark-mode .sec1-edit-btn,
+body.dark-mode [data-edit]:not([readonly]),
+body.dark-mode #profileForm #subjectsGrid .subj-box-card,
+body.dark-mode #profileForm .subj-arrow,
+body.dark-mode .gallery-arrow,
+body.dark-mode .rate-affix-box,
+body.dark-mode .rate-affix-box input,
+body.dark-mode .gal-upload-strip,
+body.dark-mode .gal-item-card {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+
+body.dark-mode .subj-title-txt,
+body.dark-mode .gal-upload-strip b {
+    color: #f8fafc !important;
+}
+
+body.dark-mode .subj-desc-txt,
+body.dark-mode .gal-upload-strip small {
+    color: #94a3b8 !important;
+}
+
+/* 6. Manage Schedule (schedule.php) */
+body.dark-mode .wk-cal-card .wk-cal-grid,
+body.dark-mode .wk-cal-card .wk-day-col {
+    background-color: #0f172a !important;
+    border-color: #334155 !important;
+}
+
+body.dark-mode .wk-cal-card .wk-day-head {
+    border-bottom-color: #334155 !important;
+}
+
+body.dark-mode .wk-cal-card .wk-day-name {
+    color: #e2e8f0 !important;
+}
+
+body.dark-mode .wk-cal-card .wk-step-btn,
+body.dark-mode #scheduleFilterForm select,
+body.dark-mode .bm-card,
+body.dark-mode .bm-student-box,
+body.dark-mode .bm-info-box {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+
+body.dark-mode .bm-subject,
+body.dark-mode .bm-student-line,
+body.dark-mode .bm-info-value {
+    color: #f8fafc !important;
+}
+
+body.dark-mode .wk-cal-card .wk-slot-pill.is-available {
+    background-color: rgba(22, 163, 74, 0.16) !important;
+    border-color: rgba(22, 163, 74, 0.35) !important;
+    color: #86efac !important;
+}
+
+body.dark-mode .wk-cal-card .wk-slot-pill.is-booked {
+    background-color: rgba(37, 99, 235, 0.18) !important;
+    border-color: rgba(37, 99, 235, 0.35) !important;
+    color: #93c5fd !important;
+}
+
+body.dark-mode .wk-cal-card .wk-slot-pill.is-unavailable {
+    background-color: rgba(100, 116, 139, 0.2) !important;
+    border-color: rgba(100, 116, 139, 0.35) !important;
+    color: #cbd5e1 !important;
+}
+
+/* 1. Manage Tutor Profile (profile.php) */
+
+/* Section 2 course cards (including possibly concatenated subj-box-cardis-active and active state) */
+body.dark-mode #profileForm .subj-box-card,
+body.dark-mode #profileForm .subj-box-card.is-active,
+body.dark-mode #profileForm .subj-box-cardis-active,
+body.dark-mode .subj-box-card {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+
+/* Tags (Course module / Peer tutoring) and icon background inside cards */
+body.dark-mode .subj-box-card .subj-tag,
+body.dark-mode .subj-box-card .subj-chip,
+body.dark-mode .subj-box-card .subj-icon,
+body.dark-mode .subj-box-card [class*="tag"],
+body.dark-mode .subj-box-card [class*="pill"],
+body.dark-mode .subj-box-card [class*="chip"] {
+    background-color: #0f172a !important;
+    border-color: #334155 !important;
+    color: #cbd5e1 !important;
+}
+
+/* White pills in top-right of Section 2 & 4 (4 active offerings / 4 gallery items) */
+body.dark-mode .sec-head .pill,
+body.dark-mode .sec-head .badge,
+body.dark-mode .sec-head [class*="count"],
+body.dark-mode .sec-head [class*="pill"],
+body.dark-mode .sec-head [class*="badge"],
+body.dark-mode .sec-card .sec-badge {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+
+/* White background on RM and / hour affixes beside Section 3 price input */
+body.dark-mode .rate-affix-box > span,
+body.dark-mode .rate-affix-box .rate-prefix,
+body.dark-mode .rate-affix-box .rate-suffix,
+body.dark-mode .rate-affix-box [class*="affix"],
+body.dark-mode .rate-affix-box [class*="prefix"],
+body.dark-mode .rate-affix-box [class*="suffix"] {
+    background-color: #0f172a !important;
+    border-color: #334155 !important;
+    color: #94a3b8 !important;
+}
+
+/* 2. Learning Materials (materials.php) */
+
+/* Outer white background bar wrapping Tab 1 / Tab 2 */
+body.dark-mode #matTabs,
+body.dark-mode .mat-tabs,
+body.dark-mode .mat-tabs-bar,
+body.dark-mode .tabs-bar {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+}
+
+/* White background on small icons inside top KPI cards (softened alongside; remove if unwanted) */
+body.dark-mode .kpi-icon,
+body.dark-mode .sec-icon,
+body.dark-mode .gal-upload-icon {
+    background-color: rgba(59, 130, 246, 0.16) !important;
+    border-color: rgba(59, 130, 246, 0.3) !important;
+}
+
+/* Fix dark background for .tabbar on Tutor Manage Bookings page */
+body.dark-mode .tabbar {
+    background: #0f172a !important;
+    border-color: #334155 !important;
+}
+
+/* Unselected button text and background */
+body.dark-mode .tabbar button {
+    background: transparent !important;
+    color: #94a3b8 !important;
+    border-color: transparent !important;
+}
+
+/* Mouse hover */
+body.dark-mode .tabbar button:hover {
+    background: #1e293b !important;
+    color: #f8fafc !important;
+}
+
+/* Currently selected tab button (All Bookings) */
+body.dark-mode .tabbar button.on,
+body.dark-mode .tabbar button.active {
+    background: #2563eb !important;
+    color: #ffffff !important;
+    border-color: #2563eb !important;
+}
+

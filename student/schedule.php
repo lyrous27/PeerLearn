@@ -167,8 +167,78 @@ foreach ($daysOrder as $dayLabel) {
     <link
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
+
     <link rel="stylesheet"
         href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
+        <link rel="stylesheet" href="../assets/css/dark-mode.css">
+    <style>
+        .subj-slider-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .subj-slider-track {
+            display: flex;
+            gap: 16px;
+            overflow-x: auto;
+            scroll-behavior: smooth;
+            scroll-snap-type: x mandatory;
+            scroll-padding-left: 4px;
+            flex: 1 1 auto;
+            min-width: 0;
+            padding: 4px;
+            scrollbar-width: none;
+            /* Firefox */
+        }
+
+        .subj-slider-track::-webkit-scrollbar {
+            display: none;
+            /* Chrome / Edge / Safari */
+        }
+
+        /* Exactly 3 cards visible per view */
+        .subj-slider-track .pick {
+            flex: 0 0 calc((100% - 32px) / 3);
+            min-width: 0;
+            scroll-snap-align: start;
+            box-sizing: border-box;
+        }
+
+        @media (max-width: 900px) {
+            .subj-slider-track .pick {
+                flex: 0 0 100%;
+            }
+        }
+
+        .subj-arrow {
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            border-radius: 10px;
+            border: 1px solid #d8dee9;
+            background: #fff;
+            color: #1e293b;
+            font-size: 20px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+            transition: background 0.15s ease, opacity 0.15s ease;
+        }
+
+        .subj-arrow:hover:not(:disabled) {
+            background: #f1f5f9;
+        }
+
+        .subj-arrow:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+    </style>
 </head>
 
 <body>
@@ -190,10 +260,18 @@ foreach ($daysOrder as $dayLabel) {
             <a href="profile.php"><i>☺</i>My Profile</a>
         </nav>
 
-        <div class="help-box">
-            <b>Need help?</b><br>
-            Visit student support
-        </div>
+         <button type="button" class="help-box dark-mode-toggle" id="darkModeToggle" aria-label="Toggle dark mode">
+  <span class="dark-mode-icon" id="darkModeIcon">🌙</span>
+  <span class="dark-mode-text">
+    <span class="dark-mode-title" id="darkModeTitle">Dark Mode</span>
+    <span class="dark-mode-sub" id="darkModeSub">Switch to dark theme</span>
+  </span>
+  <span class="dark-mode-switch">
+    <span class="dark-mode-knob"></span>
+  </span>
+</button>
+
+
 
         <a class="logout" href="../login.php">⇥ Log out</a>
     </aside>
@@ -706,5 +784,6 @@ foreach ($daysOrder as $dayLabel) {
         })();
     </script>
 </body>
+<script src="../assets/js/darkmode.js"></script>
 
 </html>

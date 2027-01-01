@@ -275,6 +275,7 @@ SQL;
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Manrope:wght@700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin.css">
+    <link rel="stylesheet" href="../assets/css/dark-mode.css">
 </head>
 
 <body class="admin-dashboard">
@@ -701,6 +702,8 @@ SQL;
             renderPage(1);
         })();
     </script>
+    <script src="../assets/js/darkmode.js"></script>
+
 </body>
 
 </html>
