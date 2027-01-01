@@ -1,3 +1,397 @@
+<?php
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . '/../config/db.php'; // expects $conn (mysqli)
+
+$userId = (int) ($_SESSION['user_id'] ?? $_SESSION['student_id'] ?? 0);
+if ($userId <= 0) {
+    header('Location: ../login.php');
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_submit_payment'])) {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $bookingId = isset($_POST['booking_id']) ? (int) $_POST['booking_id'] : 0;
+    $ref = trim((string) ($_POST['ref'] ?? $_POST['booking_code'] ?? ''));
+    $amount = isset($_POST['amount']) ? (float) $_POST['amount'] : 0.0;
+    $method = trim((string) ($_POST['method'] ?? 'FPX Online'));
+
+    if ($amount <= 0) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'message' => 'Invalid payment amount.']);
+        exit;
+    }
+
+    $receiptPath = null;
+    $fileKey = !empty($_FILES['receipt']['name']) ? 'receipt' : (!empty($_FILES['receipt_file']['name']) ? 'receipt_file' : null);
+
+    if ($fileKey !== null && is_uploaded_file($_FILES[$fileKey]['tmp_name'])) {
+        $file = $_FILES[$fileKey];
+        if ($file['error'] !== UPLOAD_ERR_OK) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'message' => 'Receipt upload failed.']);
+            exit;
+        }
+        if ($file['size'] > 5 * 1024 * 1024) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'message' => 'Receipt file must be 5 MB or smaller.']);
+            exit;
+        }
+        $ext = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'message' => 'Only PDF, JPG, JPEG, or PNG files are allowed.']);
+            exit;
+        }
+
+        $uploadDir = __DIR__ . '/../uploads/receipts';
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true)) {
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'message' => 'Failed to create upload directory.']);
+            exit;
+        }
+
+        $safeName = 'rcpt_' . $userId . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        if (!move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $safeName)) {
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'message' => 'Failed to save uploaded receipt.']);
+            exit;
+        }
+        $receiptPath = 'uploads/receipts/' . $safeName;
+    }
+
+    $paymentCode = 'PAY-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
+    $status = 'Paid';
+
+    if ($receiptPath === null) {
+        $uploadDir = __DIR__ . '/../uploads/receipts';
+        if (is_dir($uploadDir) || mkdir($uploadDir, 0775, true)) {
+            $fileName = 'rcpt_' . $userId . '_' . time() . '_' . bin2hex(random_bytes(3)) . '.html';
+            $content = '<!doctype html><html><body>'
+                . '<h2>PeerLearn Payment Receipt</h2>'
+                . '<p>Code: ' . htmlspecialchars($paymentCode) . '</p>'
+                . '<p>Booking ID: ' . (int) $bookingId . '</p>'
+                . '<p>Amount: RM ' . number_format($amount, 2) . '</p>'
+                . '<p>Method: ' . htmlspecialchars($method) . '</p>'
+                . '<p>Status: ' . htmlspecialchars($status) . '</p>'
+                . '</body></html>';
+            if (file_put_contents($uploadDir . '/' . $fileName, $content) !== false) {
+                $receiptPath = 'uploads/receipts/' . $fileName;
+            }
+        }
+    }
+
+    $hasReceiptCol = false;
+    $colChk = $conn->query("SHOW COLUMNS FROM `payments` LIKE 'receipt_path'");
+    if ($colChk && $colChk->num_rows > 0) {
+        $hasReceiptCol = true;
+    }
+
+    if ($hasReceiptCol) {
+        $stmt = $conn->prepare(
+            "INSERT INTO `payments` (`payment_code`, `booking_id`, `student_id`, `amount`, `method`, `status`, `receipt_path`) VALUES (?, ?, ?, ?, ?, ?, ?)"
+        );
+        if (!$stmt) {
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'message' => 'Database prepare failed.']);
+            exit;
+        }
+        $stmt->bind_param('siidsss', $paymentCode, $bookingId, $userId, $amount, $method, $status, $receiptPath);
+    } else {
+        $stmt = $conn->prepare(
+            "INSERT INTO `payments` (`payment_code`, `booking_id`, `student_id`, `amount`, `method`, `status`) VALUES (?, ?, ?, ?, ?, ?)"
+        );
+        if (!$stmt) {
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'message' => 'Database prepare failed.']);
+            exit;
+        }
+        $stmt->bind_param('siidss', $paymentCode, $bookingId, $userId, $amount, $method, $status);
+    }
+
+    if (!$stmt->execute()) {
+        $stmt->close();
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'message' => 'Failed to save payment record.']);
+        exit;
+    }
+    $stmt->close();
+
+    if ($bookingId > 0) {
+        $updAtt = $conn->prepare(
+            "UPDATE booking_attendance SET payment_status = 'PAID' WHERE booking_id = ?"
+        );
+        if ($updAtt) {
+            $updAtt->bind_param('i', $bookingId);
+            $updAtt->execute();
+            $updAtt->close();
+        }
+    }
+
+    echo json_encode([
+        'ok' => true,
+        'message' => 'Payment submitted successfully.',
+        'payment_code' => $paymentCode,
+        'booking_id' => $bookingId,
+        'ref' => $ref,
+        'amount' => number_format($amount, 2, '.', ''),
+        'method' => $method,
+        'status' => $status,
+        'receipt_path' => $receiptPath,
+    ]);
+    exit;
+}
+
+$focusBookingId = isset($_GET['booking_id']) ? (int) $_GET['booking_id'] : 0;
+$focusRef = trim((string) ($_GET['ref'] ?? ''));
+$focusAmount = (float) ($_GET['amount'] ?? 0);
+
+$studentName = 'Student';
+$studentMatric = '';
+
+$profileTable = null;
+foreach (['user_profiles', 'students', 'users'] as $tbl) {
+    $chk = $conn->query("SHOW TABLES LIKE '" . $conn->real_escape_string($tbl) . "'");
+    if ($chk && $chk->num_rows > 0) {
+        $profileTable = $tbl;
+        break;
+    }
+}
+
+if ($profileTable !== null) {
+    $idCol = ($profileTable === 'users') ? 'id' : 'user_id';
+    $sqlProfile = "SELECT full_name, matric_no FROM `{$profileTable}` WHERE `{$idCol}` = ? LIMIT 1";
+    if ($stmt = $conn->prepare($sqlProfile)) {
+        $stmt->bind_param('i', $userId);
+        $stmt->execute();
+        if ($row = $stmt->get_result()->fetch_assoc()) {
+            $studentName = $row['full_name'] ?: $studentName;
+            $studentMatric = $row['matric_no'] ?? '';
+        }
+        $stmt->close();
+    }
+}
+$parts = preg_split('/\s+/', trim($studentName));
+$studentInitials = strtoupper(
+    substr($parts[0] ?? 'S', 0, 1) . (count($parts) > 1 ? substr(end($parts), 0, 1) : '')
+);
+
+$paymentRows = [];
+$sql = "
+    SELECT
+        p.payment_id,
+        p.payment_code,
+        p.booking_id,
+        CONCAT('BK-', p.booking_id) AS booking_code,
+        p.amount,
+        p.method,
+        p.status,
+        p.receipt_path,
+        p.created_at,
+        ba.payment_status AS attendance_payment_status,
+        ba.booking_status,
+        st.slot_id,
+        st.date AS session_date,
+        st.time AS start_time,
+        st.end_time,
+        st.venue,
+        s.subject_code,
+        s.subject_name,
+        t.full_name AS tutor_name
+    FROM payments p
+    LEFT JOIN booking_attendance ba ON ba.booking_id = p.booking_id
+    LEFT JOIN subject_timeslots st ON st.slot_id = ba.slot_id
+    LEFT JOIN subject s ON s.subject_id = st.subject_id
+    LEFT JOIN tutor t ON t.tutor_id = st.tutor_id
+    WHERE p.student_id = ?
+    ORDER BY p.payment_id DESC
+";
+if ($stmt = $conn->prepare($sql)) {
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($r = $res->fetch_assoc()) {
+        $paymentRows[] = $r;
+    }
+    $stmt->close();
+}
+
+$totalPaid = 0.0;
+$paidCount = 0;
+$pendingTotal = 0.0;
+$pendingCount = 0;
+$pendingRow = null;
+
+foreach ($paymentRows as $r) {
+    $amt = (float) ($r['amount'] ?? 0);
+    $st = strtolower((string) ($r['status'] ?? ''));
+    if ($st === 'paid') {
+        $totalPaid += $amt;
+        $paidCount++;
+    } elseif ($st === 'pending') {
+        $pendingTotal += $amt;
+        $pendingCount++;
+
+        if (
+            ($focusBookingId > 0 && (int) $r['booking_id'] === $focusBookingId) ||
+            ($focusRef !== '' && strcasecmp((string) $r['booking_code'], $focusRef) === 0) ||
+            $pendingRow === null
+        ) {
+            $pendingRow = $r;
+        }
+    }
+    $paidBookingIds = [];
+    foreach ($paymentRows as $payRow) {
+        $bid = (int) ($payRow['booking_id'] ?? 0);
+        if (
+            $bid > 0 && (
+                strtolower((string) ($payRow['status'] ?? '')) === 'paid' ||
+                    strtoupper((string) ($payRow['attendance_payment_status'] ?? '')) === 'PAID'
+            )
+        ) {
+            $paidBookingIds[$bid] = true;
+        }
+    }
+
+    if ($focusBookingId > 0 && !isset($paidBookingIds[$focusBookingId])) {
+        if ($chkBa = $conn->prepare("SELECT payment_status FROM booking_attendance WHERE booking_id = ? AND student_id = ? LIMIT 1")) {
+            $chkBa->bind_param('ii', $focusBookingId, $userId);
+            $chkBa->execute();
+            if ($baRow = $chkBa->get_result()->fetch_assoc()) {
+                if (strtoupper((string) ($baRow['payment_status'] ?? '')) === 'PAID') {
+                    $paidBookingIds[$focusBookingId] = true;
+                }
+            }
+            $chkBa->close();
+        }
+    }
+}
+/*
+if ($pendingRow === null && $focusBookingId > 0) {
+    $bSql = "
+        SELECT
+            b.booking_id,
+            b.booking_code,
+            b.session_date,
+            b.start_time,
+            b.end_time,
+            b.fee AS amount,
+            'Pending' AS status,
+            '' AS method,
+            s.subject_code,
+            s.subject_name,
+            '' AS tutor_name
+        FROM bookings b
+        LEFT JOIN subjects s ON s.subject_id = b.subject_id
+        WHERE b.booking_id = ? AND b.student_id = ?
+        LIMIT 1
+    ";
+    if ($stmt = $conn->prepare($bSql)) {
+        $stmt->bind_param('ii', $focusBookingId, $userId);
+        $stmt->execute();
+        if ($b = $stmt->get_result()->fetch_assoc()) {
+            $b['payment_code'] = 'PENDING-' . (int) $b['booking_id'];
+            $pendingRow = $b;
+        }
+        $stmt->close();
+    }
+}
+*/
+
+$isAlreadyPaid = ($focusBookingId > 0 && isset($paidBookingIds[$focusBookingId]));
+if (!$isAlreadyPaid && $pendingRow === null && ($focusBookingId > 0 || $focusRef !== '' || !empty($_GET['course']) || $focusAmount > 0)) {
+    $pendingAmount = (float) ($_GET['amount'] ?? 0);
+    $pendingRow = [
+        'payment_code' => 'PENDING-' . ($focusBookingId > 0 ? $focusBookingId : 'NEW'),
+        'booking_id' => $focusBookingId,
+        'booking_code' => $focusRef !== '' ? $focusRef : (string) ($_GET['code'] ?? ''),
+        'subject_code' => (string) ($_GET['code'] ?? ''),
+        'subject_name' => (string) ($_GET['course'] ?? 'Tutoring Session'),
+        'tutor_name' => (string) ($_GET['tutor'] ?? ''),
+        'session_date' => (string) ($_GET['date'] ?? ''),
+        'start_time' => (string) ($_GET['time'] ?? ''),
+        'end_time' => '',
+        'venue' => (string) ($_GET['venue'] ?? ''),
+        'amount' => $pendingAmount,
+        'method' => '',
+        'status' => 'Pending',
+    ];
+    $pendingTotal += $pendingAmount;
+    $pendingCount++;
+}
+
+if ($pendingRow === null && $focusBookingId === 0 && $focusRef === '' && empty($_GET['course']) && $focusAmount <= 0) {
+    $uSql = "
+    SELECT
+        ba.booking_id,
+        CONCAT('BK-', ba.booking_id) AS booking_code,
+        CONCAT('PENDING-', ba.booking_id) AS payment_code,
+        ba.payment_status AS attendance_payment_status,
+        ba.booking_status,
+        st.date AS session_date,
+        st.time AS start_time,
+        st.end_time,
+        st.venue,
+        s.subject_code,
+        s.subject_name,
+        t.full_name AS tutor_name,
+        20.00 AS amount,
+        '' AS method,
+        'Pending' AS status
+    FROM booking_attendance ba
+    LEFT JOIN subject_timeslots st ON st.slot_id = ba.slot_id
+    LEFT JOIN subject s ON s.subject_id = st.subject_id
+    LEFT JOIN tutor t ON t.tutor_id = st.tutor_id
+    WHERE ba.student_id = ?
+      AND UPPER(COALESCE(ba.payment_status, 'UNPAID')) <> 'PAID'
+      AND UPPER(COALESCE(ba.booking_status, '')) NOT IN ('CANCELLED', 'CANCEL_REQUESTED', 'COMPLETED')
+      AND NOT EXISTS (
+          SELECT 1 FROM payments p2
+          WHERE p2.booking_id = ba.booking_id
+            AND p2.student_id = ba.student_id
+            AND LOWER(COALESCE(p2.status, '')) = 'paid'
+      )
+    ORDER BY ba.booking_id DESC
+    LIMIT 1
+";
+    if ($stmt = $conn->prepare($uSql)) {
+        $stmt->bind_param('i', $userId);
+        $stmt->execute();
+        if ($uRow = $stmt->get_result()->fetch_assoc()) {
+            $uBid = (int) ($uRow['booking_id'] ?? 0);
+            if ($uBid <= 0 || !isset($paidBookingIds[$uBid])) {
+                $pendingRow = $uRow;
+                $pendingTotal += (float) $uRow['amount'];
+                $pendingCount++;
+            }
+        }
+        $stmt->close();
+    }
+}
+
+$historyRows = $paymentRows;
+
+if ($pendingRow !== null) {
+    $pendingBid = (int) ($pendingRow['booking_id'] ?? 0);
+    $alreadyInHistory = isset($paidBookingIds[$pendingBid]);
+
+    if (!$alreadyInHistory) {
+        foreach ($historyRows as $hRow) {
+            if ($pendingBid > 0 && (int) ($hRow['booking_id'] ?? 0) === $pendingBid) {
+                $alreadyInHistory = true;
+                break;
+            }
+        }
+    }
+
+    if (!$alreadyInHistory) {
+        $historyRows[] = $pendingRow;
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -348,8 +742,9 @@
         <header class="top">
             <button type="button" class="menu" aria-label="Toggle navigation" aria-expanded="false">☰</button>
             <div class="me">
-                <span class="av">AD</span>
-                <div><b>Ahmad Daniel</b><br><small>Student · CB21045</small></div>
+                <span class="av"><?= htmlspecialchars($studentInitials) ?></span>
+                <div><b><?= htmlspecialchars($studentName) ?></b><br><small>Student ·
+                    <?= htmlspecialchars($studentMatric) ?></small></div>
             </div>
         </header>
 
@@ -373,8 +768,8 @@
                     </i>
                     <div>
                         <small>Total Paid</small>
-                        <strong id="kpiTotalPaid">RM 108.00</strong>
-                        <small id="kpiPaidCount">4 paid payments</small>
+                        <strong id="kpiTotalPaid">RM <?= number_format($totalPaid, 2) ?></strong>
+                        <small id="kpiPaidCount"><?= $paidCount ?> paid payments</small>
                     </div>
                 </div>
                 <div class="card stat">
@@ -387,50 +782,70 @@
                     </i>
                     <div>
                         <small>Pending Payment</small>
-                        <strong id="kpiPendingAmt">RM 27.00</strong>
-                        <small id="kpiPendingCount">1 awaiting payment</small>
+                        <strong id="kpiPendingAmt">RM <?= number_format($pendingTotal, 2) ?></strong>
+                        <small id="kpiPendingCount"><?= $pendingCount ?> awaiting payment</small>
                     </div>
                 </div>
             </div>
 
             <h2 class="pay-section-title">Pending Payment</h2>
-            <section class="card pay-pending" id="pendingPaymentBanner">
-                <div class="pay-pending-left">
-                    <div class="pay-pending-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-                            stroke-linecap="round" stroke-linejoin="round" width="22" height="22">
-                            <rect x="3" y="6" width="18" height="12" rx="2" />
-                            <circle cx="12" cy="12" r="2.3" />
-                            <path d="M6 9h.01M18 15h.01" />
-                        </svg>
-                    </div>
-                    <div>
-                        <div class="pay-pending-meta">
-                            <span class="tag amber">● Awaiting payment</span>
-                            <small class="eyebrow">BK-1048</small>
+            <?php if ($pendingRow): ?>
+                <?php
+
+                $pCode = (string) ($pendingRow['payment_code'] ?? '');
+                $bCode = (string) ($pendingRow['booking_code'] ?? '');
+                $subjText = trim(($pendingRow['subject_code'] ?? '') . ' · ' . ($pendingRow['subject_name'] ?? ''), ' ·');
+                $tutor = (string) ($pendingRow['tutor_name'] ?? 'Assigned Tutor');
+                $amtFmt = 'RM ' . number_format((float) ($pendingRow['amount'] ?? 0), 2);
+                $timeRange = substr((string) ($pendingRow['start_time'] ?? ''), 0, 5)
+                    . (!empty($pendingRow['end_time']) ? ' – ' . substr((string) $pendingRow['end_time'], 0, 5) : '');
+                $rawDate = trim((string) ($pendingRow['session_date'] ?? ''));
+                $ts = $rawDate !== '' ? strtotime($rawDate) : false;
+                $datePart = $ts !== false ? date('d M Y', $ts) : $rawDate;
+                $dateLabel = $datePart !== ''
+                    ? $datePart . ($timeRange !== '' ? ' · ' . $timeRange : '')
+                    : $timeRange;
+                ?>
+                <section class="card pay-pending" id="pendingPaymentBanner">
+                    <div class="pay-pending-left">
+                        <div class="pay-pending-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                                stroke-linecap="round" stroke-linejoin="round" width="22" height="22">
+                                <rect x="3" y="6" width="18" height="12" rx="2" />
+                                <circle cx="12" cy="12" r="2.3" />
+                                <path d="M6 9h.01M18 15h.01" />
+                            </svg>
                         </div>
-                        <h2>BUM1113 · Elementary Mathematics</h2>
-                        <p>◷ &nbsp; 28 Oct 2026 · 14:00 – 15:30 &nbsp;&nbsp; ♙ &nbsp; Tutor: Muhammad Faris Bin
-                            Hasbullah
-                        </p>
+                        <div>
+                            <div class="pay-pending-meta">
+                                <span class="tag amber">● Awaiting payment</span>
+                                <small class="eyebrow"><?= htmlspecialchars($bCode) ?></small>
+                            </div>
+                            <h2><?= htmlspecialchars($subjText) ?></h2>
+                            <p>◷ &nbsp; <?= htmlspecialchars($dateLabel) ?> &nbsp;&nbsp; ♙ &nbsp; Tutor:
+                <?= htmlspecialchars($tutor) ?>
+                            </p>
+                        </div>
                     </div>
-                </div>
-                <div class="pay-pending-right">
-                    <div>
-                        <small>Amount due</small>
-                        <strong>RM 27.00</strong>
+                    <div class="pay-pending-right">
+                        <div>
+                            <small>Amount due</small>
+                            <strong> <?= htmlspecialchars($amtFmt) ?></strong>
+                        </div>
+                        <button type="button" class="btn open-pay-modal" data-pay-id="<?= htmlspecialchars($pCode) ?>"
+                            data-booking="<?= htmlspecialchars($pCode) ?>" data-subject="<?= htmlspecialchars($subjText) ?>"
+                            data-tutor=<?= htmlspecialchars($tutor) ?>
+                                    data-amount=" <?= htmlspecialchars($amtFmt) ?>">Pay Now &nbsp; ›</button>
                     </div>
-                    <button type="button" class="btn open-pay-modal" data-pay-id="PAY-2026-015" data-booking="BK-1048"
-                        data-subject="BUM1113 · Elementary Mathematics" data-tutor="Muhammad Faris Bin Hasbullah"
-                        data-amount="RM 27.00">Pay Now &nbsp; ›</button>
-                </div>
-            </section>
+                </section>
+            <?php endif; ?>
 
             <section class="card">
                 <div class="pay-toolbar">
                     <div>
                         <h2>Payment History</h2>
-                        <small id="paymentCountText">5 of 5 payment records</small>
+                        <small id="paymentCountText"><?= count($historyRows) ?> of <?= count($historyRows) ?> payment
+                            records</small>
                     </div>
                     <div class="pay-filters">
                         <input type="search" id="paySearch" class="pay-search"
@@ -456,68 +871,73 @@
                             </tr>
                         </thead>
                         <tbody id="paymentTableBody">
-                            <tr data-status="pending" data-pay-id="PAY-2026-015">
-                                <td><b>PAY-2026-015</b></td>
-                                <td>BK-1048</td>
-                                <td>BUM1113 Elementary Mathematics</td>
-                                <td>28 Oct 2026</td>
-                                <td>RM 27.00</td>
-                                <td class="col-method">—</td>
-                                <td class="col-status"><span class="tag amber">● Pending</span></td>
-                                <td class="col-action">
-                                    <button type="button" class="btn ghost open-pay-modal" data-pay-id="PAY-2026-015"
-                                        data-booking="BK-1048" data-subject="BUM1113 · Elementary Mathematics"
-                                        data-tutor="Muhammad Faris Bin Hasbullah" data-amount="RM 27.00">View</button>
-                                </td>
-                            </tr>
-                            <tr data-status="paid" data-pay-id="PAY-2026-014">
-                                <td><b>PAY-2026-014</b></td>
-                                <td>BK-1042</td>
-                                <td>BUM1223 Basic Mathematics</td>
-                                <td>21 Oct 2026</td>
-                                <td>RM 27.00</td>
-                                <td>FPX Online</td>
-                                <td><span class="tag green">● Paid</span></td>
-                                <td><button type="button" class="btn ghost open-receipt-modal"
-                                        data-pay-id="PAY-2026-014" data-booking="BK-1042" data-method="FPX Online"
-                                        data-amount="RM 27.00">Receipt</button></td>
-                            </tr>
-                            <tr data-status="paid" data-pay-id="PAY-2026-011">
-                                <td><b>PAY-2026-011</b></td>
-                                <td>BK-1035</td>
-                                <td>BSP1123 Physics</td>
-                                <td>14 Oct 2026</td>
-                                <td>RM 27.00</td>
-                                <td>DuitNow QR</td>
-                                <td><span class="tag green">● Paid</span></td>
-                                <td><button type="button" class="btn ghost open-receipt-modal"
-                                        data-pay-id="PAY-2026-011" data-booking="BK-1035" data-method="DuitNow QR"
-                                        data-amount="RM 27.00">Receipt</button></td>
-                            </tr>
-                            <tr data-status="paid" data-pay-id="PAY-2026-008">
-                                <td><b>PAY-2026-008</b></td>
-                                <td>BK-1029</td>
-                                <td>BUM1113 Elementary Mathematics</td>
-                                <td>07 Oct 2026</td>
-                                <td>RM 27.00</td>
-                                <td>FPX Online</td>
-                                <td><span class="tag green">● Paid</span></td>
-                                <td><button type="button" class="btn ghost open-receipt-modal"
-                                        data-pay-id="PAY-2026-008" data-booking="BK-1029" data-method="FPX Online"
-                                        data-amount="RM 27.00">Receipt</button></td>
-                            </tr>
-                            <tr data-status="paid" data-pay-id="PAY-2026-004">
-                                <td><b>PAY-2026-004</b></td>
-                                <td>BK-1018</td>
-                                <td>BSP1123 Physics</td>
-                                <td>30 Sep 2026</td>
-                                <td>RM 27.00</td>
-                                <td>FPX Online</td>
-                                <td><span class="tag green">● Paid</span></td>
-                                <td><button type="button" class="btn ghost open-receipt-modal"
-                                        data-pay-id="PAY-2026-004" data-booking="BK-1018" data-method="FPX Online"
-                                        data-amount="RM 27.00">Receipt</button></td>
-                            </tr>
+                            <?php foreach ($historyRows as $r): ?>
+                                <?php
+
+                                $statusLower = strtolower(trim((string)($r['status'] ?? 'pending')));
+                                $isPaid = ($statusLower === 'paid');
+                                $pCode = (string)($r['payment_code'] ?? '');
+                                $bCode = (string)($r['booking_code'] ?? '');
+                                if ($bCode === '' && !empty($r['booking_id'])) {
+                                    $bCode = 'BK-' . (int) $r['booking_id'];
+                                }
+
+                                $subjCode = trim((string)($r['subject_code'] ?? ''));
+                                $subjName = trim((string)($r['subject_name'] ?? ''));
+                                $subjText = trim($subjCode . ($subjCode !== '' && $subjName !== '' ? ' - ' : '') . $subjName);
+                                if ($subjText === '') {
+                                    $subjText = '-';
+                                }
+
+                                $rawDate = trim((string)($r['session_date'] ?? ''));
+                                $ts = ($rawDate !== '') ? strtotime($rawDate) : false;
+                                $dateText = ($ts !== false) ? date('d M Y', $ts) : '-';
+                                $timeShort = substr((string)($r['start_time'] ?? ''), 0, 5);
+                                if ($dateText !== '-' && $timeShort !== '') {
+                                    $dateText .= ' · ' . $timeShort;
+                                }
+
+                                $amtFmt = 'RM ' . number_format((float)($r['amount'] ?? 0), 2);
+                                $methodText = trim((string)($r['method'] ?? ''));
+                                $tutorText = trim((string)($r['tutor_name'] ?? ''));
+                                $receiptPath = trim((string)($r['receipt_path'] ?? ''));
+                                ?>
+                                <tr data-status="<?= htmlspecialchars($statusLower, ENT_QUOTES, 'UTF-8') ?>"
+                                    data-pay-id="<?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?>">
+                                    <td><b><?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?></b></td>
+                                    <td><?= htmlspecialchars($bCode !== '' ? $bCode : '-', ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><?= htmlspecialchars($subjText, ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><?= htmlspecialchars($dateText, ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><?= htmlspecialchars($amtFmt, ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td
+                                        class="col-method"><?= htmlspecialchars($methodText !== '' ? $methodText : '-', ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td class="col-status">
+                                <?php if ($isPaid): ?>
+                                    <span class="tag green">● Paid</span>
+                                <?php else: ?>
+                                    <span class="tag amber">● Pending</span>
+                                <?php endif; ?>
+                                    </td>
+                                    <td class="col-action">
+                                <?php if ($isPaid): ?>
+                                    <button type="button" class="btn ghost open-receipt-modal"
+                                        data-pay-id="<?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-booking="<?= htmlspecialchars($bCode, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-method="<?= htmlspecialchars($methodText, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-amount="<?= htmlspecialchars($amtFmt, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-receipt="<?= htmlspecialchars($receiptPath, ENT_QUOTES, 'UTF-8') ?>">Receipt</button>
+                                <?php else: ?>
+                                    <button type="button" class="btn ghost open-pay-modal"
+                                        data-pay-id="<?= htmlspecialchars($pCode, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-booking="<?= htmlspecialchars($bCode, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-subject="<?= htmlspecialchars($subjText, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-tutor="<?= htmlspecialchars($tutorText, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-amount="<?= htmlspecialchars($amtFmt, ENT_QUOTES, 'UTF-8') ?>">Pay
+                                        Now</button>
+                                <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
@@ -543,7 +963,7 @@
         <div class="pay-modal" role="dialog" aria-modal="true" aria-labelledby="payModalTitle">
             <div class="pay-modal-h">
                 <div>
-                    <small class="eyebrow" id="payModalMeta">PAY-2026-015 · BK-1048</small>
+                    <small class="eyebrow" id="payModalMeta"></small>
                     <h2 id="payModalTitle">Pay &amp; Send Receipt</h2>
                 </div>
                 <button type="button" class="pay-x" id="closePayModal" aria-label="Close">&times;</button>
@@ -592,7 +1012,7 @@
         <div class="pay-modal" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle">
             <div class="pay-modal-h">
                 <div>
-                    <small class="eyebrow" id="rMeta">PAY-2026-014 · BK-1042</small>
+                    <small class="eyebrow" id="rMeta"></small>
                     <h2 id="receiptModalTitle">Payment Receipt</h2>
                 </div>
                 <button type="button" class="pay-x" id="closeReceiptModal" aria-label="Close">&times;</button>
@@ -668,18 +1088,33 @@
             });
         }
 
-        function fillReceiptModal({ payId, booking, receiptNo, method, amount, status }) {
+        function fillReceiptModal({
+            payId,
+            booking,
+            receiptNo,
+            method,
+            amount,
+            status,
+            receiptPath
+        }) {
             const rMeta = document.getElementById('rMeta');
             const rNo = document.getElementById('rNo');
             const rMethod = document.getElementById('rMethod');
             const rAmount = document.getElementById('rAmount');
             const rStatus = document.getElementById('rStatus');
+            const rImg = document.getElementById('rReceiptImg');
 
             if (rMeta) rMeta.textContent = `${payId || ''} · ${booking || ''}`;
             if (rNo) rNo.textContent = receiptNo || `RCP-${Date.now().toString().slice(-6)}`;
-            if (rMethod) rMethod.textContent = method || '—';
-            if (rAmount) rAmount.textContent = amount || '—';
+            if (rMethod) rMethod.textContent = method || '-';
+            if (rAmount) rAmount.textContent = amount || '-';
             if (rStatus) rStatus.textContent = status || 'Sent to Tutor · Pending Verification';
+
+            if (rImg) {
+                const cleanPath = (receiptPath || '').trim().replace(/^\/+/, '');
+                rImg.src = cleanPath ? `../${cleanPath}` : '';
+                rImg.style.display = cleanPath ? 'block' : 'none';
+            }
         }
 
         function parseAmount(text) {
@@ -743,10 +1178,11 @@
                 fillReceiptModal({
                     payId: openRcpt.dataset.payId || '',
                     booking: openRcpt.dataset.booking || '',
-                    receiptNo: openRcpt.dataset.receiptNo || `RCP-${openRcpt.dataset.payId || ''}`,
-                    method: openRcpt.dataset.method || '—',
-                    amount: openRcpt.dataset.amount || '—',
-                    status: 'Paid · Receipt Sent to Tutor'
+                    receiptNo: openRcpt.dataset.receiptNo || openRcpt.dataset.receipt || `RCP-${openRcpt.dataset.payId || ''}`,
+                    method: openRcpt.dataset.method || '-',
+                    amount: openRcpt.dataset.amount || '-',
+                    status: 'Paid · Receipt Sent to Tutor',
+                    receiptPath: openRcpt.dataset.receipt || ''
                 });
                 openModal(receiptModal);
             }
@@ -757,8 +1193,12 @@
         document.getElementById('closeReceiptModal')?.addEventListener('click', closeModals);
         document.getElementById('doneReceiptModal')?.addEventListener('click', closeModals);
 
-        payModal?.addEventListener('click', (e) => { if (e.target === payModal) closeModals(); });
-        receiptModal?.addEventListener('click', (e) => { if (e.target === receiptModal) closeModals(); });
+        payModal?.addEventListener('click', (e) => {
+            if (e.target === payModal) closeModals();
+        });
+        receiptModal?.addEventListener('click', (e) => {
+            if (e.target === receiptModal) closeModals();
+        });
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
@@ -779,26 +1219,42 @@
             let receiptNo = `RCP-${Date.now().toString().slice(-6)}`;
             let statusText = 'Sent to Tutor · Pending Verification';
 
+            let paidOk = false;
+
             try {
                 const fd = new FormData(payForm);
-                const res = await fetch(payForm.getAttribute('action') || 'pay_submit.php', {
+                fd.set('ajax_submit_payment', '1');
+                fd.set('booking_id', String(bookingIdInput?.value || activeBooking || '').replace(/\D+/g, ''));
+                fd.set('amount', String(parseAmount(activeAmount || document.getElementById('payAmount')?.textContent || '0')));
+                fd.set('method', method);
+
+                const res = await fetch('payment.php', {
                     method: 'POST',
                     body: fd,
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
                 });
+
                 const contentType = res.headers.get('content-type') || '';
-                if (res.ok && contentType.includes('application/json')) {
-                    const data = await res.json();
-                    if (data.ok === false) throw new Error(data.error || 'Payment failed.');
-                    if (data.receipt_no) receiptNo = data.receipt_no;
-                    if (data.status) statusText = data.status;
+                const data = contentType.includes('application/json') ? await res.json() : {};
+                if (!res.ok || data.ok === false) {
+                    throw new Error(data.message || data.error || 'Payment failed.');
                 }
+
+                if (data.receipt_no) receiptNo = data.receipt_no;
+                if (data.status) statusText = data.status;
+                paidOk = true;
             } catch (err) {
-                console.warn('pay_submit.php fallback:', err);
+                console.error('Payment submit failed:', err);
+                showToast(err.message || 'Payment failed to save.');
+                return;
             } finally {
                 sendReceiptBtn.disabled = false;
                 sendReceiptBtn.textContent = oldText;
             }
+
+            if (!paidOk) return;
 
             const row = document.querySelector(`#paymentTableBody tr[data-pay-id="${CSS.escape(activePayId)}"]`);
             if (row) {
@@ -867,8 +1323,12 @@
             const start = (currentPage - 1) * pageSize;
             const end = start + pageSize;
 
-            rows.forEach((row) => { row.style.display = 'none'; });
-            matched.slice(start, end).forEach((row) => { row.style.display = ''; });
+            rows.forEach((row) => {
+                row.style.display = 'none';
+            });
+            matched.slice(start, end).forEach((row) => {
+                row.style.display = '';
+            });
 
             const countEl = document.getElementById('paymentCountText');
             if (countEl) countEl.textContent = `${total} of ${rows.length} payment records`;
@@ -876,9 +1336,9 @@
             if (showingText) {
                 const shownStart = total === 0 ? 0 : start + 1;
                 const shownEnd = Math.min(end, total);
-                showingText.textContent = total === 0
-                    ? 'Showing 0 of 0 records'
-                    : `Showing ${shownStart}–${shownEnd} of ${total} records`;
+                showingText.textContent = total === 0 ?
+                    'Showing 0 of 0 records' :
+                    `Showing ${shownStart}–${shownEnd} of ${total} records`;
             }
 
             renderPagination(totalPages);

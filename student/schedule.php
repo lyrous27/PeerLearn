@@ -169,7 +169,6 @@ foreach ($daysOrder as $dayLabel) {
         rel="stylesheet">
     <link rel="stylesheet"
         href="../assets/css/student.css?v=<?= (int) (is_file(__DIR__ . '/../assets/css/student.css') ? filemtime(__DIR__ . '/../assets/css/student.css') : 0) ?>">
-
 </head>
 
 <body>
@@ -703,6 +702,7 @@ foreach ($daysOrder as $dayLabel) {
 
             document.getElementById('budget')?.addEventListener('input', stUpdateSummary);
             document.getElementById('agree')?.addEventListener('change', stUpdateSummary);
+
         })();
     </script>
 </body>
